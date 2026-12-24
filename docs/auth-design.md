@@ -1,6 +1,6 @@
 # Thiết kế đăng nhập và phân quyền
 
-Trạng thái: phần server đã có trong `backend/auth.go`, chưa thử với Google thật. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
+Trạng thái: đã có server (`backend/auth.go`) và màn hình đăng nhập, chưa thử với Google thật. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
 
 ## Yêu cầu
 
