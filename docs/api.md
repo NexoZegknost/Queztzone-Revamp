@@ -57,6 +57,9 @@ type ExamSummary = {
   timeLimitMinutes: number | null;
   opensAt: string | null;
   closesAt: string | null;
+  needsSignIn: boolean;
+  needsSafekey: boolean;
+  needsJoinkey: boolean;
 };
 type Response = { exams: ExamSummary[] };
 ```
@@ -80,9 +83,6 @@ type Exam = ExamSummary & {
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
-  needsSignIn: boolean;
-  needsSafekey: boolean;
-  needsJoinkey: boolean;
   attempt: null | {
     submitted: boolean;
     learnerName: string;
