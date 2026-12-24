@@ -68,7 +68,7 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 
 | Màn hình | Nội dung | Đi tiếp |
 |---|---|---|
-| Trang chủ | Bài đang làm dở, danh sách và ô tìm các đề được hiện công khai (xem mục Trang chủ) | Trước khi làm |
+| Trang chủ | Bài đang làm dở, ô nhập mã, danh sách và ô tìm các đề công khai | Trước khi làm |
 | Trước khi làm | Số câu, thời gian, thời hạn, số lần làm, quy định, bước ghi danh, mã vào đề | Làm bài |
 | Làm bài | Câu hỏi theo cách hiển thị của đề, đồng hồ, đánh dấu, tô sáng, ô số để nhảy đến câu bất kỳ | Kiểm tra trước khi nộp |
 | Kiểm tra trước khi nộp | Câu chưa trả lời hoặc đã đánh dấu, bấm để quay lại câu đó | Kết quả |
@@ -77,10 +77,25 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 
 Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ cái cỡ 36px. Một câu có từ 2 đến 10 đáp án, chữ cái từ A đến J. Đáp án đang chọn có nền `--accent`, viền 2px `--ring` và ô chữ cái chuyển sang `--primary`.
 
-### Trang chủ
+### Trang chủ và quyền vào bài
 
-- Chưa chốt đề nào được hiện ở trang chủ. Đề xuất: mặc định chỉ ai có link mới vào được, Lecturer bật riêng cho đề muốn hiện công khai. Cách này cần thêm một cài đặt vào mô hình dữ liệu.
-- Không có bộ lọc theo môn, vì bài kiểm tra chưa có thông tin môn học. Bản mẫu còn hiện tên môn, bộ lọc và khung "Đề gợi ý" để minh họa. Các phần này sẽ được sửa theo quyết định ở trên.
+Lecturer chọn một trong ba mức cho mỗi bài kiểm tra:
+
+| Mức | Hiện ở trang chủ và tìm kiếm | Ai vào được |
+|---|---|---|
+| Công khai | Có | Mọi người |
+| Hạn chế | Không | Người có link hoặc mã bài kiểm tra |
+| Riêng tư | Không | Chỉ Lecturer của bài |
+
+- Bài đang soạn là riêng tư. Khi mở bài, "Hạn chế" được chọn sẵn.
+- Mức này chỉ quyết định ai thấy bài. Mã khóa, mã làm bài, thời hạn, số lần làm và yêu cầu đăng nhập vẫn áp dụng sau đó.
+- Trang chủ xếp theo thứ tự: bài đang làm dở (nếu có), ô "Nhập mã bài kiểm tra", danh sách "Đề công khai". Ô tìm trên thanh trên chỉ tìm đề công khai.
+- Không có bộ lọc theo môn, vì bài kiểm tra chưa có thông tin môn học.
+- Mã bài kiểm tra có 6 ký tự. Ô nhập mã nhận cả mã làm bài và mã làm tiếp, đều 8 ký tự, để học sinh không phải phân biệt. Nhập mã làm bài thì trang mở đúng bài và điền sẵn mã đó.
+- Ô nhập không phân biệt chữ hoa, chữ thường, dấu gạch và khoảng trắng.
+- Sai mã thì báo ngay dưới ô: "Không tìm thấy bài với mã này. Kiểm tra lại mã giáo viên đã gửi."
+- Link sai, link cũ và bài riêng tư đều dẫn tới cùng một trang "Không mở được bài này", nên người ngoài không biết bài có tồn tại hay không.
+- Bài đang làm dở và kết quả đã nộp không phụ thuộc vào mức này. Học sinh mở lại từ trang chủ hoặc "Bài đã làm".
 
 ### Chọn, bỏ chọn và câu nhiều đáp án đúng
 
@@ -194,7 +209,7 @@ Khách đã đóng trang kết quả thì mã làm tiếp không mở lại đư
 
 - Ô nhập mã nằm dưới ô họ tên và chỉ hiện khi đề có mã. Đề cần cả hai mã thì hiện hai ô, mỗi ô báo lỗi riêng. Người đã đăng nhập cũng phải nhập.
 - Mỗi lần làm bài mới phải nhập mã, làm tiếp bài đang dở thì không.
-- Không phân biệt chữ hoa, chữ thường và bỏ khoảng trắng ở hai đầu.
+- Không phân biệt chữ hoa, chữ thường, dấu gạch và khoảng trắng.
 - Mã làm bài chỉ tính là đã dùng khi lượt làm được tạo. Thiếu tên hoặc đề đã đóng thì mã vẫn còn dùng được.
 - Backend kiểm tra mã. Trình duyệt chỉ biết đề cần loại mã nào, không nhận được mã đúng.
 
@@ -263,7 +278,7 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 ## Giả định cần xác nhận
 
 - Mặc định học sinh xem được đáp án ngay sau khi nộp. Lecturer đổi được cho từng đề.
-- Đề nào được hiện ở trang chủ.
+- Bài riêng tư chỉ Lecturer của bài xem được, học sinh không vào được.
 - Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài. Đề chia câu hỏi không trùng luôn cần đăng nhập.
 - Trên điện thoại, đề giấy chiếm cả màn hình và phiếu trả lời mở bằng nút riêng, vì không đủ chỗ đặt cạnh nhau.
 
