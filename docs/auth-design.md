@@ -1,0 +1,151 @@
+# Thiết kế đăng nhập và phân quyền
+
+Trạng thái: **chờ duyệt**. Các bảng nằm ở `docs/data-model.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
+
+## Yêu cầu
+
+- Đăng nhập bằng Google, không có mật khẩu riêng.
+- Hai quyền: Lecturer và Learner.
+- Learner có thể là khách, không cần đăng nhập, nhưng phải ghi danh ở mỗi lần làm bài.
+
+### Giả định cần xác nhận
+
+- Tài khoản mới là Learner. Lecturer là những email bạn liệt kê sẵn.
+- Khách ghi danh bằng họ tên.
+- Learner đã đăng nhập không phải ghi danh lại, bài làm lấy tên từ tài khoản.
+
+## Ai làm được gì
+
+| | Khách | Learner | Lecturer |
+|---|---|---|---|
+| Làm đề đã mở | có, ghi danh mỗi lượt | có | có |
+| Xem lại bài đã làm | trên cùng trình duyệt | trên mọi thiết bị | trên mọi thiết bị |
+| Tạo đề, sửa đề, tải ảnh lên | không | không | đề của mình |
+| Xem và xóa bài làm của người khác | không | không | bài thuộc đề của mình |
+
+Khách không phải là một quyền trong database. Khách là người không có phiên đăng nhập.
+
+## Luồng đăng nhập
+
+Trình duyệt chỉ thấy một địa chỉ. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go bằng `rewrites`, nên cookie luôn cùng một tên miền và không cần CORS.
+
+```mermaid
+sequenceDiagram
+  participant B as Trình duyệt
+  participant S as Server Go (qua Next.js)
+  participant G as Google
+  B->>S: GET /auth/google?next=/quizzes/…
+  S-->>B: cookie tạm, chuyển tới Google
+  B->>G: chọn tài khoản
+  G-->>B: chuyển về /auth/google/callback kèm code
+  B->>S: code và cookie tạm
+  S->>G: đổi code lấy ID token
+  S->>S: kiểm tra token, lưu người dùng, tạo phiên
+  S-->>B: cookie phiên, chuyển về trang ban đầu
+```
+
+| Đường dẫn | Việc |
+|---|---|
+| `GET /auth/google?next=…` | bắt đầu đăng nhập |
+| `GET /auth/google/callback` | Google trả người dùng về đây |
+| `POST /auth/logout` | xóa phiên trong database và cookie |
+| `GET /api/me` | tên, email, quyền của người đang đăng nhập; `401` nếu là khách |
+
+Quy tắc:
+
+1. Dùng authorization code kèm `state`, `nonce` và PKCE. Ba giá trị này và `next` nằm trong cookie tạm `httpOnly`, sống 10 phút, bị xóa khi callback chạy xong.
+2. Chỉ xin `openid email profile`. Gửi `prompt=select_account` để người dùng chung máy chọn đúng tài khoản.
+3. Dùng `golang.org/x/oauth2` và `github.com/coreos/go-oidc/v3`. Thư viện kiểm tra chữ ký, `iss`, `aud` và `exp` của ID token; code của mình so thêm `nonce`.
+4. Nhận diện người dùng bằng `sub`, [không bằng email](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) vì email có thể đổi. Mỗi lần đăng nhập cập nhật lại email và tên. Google không trả tên thì dùng email làm tên.
+5. Không lưu access token hay refresh token của Google, vì không gọi API nào khác.
+6. `next` chỉ nhận đường dẫn trong trang, bắt đầu bằng một dấu `/`. Giá trị khác thì về trang chủ.
+7. Người dùng bấm hủy hoặc có lỗi thì về `/login` kèm thông báo và nút thử lại.
+
+## Phiên đăng nhập
+
+- Token ngẫu nhiên trong cookie `httpOnly`, `SameSite=Lax`, và `Secure` khi chạy HTTPS. Database chỉ giữ mã băm SHA-256.
+- Phiên hết hạn sau 7 ngày, sau đó đăng nhập lại. Dòng hết hạn được xóa mỗi khi có người đăng nhập.
+- Chống giả mạo yêu cầu từ trang khác (CSRF) bằng `http.CrossOriginProtection` có sẵn trong Go, khai báo `APP_URL` là nguồn tin cậy. Yêu cầu `GET` không được thay đổi dữ liệu, trừ callback đăng nhập đã có `state` bảo vệ.
+
+## Cấp quyền Lecturer
+
+Danh sách email nằm trong biến môi trường `LECTURER_EMAILS` của server, cách nhau bằng dấu phẩy.
+
+- **Cấp:** khi đăng nhập, email có trong danh sách thì `users.role` là `lecturer`, không có thì là `learner`.
+- **Thu hồi:** xóa email khỏi danh sách rồi khởi động lại server. Lúc khởi động, server đổi mọi Lecturer không còn trong danh sách thành Learner, nên phiên đang mở cũng mất quyền ngay. Đề đã tạo vẫn còn.
+- **Email dùng được:** Gmail, hoặc email trường/công ty chạy trên Google Workspace. Chỉ cấp quyền khi `email_verified` đúng và email kết thúc bằng `@gmail.com` hoặc token có `hd`. Với email loại khác, Google [không bảo đảm](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) người đăng nhập còn sở hữu địa chỉ đó.
+
+Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút theo quyền chỉ để dễ dùng, không thay cho việc kiểm tra ở server.
+
+## Khách ghi danh
+
+Khi bấm "Bắt đầu làm bài":
+
+- **Khách:** phải nhập họ tên. Server bỏ khoảng trắng hai đầu và từ chối tên trống hoặc dài quá 100 ký tự. Có nút đăng nhập Google bên cạnh, đăng nhập xong quay lại đúng đề này.
+- **Đã đăng nhập:** hiện "Làm bài với tên …" và bắt đầu luôn.
+
+Mỗi lượt làm mới hỏi lại từ đầu và ô tên để trống, vì nhiều học sinh có thể dùng chung một máy. Tải lại trang hay làm tiếp bài dang dở thì không hỏi lại.
+
+Quyền mở một bài làm:
+
+- Bài của khách (`learner_id` trống): cần cookie của lượt làm đó.
+- Bài của người đã đăng nhập: cần đúng phiên của người đó. Chỉ có cookie lượt làm thì không đủ.
+
+Khách đăng nhập giữa chừng thì bài đang làm vẫn là bài của khách. Trong danh sách kết quả, Lecturer thấy nhãn "Khách" cạnh tên tự nhập và email cạnh tên của người có tài khoản.
+
+## Màn hình
+
+Theo phong cách chung (shadcn/ui, tương tự Quizlet, có Light và Dark), màu và khung trang lấy từ thiết kế giao diện.
+
+- **`/login`:** tên trang, một nút "Đăng nhập với Google", một liên kết "Làm bài không cần tài khoản".
+- **Góc phải đầu trang:** khách thấy nút "Đăng nhập". Người đã đăng nhập thấy ảnh chữ cái đầu của tên, bấm vào có tên, email, "Bài đã làm", "Đề của tôi" (chỉ Lecturer) và "Đăng xuất".
+- **Vào trang soạn đề:** chưa đăng nhập thì chuyển tới `/login`. Learner thì thấy thông báo không có quyền.
+
+## Biến môi trường
+
+Repository công khai, nên các giá trị thật chỉ nằm trong `.env` ở máy (đã bị Git bỏ qua) và phần cài đặt của nơi chạy server.
+
+| Biến | Ví dụ |
+|---|---|
+| `APP_URL` | `http://localhost:3000` |
+| `GOOGLE_CLIENT_ID` | `….apps.googleusercontent.com` |
+| `GOOGLE_CLIENT_SECRET` | bí mật |
+| `LECTURER_EMAILS` | `co.a@gmail.com,thay.b@truong.edu.vn` |
+
+Thiếu `GOOGLE_CLIENT_ID` thì server vẫn chạy và khách vẫn làm bài được, chỉ nút đăng nhập báo chưa cấu hình.
+
+## Việc bạn cần làm trên Google
+
+Làm một lần, khi bắt đầu viết code đăng nhập. Không tốn phí.
+
+1. Mở [Google Auth Platform](https://console.cloud.google.com/auth/overview), tạo một project và điền tên ứng dụng, email liên hệ.
+2. Ở **Audience**, chọn **External**. Không chọn Personal mode: chế độ đó chỉ cho chính tài khoản của bạn đăng nhập và [không đổi lại được](https://support.google.com/cloud/answer/15549945).
+3. Ở **Clients**, tạo client loại **Web application** với Authorized redirect URI là `http://localhost:3000/auth/google/callback`.
+4. Chép Client ID và Client secret vào `.env`. Secret [chỉ hiện đầy đủ một lần](https://support.google.com/cloud/answer/15549257). Không gửi secret vào khung chat hay đưa lên GitHub.
+5. Khi có địa chỉ thật, thêm `https://<tên miền>/auth/google/callback` vào client rồi bấm **Publish app** ở Audience.
+
+## Phương án đã cân nhắc
+
+| Vấn đề | Đã chọn | Không chọn |
+|---|---|---|
+| Đăng nhập Google | server Go tự làm | Supabase Auth: ít code hơn, nhưng không có khi phát triển với Postgres thường. Auth.js ở Next.js: Go vẫn phải kiểm tra lại phiên do bên khác tạo |
+| Phiên | token trong database | JWT: không cần đọc database, nhưng không đăng xuất hay thu hồi quyền ngay được |
+| Cấp Lecturer | danh sách email | trang quản trị: tiện khi có nhiều giáo viên, nhưng cần thêm quyền thứ ba. Người dùng tự chọn: ai cũng tạo được đề |
+
+## Giới hạn
+
+- Tên khách là tự khai, không chống được mạo tên hay làm lại nhiều lần.
+- Quản trị viên của trường quyết định tài khoản Google của trường [được dùng ứng dụng ngoài nào](https://support.google.com/edu/classroom/answer/11081157). Học sinh bị chặn vẫn làm bài được với tư cách khách.
+- Google không cho dùng ký tự đại diện trong redirect URI, nên bản xem trước có địa chỉ thay đổi theo từng nhánh sẽ không đăng nhập được.
+- Google có thể chưa hiện tên và logo của trang trên màn hình đăng nhập cho tới khi [thương hiệu được xác minh](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification).
+- Client không dùng tới trong 6 tháng sẽ bị Google [tự xóa](https://support.google.com/cloud/answer/15549257), có email báo trước 30 ngày.
+
+## Đã kiểm tra
+
+Chạy thử bằng code nháp, với Next.js của PR 2 chuyển tiếp tới một server Go và một máy chủ giả lập Google:
+
+- Đăng nhập trọn vòng có `state`, `nonce`, PKCE, quay về đúng trang ban đầu, cookie phiên đặt đúng qua lớp chuyển tiếp.
+- Callback không có cookie tạm bị từ chối. `next` trỏ ra trang ngoài bị đổi về trang chủ.
+- Đăng xuất từ trang khác bị chặn, từ chính trang thì được và phiên mất hiệu lực ngay.
+
+Chưa thử với Google thật vì chưa có client. Chưa thử việc cấp quyền, ghi danh và database.
