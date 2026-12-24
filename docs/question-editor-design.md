@@ -20,9 +20,11 @@ Dùng khi nhiều câu hỏi chung một đoạn văn, hình hoặc bảng số 
 
 - "Thêm nhóm câu" tạo nhóm với một câu trống. Thẻ **Nhóm câu hỏi** nằm trên thẻ câu hỏi, gồm phần dùng chung và các ô số để chuyển giữa các câu trong nhóm. Ô viền nét đứt là câu chưa soạn xong.
 - Phần dùng chung có đủ công thức, bảng và hình ảnh. Sửa một lần, mọi câu trong nhóm đều đổi theo.
+- Chương và mức độ dùng để bốc câu đặt ở nhóm. Mỗi câu vẫn ghi mức độ riêng để tham khảo, không có chương riêng.
+- Bài kiểm tra luôn bốc cả nhóm. Còn câu nháp thì cả nhóm chưa được bốc, và thẻ nhóm báo câu nào đang là nháp.
 - Mỗi câu trong nhóm có ID, trạng thái, phương án và lời giải riêng, và soạn như câu đơn. Phần dùng chung còn trống thì chưa câu nào trong nhóm dùng được.
 - Xem trước hiện phần dùng chung ở trên câu đang soạn. Xóa câu cuối cùng thì nhóm cũng mất.
-- Sửa phần dùng chung của nhóm đã có người làm thì tạo phiên bản mới, như khi sửa đề bài.
+- Sửa phần dùng chung của nhóm đã có người làm: bài cũ giữ bản cũ, các câu giữ nguyên ID.
 
 ## Trình soạn LaTeX
 
@@ -66,7 +68,7 @@ Bàn phím công thức kiểu gõ trực tiếp (WYSIWYG), gộp ô, căn lề 
 
 ## Giả định cần xác nhận
 
-Tên bốn mức độ. ID, phiên bản và trạng thái theo thiết kế dữ liệu ở PR 1, cũng đang chờ duyệt.
+Tên bốn mức độ. ID, phiên bản, trạng thái và nhóm theo thiết kế dữ liệu ở PR 1, cũng đang chờ duyệt.
 
 ## Đã kiểm tra
 
