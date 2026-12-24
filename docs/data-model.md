@@ -333,10 +333,10 @@ func totalScore(earned, possible, maxScore float64) float64 {
 Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
 1. **Bắt đầu.** Trong một transaction, server lần lượt:
-   1. tìm bài bằng mã trong link, mã được nhập hoặc joinkey;
+   1. tìm bài bằng mã trong link, mã được nhập hoặc joinkey. Không tìm thấy, hoặc bài là riêng tư, thì trả ngay thông báo chung, trước khi hỏi tên hay đăng nhập. Chỉ người đang có lượt làm dở mới đi tiếp được với bài riêng tư;
    2. yêu cầu đăng nhập nếu cần, hoặc yêu cầu khách ghi danh;
    3. mở lại lượt đang làm dở nếu Learner có;
-   4. từ chối nếu bài là riêng tư hoặc ngoài thời gian mở;
+   4. từ chối nếu ngoài thời gian mở;
    5. kiểm tra safekey, số lần làm còn lại và joinkey;
    6. bốc câu, trộn, rồi ghi `attempts` và `attempt_questions`.
 
