@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql). Khi bắt đầu làm phần Supabase (v0.2.0), file đó sẽ thành migration đầu tiên.
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
 
 ## Phạm vi
 
@@ -10,11 +10,25 @@ Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-mod
 
 Hai điểm đầu là giả định, bạn chưa xác nhận.
 
+## Backend và database
+
+```mermaid
+flowchart LR
+  B[Trình duyệt] --> G[Server Go]
+  G -->|lúc phát triển| P[(Postgres)]
+  G -->|khi chạy thật| S[(Supabase Postgres)]
+```
+
+Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABASE_URL`. Supabase ở đây chỉ là nơi đặt Postgres: không dùng Supabase Auth hay Data API, vì Postgres thường không có hai thứ đó. Dữ liệu không đồng bộ giữa hai bên.
+
+Để nối tới Supabase miễn phí từ máy chủ chỉ có IPv4, dùng chuỗi kết nối **Session pooler** (cổng 5432). Kết nối trực tiếp của gói miễn phí chỉ có IPv6, còn Transaction pooler (cổng 6543) không hỗ trợ prepared statement ([tài liệu](https://supabase.com/docs/guides/database/connecting-to-postgres)). Thêm `sslmode=require` vào chuỗi kết nối.
+
 ## Các bảng
 
 ```mermaid
 erDiagram
-  auth_users ||--o{ quizzes : "tạo"
+  teachers ||--o{ sessions : "đăng nhập"
+  teachers ||--o{ quizzes : "tạo"
   quizzes ||--o{ questions : "gồm"
   questions ||--o| question_keys : "có đáp án"
   quizzes ||--o{ attempts : "có bài làm"
@@ -22,6 +36,8 @@ erDiagram
 
 | Bảng | Mỗi dòng là | Cột chính |
 |---|---|---|
+| `teachers` | một giáo viên | email, mật khẩu đã băm |
+| `sessions` | một phiên đăng nhập | mã băm của token, giờ hết hạn |
 | `quizzes` | một đề | tiêu đề, đã mở hay chưa, giới hạn phút, hạn nộp, khi nào cho xem đáp án |
 | `questions` | một câu hỏi | thứ tự, `type`, đề bài, `content` (JSON), điểm |
 | `question_keys` | đáp án của một câu | `answer` (JSON), lời giải |
@@ -33,16 +49,27 @@ erDiagram
 
 Phần khác nhau giữa các dạng nằm trong ba khối JSON. Với trắc nghiệm:
 
-```ts
+```go
 // questions.content: gửi cho học sinh
-type MultipleChoiceContent = {
-  options: { id: string; text: string }[];
-  multiple: boolean; // true: chọn được nhiều phương án
-};
+type MultipleChoiceContent struct {
+	Options  []Option `json:"options"`
+	Multiple bool     `json:"multiple"` // true: chọn được nhiều phương án
+}
+
+type Option struct {
+	ID   string `json:"id"`
+	Text string `json:"text"`
+}
+
 // question_keys.answer: chỉ server và chủ đề đọc được
-type MultipleChoiceKey = { correct: string[] };
-// attempts.answers[questionId]: học sinh gửi lên
-type MultipleChoiceResponse = { selected: string[] };
+type MultipleChoiceKey struct {
+	Correct []string `json:"correct"`
+}
+
+// attempts.answers[questionID]: học sinh gửi lên
+type MultipleChoiceResponse struct {
+	Selected []string `json:"selected"`
+}
 ```
 
 Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dự kiến:
@@ -59,22 +86,26 @@ Tự luận cần giáo viên chấm tay. Khi làm dạng này sẽ phải thêm
 
 ## Chấm điểm
 
-Chấm trên server Next.js, bằng một hàm TypeScript cho mỗi dạng. Bản v0.1.0 chạy với đề mẫu dùng chung hàm này.
+Chấm trên server Go, bằng một hàm cho mỗi dạng câu hỏi.
 
-```ts
-function scoreMultipleChoice(key: MultipleChoiceKey, response: MultipleChoiceResponse | undefined, points: number) {
-  const selected = new Set(response?.selected);
-  const correct = selected.size === key.correct.length && key.correct.every((id) => selected.has(id));
-  return correct ? points : 0;
+```go
+func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse, points float64) float64 {
+	selected := slices.Compact(slices.Sorted(slices.Values(response.Selected)))
+	correct := slices.Sorted(slices.Values(key.Correct))
+	if len(correct) > 0 && slices.Equal(selected, correct) {
+		return points
+	}
+	return 0
 }
 ```
 
 - Câu nhiều đáp án: chọn đúng tất cả mới có điểm. Bỏ trống được 0 điểm, sai không bị trừ.
+- Điểm mỗi câu có tối đa hai chữ số thập phân, ví dụ 0,25.
 - Tổng điểm tối đa là tổng `points` các câu, không lưu riêng.
 
 ## Luồng làm bài
 
-Trình duyệt của học sinh chỉ nói chuyện với server Next.js, không gọi thẳng Supabase.
+Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
 1. **Bắt đầu.** Server kiểm tra đề đã mở và còn hạn, tạo `attempts`, rồi lưu `id` của lượt làm vào cookie `httpOnly`. `id` này là UUID ngẫu nhiên và là thứ duy nhất chứng minh bài làm thuộc về học sinh đó, nên không đưa vào URL.
 2. **Lấy đề.** Server chỉ đọc `questions`, không đọc `question_keys`.
@@ -96,11 +127,13 @@ Hết giờ được tính từ `started_at` trên server, không theo đồng h
 
 | | Đề và câu hỏi | Đáp án | Bài làm |
 |---|---|---|---|
-| Khách (`anon`) | không | không | không |
-| Giáo viên (`authenticated`) | toàn quyền với đề của mình | như bên trái | xem, xóa; không sửa được điểm |
-| Server (`service_role`, secret key) | đọc | đọc | đọc, tạo, sửa |
+| Học sinh | đọc đề đã mở | theo `show_answers`, sau khi nộp | chỉ bài của mình |
+| Giáo viên | toàn quyền với đề của mình | toàn quyền với đề của mình | xem, xóa bài thuộc đề của mình |
 
-Secret key bỏ qua mọi chính sách RLS, nên chỉ đặt trong biến môi trường của server và không bao giờ có tiền tố `NEXT_PUBLIC_`.
+- **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
+- **Đăng nhập** bằng email và mật khẩu. Mật khẩu băm bằng bcrypt. Token phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`. Database chỉ giữ mã băm của token.
+- **Chặn Data API của Supabase.** Mọi bảng bật RLS và không có policy nào, nên khóa công khai của Supabase không đọc hay ghi được gì. Server Go phải kết nối bằng tài khoản đã tạo bảng (`postgres`). Tài khoản khác sẽ thấy các bảng trống.
+- `DATABASE_URL` có toàn quyền với dữ liệu, chỉ đặt trong biến môi trường của server Go.
 
 ## Sửa đề sau khi đã có bài làm
 
@@ -115,13 +148,18 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 | Nhiều dạng câu hỏi | một bảng với cột JSON | mỗi dạng một bảng: thêm dạng nào cũng phải thêm bảng và phép nối |
 | Giấu đáp án | bảng riêng | cùng bảng với câu hỏi: chỉ một câu `select *` sơ ý là lộ đáp án |
 | Câu trả lời | một cột JSON trong `attempts` | mỗi câu một dòng: nộp bài cần transaction. Thống kê từng câu vẫn làm được với `jsonb_each` |
-| Chấm điểm | TypeScript trên server | hàm SQL: khó viết test hơn và v0.1.0 không dùng lại được |
+| Chấm điểm | Go | hàm SQL: khó viết test hơn |
+| Đăng nhập | bảng `teachers`, `sessions` | Supabase Auth: có sẵn quên mật khẩu và đăng nhập Google, nhưng lúc phát triển với Postgres thường sẽ không có |
+| Kiểm tra quyền | trong Go | policy RLS theo từng giáo viên: thêm một lớp chặn, đổi lại mỗi request phải đặt danh tính người dùng trong transaction |
 
 ## Giới hạn
 
 - Không có tài khoản thì không chặn được học sinh làm lại bằng tên khác hoặc mạo tên. Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài kiểm tra lấy điểm nên dùng `after_close`.
+- Chưa có chức năng quên mật khẩu, vì cần dịch vụ gửi email. Trước mắt phải đặt lại thủ công.
 - Chưa có: tài khoản học sinh, lớp học, ngân hàng câu hỏi, xáo trộn câu hỏi, mã vào đề. Sẽ thêm khi cần.
 
 ## Đã kiểm tra
 
-Chạy `data-model.sql` trên Postgres 16 tạm thời, với các vai trò và hàm `auth.uid()` mô phỏng Supabase: khách không đọc được bảng nào, giáo viên không thấy đề của người khác và không sửa được điểm, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè. Chưa chạy trên một dự án Supabase thật.
+Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
+
+Chưa chạy trên một dự án Supabase thật.
