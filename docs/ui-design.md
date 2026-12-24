@@ -27,7 +27,7 @@ Giá trị cho `src/app/globals.css`. Dark dùng lớp `.dark` như cấu hình 
 | `--ring`, `--sidebar-ring`, `--sidebar-accent-foreground` | `#4144d6` | `#b0b5ff` | Viền khi focus, chữ nhấn, viền đáp án đang chọn |
 | `--destructive` | `#b3243a` | `#ffa3ad` | Chữ báo lỗi, câu sai |
 
-Thêm năm biến chưa có trong shadcn:
+Thêm tám biến chưa có trong shadcn:
 
 | Biến | Light | Dark | Dùng cho |
 |---|---|---|---|
@@ -36,6 +36,9 @@ Thêm năm biến chưa có trong shadcn:
 | `--destructive-muted` | `#fde8ea` | `#47202f` | Nền đáp án sai, báo mất mạng |
 | `--highlight` | `#ffe27a` | `#6b5710` | Nền chữ được tô sáng |
 | `--highlight-foreground` | `#17183b` | `#fff7d6` | Chữ được tô sáng |
+| `--notice` | `#fff1cc` | `#3a2f12` | Nền khung quy tắc, nền câu đúng một phần |
+| `--notice-border` | `#c98a12` | `#c2922f` | Viền khung quy tắc |
+| `--partial` | `#855000` | `#ffd27a` | Chữ và biểu tượng câu đúng một phần |
 
 Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#8f8bff`, vàng `#ffd27a`, xanh lá nhạt `#bdf0da`.
 
@@ -69,11 +72,12 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 | Màn hình | Nội dung | Đi tiếp |
 |---|---|---|
 | Trang chủ | Bài đang làm dở, ô nhập mã, danh sách và ô tìm các đề công khai | Trước khi làm |
-| Trước khi làm | Số câu, thời gian, thời hạn, số lần làm, quy định, bước ghi danh, mã vào đề | Làm bài |
+| Trước khi làm | Thông tin bài, bước ghi danh, mã vào đề | Quy tắc |
+| Quy tắc | Quy tắc làm bài, đồng hồ chưa chạy | Làm bài |
 | Làm bài | Câu hỏi theo cách hiển thị của đề, đồng hồ, đánh dấu, tô sáng, ô số để nhảy đến câu bất kỳ | Kiểm tra trước khi nộp |
 | Kiểm tra trước khi nộp | Câu chưa trả lời hoặc đã đánh dấu, bấm để quay lại câu đó | Kết quả |
-| Kết quả | Điểm, thời gian làm, góp ý cho giáo viên. Phần xem lại từng câu tùy cài đặt của đề | Làm lại hoặc chọn đề khác |
-| Bài đã làm | Điểm các bài đã nộp, cần đăng nhập | |
+| Kết quả | Điểm, thời gian làm, góp ý cho giáo viên. Chi tiết từng câu tùy cài đặt của đề | Làm lại hoặc chọn đề khác |
+| Bài đã làm | Các bài đã nộp, cần đăng nhập. Mỗi bài có điểm và nút "Xem chi tiết", hoặc giờ công bố nếu chưa được xem | Chi tiết bài làm |
 
 Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ cái cỡ 36px. Một câu có từ 2 đến 10 đáp án, chữ cái từ A đến J. Đáp án đang chọn có nền `--accent`, viền 2px `--ring` và ô chữ cái chuyển sang `--primary`.
 
@@ -89,13 +93,73 @@ Lecturer chọn một trong ba mức cho mỗi bài kiểm tra:
 
 - Bài đang soạn là riêng tư. Khi mở bài, "Hạn chế" được chọn sẵn.
 - Mức này chỉ quyết định ai thấy bài. Mã khóa, mã làm bài, thời hạn, số lần làm và yêu cầu đăng nhập vẫn áp dụng sau đó.
-- Trang chủ xếp theo thứ tự: bài đang làm dở (nếu có), ô "Nhập mã bài kiểm tra", danh sách "Đề công khai". Ô tìm trên thanh trên chỉ tìm đề công khai.
+- Trang chủ xếp theo thứ tự: bài đang làm dở (nếu có), ô "Nhập mã bài", danh sách "Đề công khai". Ô tìm trên thanh trên chỉ tìm đề công khai.
 - Không có bộ lọc theo môn, vì bài kiểm tra chưa có thông tin môn học.
-- Mã bài kiểm tra có 6 ký tự. Ô nhập mã nhận cả mã làm bài và mã làm tiếp, đều 8 ký tự, để học sinh không phải phân biệt. Nhập mã làm bài thì trang mở đúng bài và điền sẵn mã đó.
+- Mã bài có tiền tố theo chế độ và 12 ký tự: `EX-` là bài kiểm tra, `PR-` là luyện tập, `CT-` là đấu trường, ví dụ `EX-7KQM2XRB9TWH`. Mã hiện dưới tên bài ở màn hình trước khi làm.
+- Ô nhập mã nhận cả mã bài, mã làm bài và mã làm tiếp, để học sinh không phải phân biệt. Nhập mã làm bài thì trang mở đúng bài và điền sẵn mã đó.
+- Mã QR chứa link của bài. Học sinh quét bằng camera điện thoại và vào thẳng màn hình trước khi làm. Trang không có phần quét riêng, dưới ô nhập mã có câu nhắc cách quét.
+- Thẻ của bài luyện tập và đấu trường ghi rõ chế độ trước số câu.
 - Ô nhập không phân biệt chữ hoa, chữ thường, dấu gạch và khoảng trắng.
 - Sai mã thì báo ngay dưới ô: "Không tìm thấy bài với mã này. Kiểm tra lại mã giáo viên đã gửi."
 - Link sai, link cũ và bài riêng tư đều dẫn tới cùng một trang "Không mở được bài này", nên người ngoài không biết bài có tồn tại hay không.
 - Bài đang làm dở và kết quả đã nộp không phụ thuộc vào mức này. Học sinh mở lại từ trang chủ hoặc "Bài đã làm".
+
+### Thông tin bài và quy tắc
+
+Học sinh đi qua hai màn hình trước khi tính giờ.
+
+**1. Thông tin bài và ghi danh**
+
+- Các dòng Lecturer đã chọn, theo thứ tự: người tạo, giờ mở, giờ đóng, số lần làm, thời gian làm bài, quy chế. Máy tính xếp 3 cột, điện thoại 2 cột, quy chế nằm trên một hàng riêng.
+- Bên dưới là văn bản của Lecturer, có định dạng, công thức, bảng và hình.
+- Tiếp theo là ô họ tên và mã vào đề. Nút là "Tiếp tục".
+
+**2. Quy tắc làm bài**
+
+- Khung nền vàng `--notice`, viền 2px `--notice-border`, tiêu đề 20px. Đây là khung duy nhất trên trang dùng kiểu này.
+- Phần đầu do trang viết từ cài đặt: thời gian, điểm từng dạng câu, điểm trừ, cách tính câu đúng sai, cách ghi câu trả lời ngắn, đổi câu trả lời, quy định một thiết bị, khi nào có điểm và đáp án. Phần sau là "Quy chế của giáo viên".
+- Dưới khung ghi "Đồng hồ chưa chạy." Bấm "Bắt đầu làm bài" thì mới tạo lượt làm, tính giờ và dùng mã làm bài.
+- Khung này hiện lại ở đầu bài, phía trên câu đầu tiên hoặc đầu tờ đề giấy, và thu gọn được. Nút "Xem quy tắc" cạnh danh sách câu mở lại khung ở bất kỳ câu nào.
+
+### Vị trí các đáp án
+
+- Đáp án ngắn thì nằm trên một hàng. Không đủ chỗ thì chọn số cột nhiều nhất mà mọi đáp án vẫn nằm trọn trên một dòng.
+- Hàng cuối đầy hoặc thiếu đúng một đáp án, và không bao giờ chỉ có một đáp án. 4 đáp án thành 4, 2 + 2 hoặc một cột. 5 đáp án thành 5, 3 + 2 hoặc một cột.
+- Hàng thiếu một đáp án thì các đáp án rộng ra để hai hàng thẳng mép.
+- Đo bằng chiều rộng thật sau khi hiển thị, nên tính đúng cả công thức. Đo lại khi khung đổi kích thước hoặc phông chữ tải xong.
+- Đáp án bằng hình cần ít nhất 150px mỗi ô: thường là 4 hình một hàng trên máy tính và 2 + 2 trên điện thoại.
+- Luyện tập và đấu trường chừa sẵn 32px cho dấu đúng, sai, để đáp án không đổi chỗ khi chốt câu.
+- Đề giấy dùng cùng quy tắc.
+
+### Câu đúng sai
+
+- Mỗi ý là một khung có chữ a), b), c)… và hai nút "Đúng", "Sai". Trên điện thoại hai nút nằm dưới ý và chia đều chiều ngang. Bấm lại nút đang chọn để bỏ.
+- Câu chỉ được tính là đã làm khi chọn đủ các ý. Màn hình kiểm tra trước khi nộp ghi "Mới chọn 3 trên 4 ý".
+- Quy tắc ghi cách tính của đề: bình thường, hoặc theo đề THPT 2025 (đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100% số điểm của câu). Bản mẫu dùng cách THPT 2025.
+
+### Câu trả lời ngắn
+
+- Một ô nhập số và nút "+/−" để đổi dấu, vì bàn phím số của iPhone không có dấu trừ.
+- Nhận dấu phẩy và dấu chấm như nhau.
+- Câu chấm chính xác có dòng "Làm tròn đến 3 chữ số sau dấu phẩy và ghi đủ, ví dụ 98,000." Ví dụ luôn là số 98, không lấy từ đáp án. Nếu yêu cầu 0 chữ số thì ghi "Làm tròn đến số nguyên."
+- Gõ nội dung không phải là số thì trang báo ngay dưới ô và câu vẫn tính là chưa làm.
+- Khi xem lại, nếu giá trị đúng nhưng thiếu chữ số thập phân thì trang nói rõ lý do đó.
+
+### Luyện tập và đấu trường
+
+Cả hai luôn hiện từng câu. Bấm "Chốt câu trả lời" thì câu không đổi được nữa, trang báo đúng, sai hoặc đúng một phần kèm đáp án và giải thích. Câu thuộc nhóm luôn hiện lại phần dùng chung. Ô số chuyển màu và có dấu tích hoặc dấu nhân.
+
+| | Luyện tập | Đấu trường |
+|---|---|---|
+| Thời gian | "Đã làm", thêm "Còn lại" nếu có giới hạn | "Còn lại" đếm ngược cho từng câu. Hết giờ thì chốt câu trả lời đang chọn |
+| Bỏ qua | Quay lại làm được | Không quay lại được |
+| Kết thúc | Số câu đúng, nút luyện lại các câu chưa đúng và nút luyện lại từ đầu | Điểm, thứ hạng và bảng xếp hạng. Không có nút làm lại |
+
+- Luyện lại gồm các câu chưa được trọn điểm, kể cả câu bỏ trống, và lặp lại được cho đến khi đúng hết.
+- Thanh trên của đấu trường hiện tổng điểm. Mỗi câu ghi số điểm vừa được.
+- Bảng xếp hạng có hạng, họ tên, thời gian và điểm, tô nền dòng của người đang xem. Quy tắc nói trước rằng họ tên hiện trên bảng này.
+- Mỗi người chỉ vào đấu trường một lần nên phải đăng nhập, trừ khi đấu trường dùng mã làm bài.
+- Công thức điểm nằm trong `docs/data-model.md`.
 
 ### Chọn, bỏ chọn và câu nhiều đáp án đúng
 
@@ -103,7 +167,7 @@ Lecturer chọn một trong ba mức cho mỗi bài kiểm tra:
 - **Bỏ chọn:** câu đã trả lời có nút "Bỏ chọn" cạnh nút "Đánh dấu", ở mọi cách hiển thị trừ đề giấy. Trên đề giấy và phiếu trả lời, bấm lại đáp án đang chọn để bỏ. Sau khi bỏ, câu được tính là bỏ trống và không bị trừ điểm.
 - **Nhiều đáp án đúng:** ngay dưới câu hỏi có dòng "Chọn tất cả đáp án đúng", trên đề giấy cũng vậy. Mỗi đáp án có thêm ô vuông có dấu tích ở bên phải và được bật, tắt riêng. Bấm "Bỏ chọn" để xóa hết.
 - Trên phiếu trả lời, câu nhiều đáp án đúng tô được nhiều ô trong một hàng và có dấu "+" cạnh số câu.
-- Câu nhiều đáp án đúng chỉ có điểm khi chọn đúng và đủ. Màn hình trước khi làm nói rõ điều này nếu đề có loại câu đó, thay cho dòng "Mỗi câu có một đáp án đúng."
+- Câu nhiều đáp án đúng chỉ có điểm khi chọn đúng và đủ. Quy tắc làm bài nói rõ điều này nếu đề có loại câu đó, thay cho dòng "Mỗi câu có một đáp án đúng."
 - Bản mẫu chưa có câu nhiều đáp án đúng.
 
 ### Cách hiển thị đề
@@ -121,8 +185,9 @@ Lecturer chọn một cách cho mỗi bài kiểm tra.
 
 **Đề giấy và phiếu trả lời**
 
-- Đầu tờ đề có tên trang, số câu, tên đề, thời gian và họ tên người làm. Câu viết "Câu 1." như đề in. Đáp án xếp 4, 2 hoặc 1 cột tùy độ dài.
-- Số hàng của phiếu là số câu làm tròn lên bội số của 10: 16 câu có 20 hàng, 32 câu có 40 hàng. Hàng thừa bị mờ và không bấm được.
+- Đầu tờ đề có tên trang, số câu, tên đề, thời gian và họ tên người làm. Câu viết "Câu 1." như đề in. Đáp án xếp theo mục Vị trí các đáp án.
+- Phiếu có ba phần: ô chữ cái cho câu trắc nghiệm, ô Đ và S cho từng ý của câu đúng sai, ô nhập số cho câu trả lời ngắn.
+- Số hàng của phần trắc nghiệm là số câu trắc nghiệm làm tròn lên bội số của 10: 16 câu có 20 hàng, 32 câu có 40 hàng. Hàng thừa bị mờ và không bấm được.
 - Phiếu đến 20 hàng xếp một cột, nhiều hơn thì xếp hai cột. Trên điện thoại luôn một cột.
 - Mỗi hàng có số ô bằng số đáp án của câu đó. Bấm ô trên phiếu hay bấm đáp án trên đề đều được, hai bên luôn khớp nhau. Bấm lại ô đã tô để bỏ chọn. Bấm số câu thì tờ đề cuộn đến câu đó.
 - Ô trên phiếu rộng 24px trên máy tính và 40px trên điện thoại.
@@ -159,7 +224,7 @@ Quy tắc gửi và lưu nằm trong `docs/data-model.md`. Học sinh thấy m�
 
 ### Một bài trên hai thiết bị
 
-Quy định này được ghi trước khi bắt đầu làm bài. Khi nào tính là mở cùng lúc thì theo `docs/data-model.md`.
+Quy định này nằm trong quy tắc làm bài. Khi nào tính là mở cùng lúc thì theo `docs/data-model.md`.
 
 | Tình huống | Màn hình |
 |---|---|
@@ -172,22 +237,27 @@ Thiết bị cũ không tự mở lại bài khi tải lại trang. Chỉ khi h�
 ### Điểm và điểm trừ
 
 - Mỗi câu ghi số điểm của câu đó cạnh số thứ tự.
-- Nếu đề trừ điểm câu sai, màn hình trước khi làm ghi rõ mỗi câu sai bị trừ bao nhiêu, câu bỏ trống không bị trừ và tổng điểm có thể âm. Màn hình kiểm tra trước khi nộp nhắc lại.
+- Nếu đề trừ điểm câu sai, quy tắc ghi rõ mỗi câu trắc nghiệm sai bị trừ bao nhiêu, câu bỏ trống và các dạng câu khác không bị trừ và tổng điểm có thể âm. Màn hình kiểm tra trước khi nộp nhắc lại.
 - Khi được xem lại từng câu, kết quả ghi điểm từng câu, ví dụ "+1 điểm", "−0,25 điểm", "0 điểm", và tổng số điểm bị trừ. Điểm âm hiện nguyên, không đổi thành 0.
 
-### Xem lại sau khi nộp
+### Chi tiết bài làm và công bố điểm
 
-Màn hình kết quả và bài mở từ "Bài đã làm" theo cài đặt `show_answers` của đề:
+Màn hình kết quả và bài mở từ "Bài đã làm" theo hai cài đặt `show_score` và `show_answers`:
 
-| Cài đặt | Học sinh thấy |
-|---|---|
-| Ngay sau khi nộp | Điểm, số câu đúng, sai, bỏ trống, thời gian làm. Từng câu có điểm, đáp án đã chọn, đáp án đúng và giải thích |
-| Sau khi đề đóng | Trước giờ đóng: điểm, thời gian làm, số câu bỏ trống và dòng "Xem đáp án từ" kèm giờ đóng. Sau giờ đóng: như dòng trên |
-| Không cho xem | Điểm, thời gian làm, số câu bỏ trống và dòng "Giáo viên không mở phần xem đáp án cho đề này." |
+| Điểm | Đáp án | Học sinh thấy |
+|---|---|---|
+| Ngay khi nộp | Ngay khi nộp | Điểm, số câu đúng, đúng một phần, sai, bỏ trống và thời gian làm. Mỗi câu có điểm, câu trả lời của mình, đáp án đúng và giải thích |
+| Ngay khi nộp | Sau khi hết thời hạn | Điểm, thời gian làm, số câu bỏ trống và giờ xem được đáp án |
+| Sau khi hết thời hạn | Sau khi hết thời hạn | Hình ổ khóa thay cho điểm, thời gian làm, số câu bỏ trống và giờ công bố |
+| Ngay khi nộp hoặc sau khi hết thời hạn | Không công bố | Như trên theo cài đặt điểm, kèm dòng cho biết giáo viên không công bố đáp án |
 
-Khi chưa được xem đáp án, trang không cho biết câu nào đúng, câu nào sai. Khung góp ý vẫn có trong cả ba trường hợp. Bản mẫu chỉ có trường hợp đầu.
-
-Khách đã đóng trang kết quả thì mã làm tiếp không mở lại được bài đã nộp. Vì vậy khi đề đặt "Sau khi đề đóng", trang nhắc khách rằng chỉ xem lại được trên trình duyệt này.
+- Khi chưa được xem đáp án, trang không cho biết câu nào hay bao nhiêu câu đúng, sai.
+- Hết thời hạn mà còn người được cộng giờ đang làm thì trang vẫn báo chưa công bố, theo `docs/data-model.md`.
+- Bài có gửi email điểm thì người đã đăng nhập thấy địa chỉ sẽ nhận email.
+- Khách đã đóng trang kết quả thì mã làm tiếp không mở lại được bài đã nộp. Trang nhắc khách rằng chỉ xem lại được trên trình duyệt này.
+- **Giải thích** không bắt buộc, chứa được công thức, bảng và hình. Câu không có giải thích thì không hiện tiêu đề này.
+- Câu đúng sai hiện từng ý với lựa chọn của học sinh và đáp án.
+- Nút "Câu cần xem lại" lọc các câu chưa được trọn điểm. Khung góp ý có trong mọi trường hợp.
 
 ### Góp ý cho giáo viên
 
@@ -210,12 +280,12 @@ Khách đã đóng trang kết quả thì mã làm tiếp không mở lại đư
 - Ô nhập mã nằm dưới ô họ tên và chỉ hiện khi đề có mã. Đề cần cả hai mã thì hiện hai ô, mỗi ô báo lỗi riêng. Người đã đăng nhập cũng phải nhập.
 - Mỗi lần làm bài mới phải nhập mã, làm tiếp bài đang dở thì không.
 - Không phân biệt chữ hoa, chữ thường, dấu gạch và khoảng trắng.
-- Mã làm bài chỉ tính là đã dùng khi lượt làm được tạo. Thiếu tên hoặc đề đã đóng thì mã vẫn còn dùng được.
+- Mã được kiểm tra khi bấm "Tiếp tục", nhưng mã làm bài chỉ tính là đã dùng khi lượt làm được tạo ở màn hình quy tắc. Thiếu tên hoặc đề đã đóng thì mã vẫn còn dùng được.
 - Backend kiểm tra mã. Trình duyệt chỉ biết đề cần loại mã nào, không nhận được mã đúng.
 
 ### Thời hạn và số lần làm
 
-- Hai thông tin này luôn hiện dưới tên đề, kể cả khi không giới hạn: "Không thời hạn. Không giới hạn số lần làm."
+- Hai thông tin này nằm trong phần Thông tin bài, kể cả khi không giới hạn: "Không thời hạn", "Không giới hạn".
 - Trên thẻ đề ở trang chủ chỉ ghi điều kiện đáng chú ý: cần mã, tối đa mấy lần, giờ mở hoặc giờ đóng.
 - Người đã đăng nhập thấy số lần còn lại, ví dụ "Còn 2 trên 3 lần làm".
 - Khách phải đăng nhập trong ba trường hợp: đề giới hạn số lần làm mà không dùng mã làm bài, đề chia câu hỏi không trùng giữa các lần làm, hoặc giáo viên tắt chế độ khách. Form ghi danh được thay bằng nút đăng nhập Google và một câu nói rõ lý do.
@@ -245,9 +315,9 @@ Lỗi về mã hiện ngay dưới ô nhập. Các trường hợp còn lại th
 
 ### Quy tắc
 
-- Học sinh đổi được đáp án cho đến khi nộp.
-- Điểm mặc định tính theo thang 10.
-- Backend chấm điểm. Đáp án đúng và giải thích chỉ được gửi về trình duyệt sau khi nộp, và chỉ khi đề cho xem.
+- Học sinh đổi được đáp án cho đến khi nộp, hoặc đến khi chốt câu ở luyện tập và đấu trường.
+- Điểm mặc định tính theo thang 10, đấu trường điền sẵn thang 1.000.
+- Backend chấm điểm. Đáp án đúng và giải thích chỉ được gửi về trình duyệt sau khi nộp và khi đề cho xem, hoặc sau khi chốt câu ở luyện tập và đấu trường.
 
 ## Hình ảnh, công thức và bảng
 
@@ -257,7 +327,6 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 
 - Hình của câu hỏi nằm giữa nội dung câu hỏi và các đáp án, rộng bằng cột nội dung, cao tối đa 320px, không cắt hình.
 - Nút "Phóng to hình" mở hình trên toàn màn hình. Trên điện thoại, hình phóng to rộng ít nhất 640px, mở ra ở giữa hình và cuộn được.
-- Đáp án bằng hình xếp lưới 2 cột trên cả máy tính và điện thoại.
 - Mỗi hình cần mô tả bằng chữ. Mô tả này hiện ra khi hình không tải được và được trình đọc màn hình đọc lên.
 - Giữ sẵn chỗ theo tỉ lệ hình để trang không bị nhảy khi hình tải xong.
 
@@ -277,6 +346,8 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 
 ## Giả định cần xác nhận
 
+- Quét mã QR bằng camera của điện thoại, trang không có phần quét riêng.
+- Đấu trường làm lúc nào cũng được trong thời gian mở, không cần vào cùng lúc, và cho người đã làm xong thấy họ tên của nhau.
 - Mặc định học sinh xem được đáp án ngay sau khi nộp. Lecturer đổi được cho từng đề.
 - Bài riêng tư chỉ Lecturer của bài xem được, học sinh không vào được.
 - Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài. Đề chia câu hỏi không trùng luôn cần đăng nhập.
@@ -286,6 +357,7 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 
 - Khung trang: `Sidebar`, `DropdownMenu`, `Avatar`, `Sheet` cho menu trên điện thoại.
 - Câu một đáp án đúng: `RadioGroup`, để dùng được phím mũi tên và trình đọc màn hình. `RadioGroup` không tự bỏ chọn được, nên "Bỏ chọn" là một nút riêng đặt giá trị về rỗng.
+- Câu đúng sai: mỗi ý một `RadioGroup` hai lựa chọn, có nút bỏ chọn. Câu trả lời ngắn: `Input` với `inputMode="decimal"`.
 - Câu nhiều đáp án đúng: nhóm `Checkbox`, có nhãn nhóm là nội dung câu hỏi.
 - Nội dung có công thức, hình và bảng đi qua một component hiển thị dùng chung cho câu hỏi, đáp án, giải thích và phần xem trước của giáo viên.
 - Hình phóng to, danh sách câu và phiếu trả lời trên điện thoại: `Dialog`.
