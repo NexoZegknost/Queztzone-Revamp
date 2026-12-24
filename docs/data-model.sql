@@ -9,6 +9,8 @@ create table public.users (
   email text not null,
   name text not null,
   role text not null default 'learner' check (role in ('lecturer', 'learner')),
+  email_notifications boolean not null default true,  -- tắt là không nhận email nào
+  digest_sent_at timestamptz not null default now(),  -- email tổng hợp đã tính bài nộp tới lúc này
   created_at timestamptz not null default now()
 );
 
@@ -134,6 +136,7 @@ create table public.attempts (
   started_at timestamptz not null default now(),
   submitted_at timestamptz,
   score numeric(8, 2) check (score >= 0),
+  result_emailed_at timestamptz, -- null: chưa gửi email kết quả
   check ((submitted_at is null) = (score is null))
 );
 create index on public.attempts (exam_id, learner_id);

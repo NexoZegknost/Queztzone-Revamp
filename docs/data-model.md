@@ -49,7 +49,7 @@ erDiagram
 
 | Bảng | Mỗi dòng là | Cột chính |
 |---|---|---|
-| `users`, `sessions` | tài khoản Google, phiên đăng nhập | mã tài khoản, email, tên, quyền |
+| `users`, `sessions` | tài khoản Google, phiên đăng nhập | mã tài khoản, email, tên, quyền, có nhận email hay không |
 | `images` | ảnh đã tải lên | chủ ảnh, định dạng, dung lượng |
 | `banks` | ngân hàng câu hỏi, ví dụ "Toán 9" | chủ, tên |
 | `chapters` | chương của một ngân hàng | thứ tự, tên |
@@ -266,7 +266,7 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
 
 Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
 
-Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó, không cần tác vụ chạy nền.
+Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ, nếu được duyệt, cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
 
 ## Phân quyền
 
