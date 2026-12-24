@@ -62,7 +62,9 @@ Người làm, điểm, thời gian đã làm, trạng thái. Với người đa
 - **Thêm giờ:** thêm số phút cho riêng người đó khi gặp sự cố, kể cả khi vượt giờ đóng bài (`extra_minutes`).
 - **Mã làm tiếp** của khách, để đọc lại cho người bị mất mã khi đổi trình duyệt.
 
-Lượt nào từng bị mở trên thiết bị thứ hai trong lúc thiết bị kia đang làm thì hiện số lần (`device_conflicts`).
+Lượt nào từng bị mở trên thiết bị thứ hai trong lúc thiết bị kia đang làm thì hiện số lần (`device_conflicts`). Từ 2 lần, bài đã bị nộp và chấm với phần đã lưu, nên dòng này ghi rõ "Bị nộp bài vì mở trên thiết bị thứ hai".
+
+**Xóa** một lượt đã nộp để người đó làm lại. Bài làm và điểm mất hẳn, nên giao diện hỏi lại trước khi xóa. Bài cần joinkey thì Lecturer phát mã mới.
 
 ### Mã làm bài
 
@@ -90,8 +92,8 @@ Server kiểm tra lại mọi quy tắc. Các con số trên trang (câu phù h�
 
 ## Chưa làm
 
-Xem bài làm chi tiết của một người, xóa lượt làm, thống kê từng câu, ô mô tả bài kiểm tra, nhân đôi bài kiểm tra, xuất mã ra file. Thêm khi cần.
+Xem bài làm chi tiết của một người, thống kê từng câu, ô mô tả bài kiểm tra, nhân đôi bài kiểm tra, xuất mã ra file. Thêm khi cần.
 
 ## Đã kiểm tra
 
-Bản mẫu chạy trong Chromium ở khung rộng 1280 px và 390 px: tìm, lọc, gán chương và hoàn tác, tạo ngân hàng, tạo gói, bốc thử, tạo và công bố bài, tạo mã, mời, thêm giờ, xóa bài. Đã xem cả nền sáng và nền tối. Chưa thử Safari, Firefox. Dữ liệu trong bản mẫu là dữ liệu giả, không có gì được lưu hay gửi đi.
+Bản mẫu chạy trong Chromium ở khung rộng 1280 px và 390 px: tìm, lọc, gán chương và hoàn tác, tạo ngân hàng, tạo gói, bốc thử, tạo và công bố bài, tạo mã, mời, thêm giờ, xóa lượt làm, xóa bài. Đã xem cả nền sáng và nền tối. Chưa thử Safari, Firefox. Dữ liệu trong bản mẫu là dữ liệu giả, không có gì được lưu hay gửi đi.
