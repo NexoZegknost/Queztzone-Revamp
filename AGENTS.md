@@ -19,7 +19,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 # Quy ước dự án
 
 - Mỗi việc một nhánh, tách từ `main`: `feat/…`, `fix/…`, `chore/…`, `docs/…`. Gộp vào `main` qua pull request.
-- Commit theo [Conventional Commits](https://www.conventionalcommits.org/), tác giả là `NexoZegknost`.
+- Commit theo [Conventional Commits](https://www.conventionalcommits.org/). Tác giả và người commit chỉ là `NexoZegknost`: không thêm dòng `Co-Authored-By` hay `Claude-Session`.
 - Phiên bản `vX.Y.Z` theo [SemVer](https://semver.org/): gắn tag trên `main`, `version` trong `package.json` khớp với tag.
 - Trước khi mở pull request, chạy `npm run lint`, `npm run typecheck`, `npm test` và `npm run build`.
 - Dùng skill `ponytail` khi viết code và `ponytail-review` khi rà soát.
