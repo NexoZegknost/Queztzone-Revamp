@@ -17,10 +17,10 @@ Trạng thái: **chờ duyệt**. Các bảng nằm ở `docs/data-model.sql` (P
 
 | | Khách | Learner | Lecturer |
 |---|---|---|---|
-| Làm đề đã mở | có, ghi danh mỗi lượt | có | có |
+| Làm bài kiểm tra đang mở | nếu bài cho phép [khách](#khách-ghi-danh), ghi danh mỗi lượt | có | có |
 | Xem lại bài đã làm | trên cùng trình duyệt | trên mọi thiết bị | trên mọi thiết bị |
-| Tạo đề, sửa đề, tải ảnh lên | không | không | đề của mình |
-| Xem và xóa bài làm của người khác | không | không | bài thuộc đề của mình |
+| Tạo và sửa ngân hàng câu hỏi, gói, bài kiểm tra; tải ảnh lên | không | không | của mình |
+| Xem và xóa bài làm của người khác | không | không | bài thuộc bài kiểm tra của mình |
 
 Khách không phải là một quyền trong database. Khách là người không có phiên đăng nhập.
 
@@ -33,7 +33,7 @@ sequenceDiagram
   participant B as Trình duyệt
   participant S as Server Go (qua Next.js)
   participant G as Google
-  B->>S: GET /auth/google?next=/quizzes/…
+  B->>S: GET /auth/google?next=/…
   S-->>B: cookie tạm, chuyển tới Google
   B->>G: chọn tài khoản
   G-->>B: chuyển về /auth/google/callback kèm code
@@ -71,7 +71,7 @@ Quy tắc:
 Danh sách email nằm trong biến môi trường `LECTURER_EMAILS` của server, cách nhau bằng dấu phẩy.
 
 - **Cấp:** khi đăng nhập, email có trong danh sách thì `users.role` là `lecturer`, không có thì là `learner`.
-- **Thu hồi:** xóa email khỏi danh sách rồi khởi động lại server. Lúc khởi động, server đổi mọi Lecturer không còn trong danh sách thành Learner, nên phiên đang mở cũng mất quyền ngay. Đề đã tạo vẫn còn.
+- **Thu hồi:** xóa email khỏi danh sách rồi khởi động lại server. Lúc khởi động, server đổi mọi Lecturer không còn trong danh sách thành Learner, nên phiên đang mở cũng mất quyền ngay. Ngân hàng câu hỏi, gói và bài kiểm tra đã tạo vẫn còn.
 - **Email dùng được:** Gmail, hoặc email trường/công ty chạy trên Google Workspace. Chỉ cấp quyền khi `email_verified` đúng và email kết thúc bằng `@gmail.com` hoặc token có `hd`. Với email loại khác, Google [không bảo đảm](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) người đăng nhập còn sở hữu địa chỉ đó.
 
 Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút theo quyền chỉ để dễ dùng, không thay cho việc kiểm tra ở server.
@@ -80,10 +80,20 @@ Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút 
 
 Khi bấm "Bắt đầu làm bài":
 
-- **Khách:** phải nhập họ tên. Server bỏ khoảng trắng hai đầu và từ chối tên trống hoặc dài quá 100 ký tự. Có nút đăng nhập Google bên cạnh, đăng nhập xong quay lại đúng đề này.
-- **Đã đăng nhập:** hiện "Làm bài với tên …" và bắt đầu luôn.
+- **Khách:** phải nhập họ tên. Server bỏ khoảng trắng hai đầu và từ chối tên trống hoặc dài quá 100 ký tự. Có nút đăng nhập Google bên cạnh, đăng nhập xong quay lại đúng bài kiểm tra này.
+- **Đã đăng nhập:** hiện "Làm bài với tên …", không phải nhập tên.
 
-Mỗi lượt làm mới hỏi lại từ đầu và ô tên để trống, vì nhiều học sinh có thể dùng chung một máy. Tải lại trang hay làm tiếp bài dang dở thì không hỏi lại.
+Bài kiểm tra có safekey hoặc joinkey thì cả khách lẫn người đã đăng nhập đều phải nhập mã trước khi bắt đầu lượt mới. Bài bật cả hai thì cần cả hai mã. Cách hoạt động của mã nằm trong `docs/data-model.md`.
+
+Khách phải đăng nhập, không ghi danh được, khi bài kiểm tra:
+
+- tắt `allow_guests`;
+- bốc câu kiểu chia ra (`split`);
+- giới hạn số lần làm mà không dùng joinkey.
+
+Khi đó phần ghi danh được thay bằng nút đăng nhập Google và một câu nói rõ lý do. Server cũng kiểm tra các điều kiện này, không chỉ giao diện.
+
+Mỗi lượt làm mới hỏi lại từ đầu và ô tên để trống, vì nhiều học sinh có thể dùng chung một máy. Tải lại trang hay làm tiếp bài dang dở thì không hỏi lại tên hay mã.
 
 Quyền mở một bài làm:
 
@@ -97,8 +107,8 @@ Khách đăng nhập giữa chừng thì bài đang làm vẫn là bài của kh
 Theo phong cách chung (shadcn/ui, tương tự Quizlet, có Light và Dark), màu và khung trang lấy từ thiết kế giao diện.
 
 - **`/login`:** tên trang, một nút "Đăng nhập với Google", một liên kết "Làm bài không cần tài khoản".
-- **Góc phải đầu trang:** khách thấy nút "Đăng nhập". Người đã đăng nhập thấy ảnh chữ cái đầu của tên, bấm vào có tên, email, "Bài đã làm", "Đề của tôi" (chỉ Lecturer) và "Đăng xuất".
-- **Vào trang soạn đề:** chưa đăng nhập thì chuyển tới `/login`. Learner thì thấy thông báo không có quyền.
+- **Góc phải đầu trang:** khách thấy nút "Đăng nhập". Người đã đăng nhập thấy ảnh chữ cái đầu của tên, bấm vào có tên, email, "Bài đã làm", công tắc "Nhận email thông báo" (PR 7) và "Đăng xuất". Lecturer có thêm "Ngân hàng câu hỏi", "Gói câu hỏi" và "Bài kiểm tra".
+- **Vào các trang dành cho Lecturer:** chưa đăng nhập thì chuyển tới `/login`. Learner thì thấy thông báo không có quyền.
 
 ## Biến môi trường
 
@@ -129,11 +139,11 @@ Làm một lần, khi bắt đầu viết code đăng nhập. Không tốn phí.
 |---|---|---|
 | Đăng nhập Google | server Go tự làm | Supabase Auth: ít code hơn, nhưng không có khi phát triển với Postgres thường. Auth.js ở Next.js: Go vẫn phải kiểm tra lại phiên do bên khác tạo |
 | Phiên | token trong database | JWT: không cần đọc database, nhưng không đăng xuất hay thu hồi quyền ngay được |
-| Cấp Lecturer | danh sách email | trang quản trị: tiện khi có nhiều giáo viên, nhưng cần thêm quyền thứ ba. Người dùng tự chọn: ai cũng tạo được đề |
+| Cấp Lecturer | danh sách email | trang quản trị: tiện khi có nhiều giáo viên, nhưng cần thêm quyền thứ ba. Người dùng tự chọn: ai cũng tạo được bài kiểm tra |
 
 ## Giới hạn
 
-- Tên khách là tự khai, không chống được mạo tên hay làm lại nhiều lần.
+- Tên khách là tự khai, không chống được mạo tên. Chỉ joinkey giới hạn được số lần làm của khách. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Quản trị viên của trường quyết định tài khoản Google của trường [được dùng ứng dụng ngoài nào](https://support.google.com/edu/classroom/answer/11081157). Học sinh bị chặn vẫn làm bài được với tư cách khách.
 - Google không cho dùng ký tự đại diện trong redirect URI, nên bản xem trước có địa chỉ thay đổi theo từng nhánh sẽ không đăng nhập được.
 - Google có thể chưa hiện tên và logo của trang trên màn hình đăng nhập cho tới khi [thương hiệu được xác minh](https://developers.google.com/identity/protocols/oauth2/production-readiness/brand-verification).
