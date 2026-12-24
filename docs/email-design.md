@@ -15,7 +15,7 @@ Khách chỉ nhập họ tên nên không có địa chỉ để gửi, trừ kh
 
 | Email | Người nhận | Khi nào |
 |---|---|---|
-| Thư mời | người được Lecturer mời, không cần có tài khoản | trong khoảng 30 phút sau khi mời, nếu bài đã công bố |
+| Thư mời | người được Lecturer mời, không cần có tài khoản | trong khoảng 30 phút sau khi mời, nếu bài không ở chế độ riêng tư |
 | Nhắc sắp hết hạn | người được mời mà chưa nộp bài | trong 24 giờ cuối trước hạn, một lần |
 | Kết quả bài làm | Learner đã đăng nhập | trong khoảng 30 phút sau khi nộp |
 | Tổng kết bài nộp | Lecturer | sau 7 giờ sáng, chỉ khi hôm trước có bài nộp |
@@ -94,12 +94,13 @@ Trong trang của mỗi bài kiểm tra, Lecturer có mục **Người được 
 
 Quy tắc:
 
-1. Bài chưa công bố (`published`) thì thư chờ, bài đã đóng thì không gửi. Bài đã công bố nhưng chưa tới giờ mở vẫn gửi thư ngay, kèm giờ mở để học sinh chuẩn bị. Thư nhắc chỉ gửi khi bài đang mở.
+1. Bài đang riêng tư (`access = 'private'`) thì thư chờ tới khi Lecturer chuyển sang hạn chế hoặc công khai, bài đã đóng thì không gửi. Bài chưa tới giờ mở vẫn gửi thư ngay, kèm giờ mở để học sinh chuẩn bị. Thư nhắc chỉ gửi khi bài đang mở.
 2. Nếu bài bật joinkey, mỗi người được tạo một mã khi thư được gửi. Muốn cho thêm lượt thì Lecturer phát thêm mã như bình thường.
 3. Thư nhắc không gửi nếu thư mời mới đi chưa đủ 12 giờ, hoặc bài không có hạn.
 4. "Đã nộp" được nhận ra bằng joinkey đã dùng, hoặc bằng tài khoản Google trùng email được mời. Khách làm bài không có joinkey thì không nhận ra được, nên thư nhắc có dòng bỏ qua.
 5. Tối đa 200 người cho mỗi bài. Lecturer chỉ mời được cho bài của mình.
-6. Thư mời không cấp quyền: ai có đường dẫn vẫn làm được bài theo các tùy chọn của bài.
+6. Thư mời không cấp quyền: ai có link vẫn làm được bài theo các tùy chọn của bài.
+7. Link làm bài chứa mã bài kiểm tra (`exams.code`) tại lúc gửi. Nếu Lecturer đổi mã, link trong thư đã gửi hết tác dụng. Thư nhắc hoặc thư gửi lại sẽ mang mã mới. Email kết quả dẫn tới lượt làm nên không bị ảnh hưởng.
 
 "Đã mời" nghĩa là Gmail đã nhận thư để gửi. Địa chỉ không tồn tại thì thư báo lỗi về hộp thư Gmail của trang, chưa hiện trên danh sách.
 
@@ -205,7 +206,7 @@ Làm một lần, khi bắt đầu viết code gửi email.
 Chạy bằng code nháp:
 
 - **Postgres 16 tạm thời với bản đầu của PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại.
-- **Thư mời và thư nhắc, trên bản mới của PR 1:** nhiều lượt chạy cùng lúc không nhận trùng. Bài chưa mở, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
+- **Thư mời và thư nhắc, trên bản mới của PR 1:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
 - **Tổng kết, trên bản mới của PR 1:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
 

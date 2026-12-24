@@ -32,7 +32,7 @@ with next as (
   from public.invitations i
   join public.exams e on e.id = i.exam_id
   where i.invited_at is null
-    and e.published and (e.closes_at is null or e.closes_at > now())
+    and e.access <> 'private' and (e.closes_at is null or e.closes_at > now())
     and not exists (select 1 from public.users u
                     where lower(u.email) = i.email and not u.email_notifications)
     and not exists (select 1 from public.invitations d join public.exams de on de.id = d.exam_id
@@ -53,7 +53,7 @@ with next as (
   join public.exams e on e.id = i.exam_id
   where i.reminded_at is null
     and i.invited_at < now() - interval '12 hours'
-    and e.published and (e.opens_at is null or e.opens_at <= now())
+    and e.access <> 'private' and (e.opens_at is null or e.opens_at <= now())
     and e.closes_at > now() and e.closes_at < now() + interval '24 hours'
     and not exists (select 1 from public.users u
                     where lower(u.email) = i.email and not u.email_notifications)
