@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
 
 ## Phạm vi
 
@@ -35,6 +35,8 @@ erDiagram
   users ||--o{ banks : "sở hữu"
   banks ||--o{ chapters : "chia chương"
   banks ||--o{ questions : "chứa"
+  banks ||--o{ question_groups : "chứa"
+  question_groups |o--o{ questions : "phần chung của"
   chapters |o--o{ questions : "xếp vào"
   questions ||--o| question_keys : "có đáp án"
   banks ||--o{ packages : "bốc ra"
@@ -47,6 +49,7 @@ erDiagram
   users |o--o{ attempts : "làm bài"
   attempts ||--o{ attempt_questions : "đề riêng"
   questions ||--o{ attempt_questions : "được bốc"
+  attempts ||--o{ feedback : "góp ý"
 ```
 
 | Bảng | Mỗi dòng là | Cột chính |
@@ -56,13 +59,16 @@ erDiagram
 | `banks` | ngân hàng câu hỏi, ví dụ "Toán 9" | chủ, tên |
 | `chapters` | chương của một ngân hàng | thứ tự, tên |
 | `questions` | câu hỏi | mã số, chương, mức độ, trạng thái, `type`, đề bài, `content` (JSON) |
+| `question_groups` | nhóm câu hỏi | phần chung, chương, mức độ của nhóm |
 | `question_keys` | đáp án của câu hỏi | `answer` (JSON), lời giải |
 | `packages`, `package_parts` | gói câu hỏi và các phần của gói | cách bốc, chương, mức độ, số câu, điểm mỗi câu |
-| `exams` | bài kiểm tra | gói, trộn câu, trộn đáp án, thời hạn, số lần làm, safekey |
+| `exams` | bài kiểm tra | gói, trộn, kiểu hiển thị, cách tính điểm, thời hạn, số lần làm, safekey |
+| `exam_points` | điểm đặt riêng cho một câu trong một bài | mã câu hỏi, điểm |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
 | `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
-| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, điểm |
-| `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm |
+| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, điểm, highlight |
+| `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm, đánh dấu |
+| `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
 ## Ngân hàng câu hỏi
 
@@ -73,12 +79,23 @@ Một Lecturer có thể có nhiều ngân hàng, ví dụ mỗi môn một ngâ
 - **Mức độ:** 1 nhận biết, 2 thông hiểu, 3 vận dụng, 4 vận dụng cao, không bắt buộc. Bạn chưa xác nhận bốn mức này.
 - **Trạng thái:** `draft` là câu soạn dở, `active` được đưa vào bốc, `archived` là câu đã cất đi. Server chỉ cho chuyển sang `active` khi câu đủ nội dung và đáp án.
 
+### Nhóm câu hỏi
+
+Nhóm là nhiều câu dùng chung một phần đề, ví dụ một đoạn văn, một bảng số liệu hay một hình vẽ. Phần chung là Markdown như đề bài.
+
+- Mỗi câu thuộc nhiều nhất một nhóm, và vẫn có mã, mức độ, đáp án riêng.
+- Chương đặt ở nhóm, các câu trong nhóm theo chương đó. Nhóm có thêm mức độ chung để dùng khi bốc.
+- Khi bốc, nhóm luôn đi nguyên và các câu đứng liền nhau. Trộn câu chỉ đổi vị trí của cả nhóm, thứ tự bên trong giữ nguyên, vì các câu điền từ thường đánh số theo đoạn văn.
+- Nhóm còn câu soạn dở thì chưa được bốc.
+- Nhóm không có mã hiển thị. Tìm nhóm bằng mã của câu bất kỳ trong nhóm.
+
 ### Sửa và xóa câu đã có người làm
 
 Một câu nằm trong nhiều bài kiểm tra, nên không thể khóa cả ngân hàng khi có người làm bài.
 
 - **Sửa đề bài hoặc phương án:** nếu câu đã có người làm, server cất bản cũ và tạo bản mới cùng mã `#123`. Bài cũ vẫn hiển thị bản cũ, lượt mới bốc bản mới. Database chặn việc sửa thẳng vào bản đã dùng.
 - **Sửa đáp án đúng hoặc lời giải:** sửa thẳng, và server chấm lại các bài đã nộp có câu đó.
+- **Sửa phần chung của nhóm:** nếu nhóm đã có người làm, server tạo nhóm mới và chuyển các câu sang. Bài cũ vẫn hiển thị phần chung cũ.
 - **Đổi chương, mức độ:** sửa thẳng.
 - **Xóa:** câu chưa ai làm thì xóa hẳn, câu đã có người làm thì chuyển sang `archived`.
 
@@ -86,19 +103,21 @@ Một câu nằm trong nhiều bài kiểm tra, nên không thể khóa cả ng�
 
 Gói là **công thức bốc câu**, không phải danh sách câu cố định. Câu mới thêm vào ngân hàng tự động nằm trong nguồn bốc của gói. Mỗi gói gồm một hoặc nhiều phần:
 
-| Phần | Chương | Mức độ | Cách bốc | Số câu | Điểm mỗi câu |
-|---|---|---|---|---|---|
-| 1 | Chương 1 | nhận biết | ngẫu nhiên | 10 | 0,25 |
-| 2 | Chương 1 | vận dụng | chia ra | 5 | 0,5 |
-| 3 | Chương 2 | mọi mức | toàn bộ | | 1 |
+| Phần | Chương | Mức độ | Loại | Cách bốc | Số lượng | Điểm mỗi câu |
+|---|---|---|---|---|---|---|
+| 1 | Chương 1 | nhận biết | câu đơn | ngẫu nhiên | 10 câu | 1 |
+| 2 | Chương 1 | vận dụng | câu đơn | chia ra | 5 câu | 2 |
+| 3 | Chương 2 | mọi mức | nhóm 5 câu | ngẫu nhiên | 2 nhóm | 1 |
 
-- **Toàn bộ (`all`):** lấy mọi câu khớp điều kiện.
+- **Toàn bộ (`all`):** lấy mọi câu đơn và mọi nhóm khớp điều kiện.
 - **Ngẫu nhiên (`random`):** mỗi lượt bốc lại từ đầu, lượt sau có thể trùng câu.
 - **Chia ra (`split`):** bỏ qua những câu người đó đã gặp trong các lượt trước của cùng bài kiểm tra. So theo mã câu, nên bản sửa của một câu cũ cũng tính là đã gặp.
 
-Điểm nằm ở gói chứ không ở câu hỏi, để mọi đề bốc ra có cùng tổng điểm. Các phần trong một gói không được chồng nhau: hai phần bất kỳ phải khác chương hoặc khác mức độ. Server kiểm tra điều này khi lưu gói.
+Bốc nhóm thì phải chọn số câu của nhóm, ví dụ "2 nhóm 5 câu". Nhờ vậy mọi đề có cùng số câu. Mỗi phần cũng lọc được theo dạng câu hỏi khi có thêm dạng mới.
 
-**Khi chế độ chia ra hết câu:** không cho bắt đầu lượt mới và báo "Bạn đã làm hết câu hỏi của bài này". Số lượt tối đa là số câu trong nguồn chia cho số câu mỗi lượt, làm tròn xuống, lấy phần ít nhất. Màn hình tạo bài hiện con số này, ví dụ "Đủ cho 4 lượt không trùng". Không tự động quay vòng, vì như vậy là phá lời hứa không trùng. Ai muốn làm mãi thì chọn ngẫu nhiên.
+Các phần trong một gói không được chồng nhau: hai phần bất kỳ phải khác chương, mức độ, dạng câu hoặc cỡ nhóm. Phần `all` lấy mọi cỡ nhóm. Server kiểm tra điều này khi lưu gói.
+
+**Khi chế độ chia ra hết câu:** không cho bắt đầu lượt mới và báo "Bạn đã làm hết câu hỏi của bài này". Số lượt tối đa là số câu (hoặc nhóm) trong nguồn chia cho số lượng mỗi lượt, làm tròn xuống, lấy phần ít nhất. Màn hình tạo bài hiện con số này, ví dụ "Đủ cho 4 lượt không trùng". Không tự động quay vòng, vì như vậy là phá lời hứa không trùng. Ai muốn làm mãi thì chọn ngẫu nhiên.
 
 ## Bài kiểm tra
 
@@ -112,12 +131,42 @@ Gói là **công thức bốc câu**, không phải danh sách câu cố định
 | `allow_guests` | cho phép | tắt để bắt buộc đăng nhập |
 | `safekey` | không khóa | một mã chung cho cả lớp |
 | `require_joinkey` | tắt | mỗi lượt làm tốn một mã riêng |
+| `display`, `questions_per_page` | cả bài | xem [Kiểu hiển thị](#kiểu-hiển-thị) |
+| `scoring`, `total_points` | công bằng, thang 10 | xem [Tính điểm](#tính-điểm) |
+| `penalize_wrong`, `penalty_rate` | không trừ | trừ điểm câu sai |
 | `show_answers` | `after_submit` | `after_close`: sau khi đóng bài; `never`: chỉ xem điểm |
+
+### Kiểu hiển thị
+
+| `display` | Học sinh thấy |
+|---|---|
+| `full` | một trang dài có mọi câu |
+| `paged` | mỗi trang `questions_per_page` câu |
+| `grouped` | mỗi trang một nhóm, câu đơn đứng riêng một trang |
+| `paper` | đề giống trên giấy, phiếu trả lời 120 ô ở bên phải |
+
+Kiểu `paper` chỉ dùng được khi đề có tối đa 120 câu và toàn trắc nghiệm. Server kiểm tra khi công bố. Nếu sau đó đề vượt 120 câu do gói bốc toàn bộ ngân hàng, lượt mới hiển thị kiểu `full`. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
+
+### Tính điểm
+
+**1. Điểm từng câu**
+
+- **Công bằng (`fair`):** lấy điểm đặt ở phần của gói. Mọi phần cùng điểm thì mọi câu bằng nhau. Mỗi loại câu một phần thì các câu cùng loại bằng điểm nhau.
+- **Tự do (`free`):** Lecturer đặt điểm cho từng mã câu trong bài kiểm tra đó (`exam_points`). Câu không đặt thì lấy điểm của gói. Cùng một câu có thể có điểm khác nhau ở hai bài.
+
+**2. Trừ điểm khi sai,** bật được với cả hai cách trên. Bỏ trống không bị trừ. Mặc định trừ `điểm của câu / số phương án`, ví dụ câu 1 điểm có 4 phương án thì trừ 0,25. Lecturer có thể đặt một tỉ lệ khác, áp dụng cho mọi câu.
+
+**3. Quy về thang điểm:** `điểm = tổng điểm đạt được / tổng điểm các câu × total_points`, làm tròn hai chữ số. Nhờ vậy đề bốc ngẫu nhiên có tổng điểm từng câu khác nhau vẫn cùng thang 10. Để trống `total_points` thì cộng điểm thô.
+
+Tổng điểm thấp nhất là 0, dù bị trừ nhiều hơn. Bạn chưa xác nhận mức sàn này.
+
+Điểm, mức trừ và thang điểm được chốt lúc bắt đầu lượt làm, nên đổi cài đặt sau đó không làm đổi điểm bài cũ.
 
 ### Trộn đáp án
 
 - Thứ tự câu và thứ tự phương án được chốt lúc bắt đầu và lưu lại, nên mở lại bài hay xem lại đều thấy như cũ.
 - Chữ A, B, C, D gắn theo thứ tự hiển thị, không lưu trong câu hỏi. Lời giải không nên viết "đáp án A".
+- Mỗi câu có từ 2 đến 10 phương án, tức A đến J. Database không giới hạn, con số này do server kiểm tra.
 - `id` của phương án là chuỗi ngẫu nhiên. Nếu dùng `a`, `b`, `c` thì học sinh xem mã trang sẽ đoán được thứ tự gốc.
 - Câu có phương án kiểu "Cả A và B đều đúng" thì bật `fixedOrder` để không bị trộn.
 
@@ -234,20 +283,24 @@ Tự luận cần giáo viên chấm tay. Khi làm dạng này sẽ phải cho p
 Chấm trên server Go, bằng một hàm cho mỗi dạng câu hỏi.
 
 ```go
-func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse, points float64) float64 {
+func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse, points, penalty float64) float64 {
+	if len(response.Selected) == 0 {
+		return 0
+	}
 	selected := slices.Compact(slices.Sorted(slices.Values(response.Selected)))
-	correct := slices.Sorted(slices.Values(key.Correct))
-	if len(correct) > 0 && slices.Equal(selected, correct) {
+	if slices.Equal(selected, slices.Sorted(slices.Values(key.Correct))) {
 		return points
 	}
-	return 0
+	return -penalty
+}
+
+func totalScore(earned, possible, maxScore float64) float64 {
+	return math.Round(max(0, earned)/possible*maxScore*100) / 100
 }
 ```
 
-- Câu nhiều đáp án: chọn đúng tất cả mới có điểm. Bỏ trống được 0 điểm, sai không bị trừ.
-- Điểm mỗi câu có tối đa hai chữ số thập phân, ví dụ 0,25.
-- Điểm mỗi câu được chép vào đề của từng lượt lúc bốc, nên sửa gói sau đó không làm đổi điểm bài cũ.
-- Tổng điểm tối đa là tổng `points` các câu của lượt làm, không lưu riêng.
+- Câu nhiều đáp án: chọn đúng tất cả mới có điểm. Chọn thiếu hay thừa tính là sai.
+- Cách tính điểm từng câu, trừ điểm và thang điểm nằm ở phần [Tính điểm](#tính-điểm).
 
 ## Luồng làm bài
 
@@ -263,9 +316,10 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
    Bước nào lỗi thì cả transaction bị hủy, nên joinkey không bị mất oan.
 2. **Nhận ra người làm.** Learner chỉ mở được bài bằng phiên đăng nhập của đúng tài khoản. Khách được nhận ra bằng `id` của lượt làm trong cookie `httpOnly`, nên `id` này không đưa vào URL.
 3. **Lấy đề.** Server đọc `attempt_questions` và `questions`, không đọc `question_keys`.
-4. **Lưu tạm.** Server ghi `answer` của từng câu nếu bài chưa nộp.
+4. **Lưu tạm.** Server ghi `answer` và dấu xem lại (`marked`) của từng câu, và `highlights` của cả lượt làm, nếu bài chưa nộp. Nhờ vậy tải lại trang không mất. Highlight chỉ người làm thấy, định dạng do giao diện quyết định, server giới hạn 64 KB.
 5. **Nộp.** Server chấm rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè.
 6. **Xem lại.** Server trả đáp án và lời giải tùy theo `show_answers`.
+7. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
 
 Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
 
@@ -297,6 +351,8 @@ Giờ được tính trên server, không theo đồng hồ của trình duyệt
 | Nhiều dạng câu hỏi | một bảng với cột JSON | mỗi dạng một bảng: thêm dạng nào cũng phải thêm bảng và phép nối |
 | Giấu đáp án | bảng riêng | cùng bảng với câu hỏi: chỉ một câu `select *` sơ ý là lộ đáp án |
 | Đề của từng lượt | mỗi câu một dòng | một cột JSON trong `attempts`: gọn hơn, nhưng tìm câu đã gặp và thống kê từng câu đều khó |
+| Bốc nhóm | chọn cỡ nhóm | bốc tới khi đủ số câu: nhóm to nhỏ khác nhau có thể không ghép vừa số câu, và không tính trước được số lượt không trùng |
+| Điểm tự do | đặt theo từng bài kiểm tra | đặt trên câu hỏi: một câu không thể có điểm khác nhau ở hai bài |
 | Bốc câu | mỗi lượt làm bốc một lần | bốc một lần khi tạo gói: mọi người chung một đề, và không làm được "lần sau không trùng" |
 | Sửa câu đã dùng | bản mới cùng mã | chép nội dung câu vào từng lượt làm: tốn nhiều dung lượng hơn |
 | Chấm điểm | Go | hàm SQL: khó viết test hơn |
@@ -312,7 +368,6 @@ Giờ được tính trên server, không theo đồng hồ của trình duyệt
 |---|---|
 | Dạng câu hỏi mới | như phần [Dạng câu hỏi](#dạng-câu-hỏi), không thêm bảng |
 | Chọn tay từng câu vào gói | thêm bảng nối gói với câu hỏi và cách bốc `picked` |
-| Nhiều câu chung một đoạn văn | thêm bảng nhóm câu hỏi, bốc theo nhóm |
 | Gắn nhãn tự do cho câu hỏi | thêm bảng nhãn |
 | Chia sẻ ngân hàng giữa các Lecturer | thêm bảng thành viên ngân hàng |
 | Lớp học, giao bài theo lớp | thêm bảng lớp, thành viên và bài được giao |
@@ -323,6 +378,7 @@ Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đ
 
 - Khách có thể làm lại bằng tên khác hoặc mạo tên. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Khách mất cookie, ví dụ khi đổi máy, thì không mở lại được bài đang làm dở và cần joinkey mới.
+- Mức trừ mặc định 1/4 với câu 4 phương án vẫn để người đoán mò có lợi một chút. Muốn đoán mò không có lợi thì đặt tỉ lệ 1/3.
 - Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài lấy điểm nên dùng `after_close`.
 - Khách ghi danh bằng một ô tên. Chưa có ô riêng cho lớp hay mã số học sinh.
 - Bài làm lúc là khách không tự chuyển vào tài khoản khi đăng nhập sau đó.
@@ -335,8 +391,9 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Bốc câu:** chế độ chia ra không trùng giữa hai lượt, kể cả khi câu cũ đã được sửa thành bản mới. Chế độ ngẫu nhiên vẫn bốc được câu đã gặp. Câu `draft` và `archived` không được bốc.
 - **Cùng lúc:** 20 người dùng chung một joinkey thì chỉ một người được, một người bấm bắt đầu 20 lần chỉ có một lượt, và không sửa được câu hỏi khi có người đang bốc nó.
 - **Ràng buộc:** không gắn được chương của ngân hàng khác, không sửa hay xóa được câu đã dùng, không tạo được lượt thiếu tên. Xóa tài khoản học sinh thì bài làm vẫn còn tên.
+- **Nhóm:** nhóm đi nguyên khi bốc, nhóm có câu soạn dở bị bỏ qua, sửa phần chung không làm đổi bài cũ.
 - **Data API:** `anon` và `authenticated` không đọc được bảng nào.
 - **Hiển thị:** công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô hiển thị đúng với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa.
-- **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
+- **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng, bỏ trống, trừ điểm và tổng điểm âm.
 
 Chưa chạy trên một dự án Supabase thật, và chưa thử tải ảnh lên Storage.
