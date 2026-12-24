@@ -321,7 +321,7 @@ func TestTimeLimit(t *testing.T) {
 	a := newApp(t)
 	b := a.browser()
 	const path = "/api/exams/" + sampleCode
-	b.start(sampleCode, `{"name":"An"}`)
+	resumeCode := b.start(sampleCode, `{"name":"An"}`)
 	paper := b.open(sampleCode, client1, device1)
 	changes := a.answers(paper.Attempt.Questions)
 	b.call("PUT", path+"/attempt", saveBody(client1, 1, changes[0]), 200, nil)
@@ -337,6 +337,7 @@ func TestTimeLimit(t *testing.T) {
 	b.call("PUT", path+"/attempt", saveBody(client1, 3, changes[2]), 200, nil)
 
 	a.exec(`update public.attempts set extra_minutes = 0`)
+	a.browser().fail("POST", "/api/codes", `{"code":"`+resumeCode+`"}`, errNotFound) // it must not open the result
 	b.fail("PUT", path+"/attempt", saveBody(client1, 4, changes[3]), errSubmitted)
 	var submitted struct{ ChangesSaved bool }
 	b.call("POST", path+"/attempt/submit", saveBody(client1, 4, changes[3]), 200, &submitted)
