@@ -26,14 +26,15 @@ Chọn ở đầu thẻ câu hỏi. Đổi loại giữ nguyên đề bài và g
 
 - **Đúng sai:** cách tính điểm THPT 2025 cần đúng 4 ý. Khi số ý khác 4, trình soạn nhắc điều đó nhưng vẫn cho lưu. Cách tính điểm chọn ở bài kiểm tra.
 - **Trả lời ngắn, chấm tự do:** chỉ so giá trị. Đáp án 4 thì `4`, `4,0`, `4.00` đều đúng. Có thể chọn làm tròn trước khi so (0 đến 6 chữ số): đáp án 2,4565 làm tròn đến 2 chữ số thì `2,46` và `2,457` cũng đúng. Mặc định không làm tròn.
-- **Trả lời ngắn, chấm chính xác:** giáo viên chọn số chữ số sau dấu phẩy (0 đến 6), học sinh phải gõ đủ. Với 3 chữ số, đáp án 4 thì phải gõ `4,000`; 1,5 thì `1,500`; 2,4565 thì `2,457`. Chữ số bỏ đi từ 5 trở lên thì làm tròn lên. Học sinh thấy sẵn dòng "Làm tròn đến 3 chữ số sau dấu phẩy."
+- **Trả lời ngắn, chấm chính xác:** giáo viên chọn số chữ số sau dấu phẩy (0 đến 6), học sinh phải gõ đủ. Với 3 chữ số, đáp án 4 thì phải gõ `4,000`; 1,5 thì `1,500`; 2,4565 thì `2,457`. Chữ số bỏ đi từ 5 trở lên thì làm tròn lên. Học sinh thấy sẵn dòng "Làm tròn đến 3 chữ số sau dấu phẩy và ghi đủ, ví dụ 4,000. Dùng dấu phẩy hoặc dấu chấm đều được."
 - Cả hai cách nhận dấu phẩy và dấu chấm như nhau. Không nhận phân số hay dấu ngăn cách hàng nghìn.
 - So trên chuỗi chữ số, không đổi sang số thực, để `2,4565` không bị làm tròn sai.
+- Cạnh ô trả lời có nút "+/−", vì bàn phím số của iPhone không có dấu trừ.
 - Phần xem trước có ô gõ thử, cho biết ngay câu trả lời đó được tính đúng hay sai.
 
 ### Vị trí các phương án
 
-Các phương án nằm trên một hàng nếu đủ chỗ. Nếu không thì chia thành các hàng đều nhau, hàng cuối được thiếu nhiều nhất một ô và không có phương án nào nằm lẻ: 4 phương án là 4, 2 + 2 hoặc một cột; 5 phương án là 5, 3 + 2 hoặc một cột. Phương án dài thì xếp một cột.
+Các phương án nằm trên một hàng nếu đủ chỗ. Nếu không thì chia thành các hàng đều nhau, hàng cuối được thiếu nhiều nhất một ô và không có phương án nào nằm lẻ: 4 phương án là 4, 2 + 2 hoặc một cột; 5 phương án là 5, 3 + 2 hoặc một cột. Hàng cuối thiếu một ô thì các ô của nó rộng ra cho thẳng mép phải. Phương án có hình rộng ít nhất 150 px. Phương án dài thì xếp một cột. Quy tắc này dùng chung với màn hình làm bài.
 
 ## Nhóm câu hỏi
 
