@@ -52,7 +52,7 @@ create table public.question_keys (
 create table public.attempts (
   id uuid primary key default gen_random_uuid(),
   quiz_id uuid not null references public.quizzes (id) on delete cascade,
-  student_name text not null check (student_name <> ''),
+  student_name text not null default '', -- rỗng: học sinh không nhập tên
   answers jsonb not null default '{}' check (jsonb_typeof(answers) = 'object'), -- {question_id: câu trả lời}
   started_at timestamptz not null default now(),
   submitted_at timestamptz,
@@ -60,6 +60,16 @@ create table public.attempts (
   check ((submitted_at is null) = (score is null))
 );
 create index on public.attempts (quiz_id);
+
+-- File ảnh nằm ở kho ngoài database, tên file là id. Đề nhắc tới ảnh bằng ![mô tả](/images/<id>).
+create table public.images (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid references public.teachers (id) on delete set null, -- giữ dòng để còn dọn được file
+  content_type text not null check (content_type in ('image/png', 'image/jpeg', 'image/webp')),
+  byte_size integer not null check (byte_size between 1 and 2097152), -- tối đa 2 MB
+  created_at timestamptz not null default now()
+);
+create index on public.images (owner_id);
 
 -- Khi đã có người làm bài thì không đổi được câu hỏi. Đáp án và lời giải vẫn sửa được.
 create function public.lock_questions_with_attempts() returns trigger
@@ -88,3 +98,4 @@ alter table public.quizzes enable row level security;
 alter table public.questions enable row level security;
 alter table public.question_keys enable row level security;
 alter table public.attempts enable row level security;
+alter table public.images enable row level security;

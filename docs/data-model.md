@@ -4,8 +4,9 @@ Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-mod
 
 ## Phạm vi
 
-- Giáo viên đăng nhập, tạo đề và xem kết quả. Học sinh mở link, nhập tên và làm bài, không cần tài khoản.
+- Giáo viên đăng nhập, tạo đề và xem kết quả. Học sinh mở link và làm bài, không cần tài khoản, có thể nhập tên hoặc không.
 - Bắt đầu với trắc nghiệm, một hoặc nhiều đáp án đúng. Thêm dạng câu hỏi mới mà không phải thêm bảng.
+- Đề bài, phương án và lời giải đều chèn được ảnh và công thức LaTeX.
 - Đáp án đúng không được gửi tới trình duyệt của học sinh trước khi nộp bài.
 
 Hai điểm đầu là giả định, bạn chưa xác nhận.
@@ -19,7 +20,7 @@ flowchart LR
   G -->|khi chạy thật| S[(Supabase Postgres)]
 ```
 
-Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABASE_URL`. Supabase ở đây chỉ là nơi đặt Postgres: không dùng Supabase Auth hay Data API, vì Postgres thường không có hai thứ đó. Dữ liệu không đồng bộ giữa hai bên.
+Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABASE_URL`. Supabase chỉ là nơi đặt Postgres và [kho ảnh](#ảnh): không dùng Supabase Auth hay Data API, vì Postgres thường không có hai thứ đó. Dữ liệu không đồng bộ giữa hai bên.
 
 Để nối tới Supabase miễn phí từ máy chủ chỉ có IPv4, dùng chuỗi kết nối **Session pooler** (cổng 5432). Kết nối trực tiếp của gói miễn phí chỉ có IPv6, còn Transaction pooler (cổng 6543) không hỗ trợ prepared statement ([tài liệu](https://supabase.com/docs/guides/database/connecting-to-postgres)). Thêm `sslmode=require` vào chuỗi kết nối.
 
@@ -29,6 +30,7 @@ Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABAS
 erDiagram
   teachers ||--o{ sessions : "đăng nhập"
   teachers ||--o{ quizzes : "tạo"
+  teachers ||--o{ images : "tải lên"
   quizzes ||--o{ questions : "gồm"
   questions ||--o| question_keys : "có đáp án"
   quizzes ||--o{ attempts : "có bài làm"
@@ -41,9 +43,45 @@ erDiagram
 | `quizzes` | một đề | tiêu đề, đã mở hay chưa, giới hạn phút, hạn nộp, khi nào cho xem đáp án |
 | `questions` | một câu hỏi | thứ tự, `type`, đề bài, `content` (JSON), điểm |
 | `question_keys` | đáp án của một câu | `answer` (JSON), lời giải |
-| `attempts` | một lượt làm bài | tên học sinh, `answers` (JSON), giờ bắt đầu, giờ nộp, điểm |
+| `attempts` | một lượt làm bài | tên học sinh (có thể trống), `answers` (JSON), giờ bắt đầu, giờ nộp, điểm |
+| `images` | một ảnh đã tải lên | chủ ảnh, định dạng, dung lượng |
 
-`prompt`, nội dung phương án và lời giải là Markdown, để sau này chèn được công thức và ảnh.
+## Hình ảnh và công thức
+
+Đề bài, phương án và lời giải đều là Markdown. Ảnh và công thức nằm ngay trong văn bản, nên dạng câu hỏi nào cũng dùng được:
+
+```markdown
+Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
+
+![Tam giác ABC vuông tại A](/images/0b6f3c1e-8a52-4f7e-9d43-5c1a7e2f9b10)
+```
+
+### Công thức
+
+- `$...$` là công thức trong dòng, `$$...$$` trên các dòng riêng là công thức đứng riêng. Muốn viết ký hiệu đô la thì gõ `\$`.
+- Database giữ nguyên mã LaTeX. Trình duyệt hiển thị bằng [KaTeX](https://katex.org), qua `react-markdown`, `remark-math` và `rehype-katex`. Server Go không xử lý công thức.
+- Công thức hóa học viết bằng `\ce{2H2 + O2 -> 2H2O}`, cần nạp thêm `katex/contrib/mhchem`. Phải cài `katex` bản 0.16, trùng với bản mà `rehype-katex` 7 dùng. Với bản 0.19, `\ce` báo lỗi vì có hai bản KaTeX song song.
+- Không bật HTML trong Markdown và không bật `trust` của KaTeX, để nội dung đề không chèn được mã độc.
+- KaTeX hỗ trợ phần lớn, không phải toàn bộ LaTeX. Hình vẽ TikZ phải chèn dưới dạng ảnh. Màn hình soạn đề cần xem trước để thấy lỗi công thức.
+
+### Ảnh
+
+1. Trình duyệt thu nhỏ ảnh còn tối đa 1600 px mỗi chiều rồi gửi tới server Go.
+2. Server kiểm tra giáo viên đã đăng nhập, dung lượng tối đa 2 MB, và nội dung file đúng là PNG, JPEG hoặc WebP. Không nhận SVG vì có thể chứa mã chạy được.
+3. Server lưu file vào kho, tạo dòng trong `images` và trả về đường dẫn `/images/<id>` để chèn vào bài.
+4. Khi có người mở `/images/<id>`, server trả file hoặc chuyển hướng tới kho.
+
+| | Lúc phát triển | Khi chạy thật |
+|---|---|---|
+| Kho ảnh | thư mục trên máy | bucket công khai trên Supabase Storage |
+| `/images/<id>` | server Go trả file | server Go chuyển hướng tới Storage |
+
+Đề chỉ chứa đường dẫn `/images/<id>`, nên đổi kho ảnh không phải sửa đề. Để ghi vào Storage, server Go cần thêm secret key của Supabase. Khóa này cũng chỉ đặt trong biến môi trường của server.
+
+- **Ảnh không bao giờ bị ghi đè.** Thay ảnh là tạo `id` mới, nên bài đã làm vẫn khớp với ảnh cũ và trình duyệt có thể lưu ảnh lâu dài.
+- **Ai có đường dẫn đều xem được ảnh.** `id` là ngẫu nhiên nên không đoán được. Ảnh trong lời giải chỉ lộ đường dẫn khi lời giải được gửi đi.
+- **Dọn ảnh thừa.** Ảnh quá một ngày mà không câu hỏi hay lời giải nào nhắc tới thì xóa được. Làm thành một lệnh chạy tay khi cần.
+- **Giới hạn miễn phí** của Supabase Storage là [1 GB lưu trữ](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size), khoảng 5.000 ảnh 200 KB. [Băng thông](https://supabase.com/docs/guides/platform/manage-your-usage/egress) là 5 GB mỗi tháng cộng 5 GB từ bộ nhớ đệm CDN, dùng chung cho cả dự án Supabase.
 
 ## Dạng câu hỏi
 
@@ -149,6 +187,8 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 | Giấu đáp án | bảng riêng | cùng bảng với câu hỏi: chỉ một câu `select *` sơ ý là lộ đáp án |
 | Câu trả lời | một cột JSON trong `attempts` | mỗi câu một dòng: nộp bài cần transaction. Thống kê từng câu vẫn làm được với `jsonb_each` |
 | Chấm điểm | Go | hàm SQL: khó viết test hơn |
+| Lưu ảnh | file ở kho riêng | trong Postgres: chỉ có một nơi để quản lý, nhưng ảnh chiếm chung 500 MB miễn phí với dữ liệu |
+| Vị trí ảnh | trong văn bản Markdown | cột ảnh riêng cho câu hỏi: không đặt được ảnh vào phương án hay giữa đề bài |
 | Đăng nhập | bảng `teachers`, `sessions` | Supabase Auth: có sẵn quên mật khẩu và đăng nhập Google, nhưng lúc phát triển với Postgres thường sẽ không có |
 | Kiểm tra quyền | trong Go | policy RLS theo từng giáo viên: thêm một lớp chặn, đổi lại mỗi request phải đặt danh tính người dùng trong transaction |
 
@@ -160,6 +200,6 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 
 ## Đã kiểm tra
 
-Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
+Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hiển thị công thức trong dòng, đứng riêng, hóa học và tiếng Việt đã chạy thử với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
 
-Chưa chạy trên một dự án Supabase thật.
+Chưa chạy trên một dự án Supabase thật, và chưa thử tải ảnh lên Storage.
