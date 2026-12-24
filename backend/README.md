@@ -19,7 +19,7 @@ Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở
 - `migrate` chạy các file mới trong `migrations/`. Chạy lại sau mỗi lần kéo bản mới về. Không sửa file đã gộp vào `main`, muốn đổi bảng thì thêm file có số kế tiếp.
 - `seed` thêm hai bài mẫu, mã `EX-MAUTHU234567` và `EX-MAUGAY234567` (mã khóa `1234`).
 
-Các API được mô tả ở [docs/api.md](../docs/api.md).
+Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài) và [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi).
 
 ## Biến môi trường
 
@@ -30,10 +30,11 @@ Các API được mô tả ở [docs/api.md](../docs/api.md).
 | `APP_URL` | Địa chỉ trang web, mặc định `http://localhost:3000`. Yêu cầu từ trang khác bị từ chối. Bắt đầu bằng `https://` thì cookie chỉ đi qua HTTPS |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập được |
 | `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |
 
 Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã, nên khi chạy thật chỉ để Next.js gọi tới server này.
 
-Khi chạy thật với Supabase, chỉ đổi `DATABASE_URL`: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
+Khi chạy thật với Supabase, đổi `DATABASE_URL` và đặt hai biến ảnh ở trên. Để lấy chuỗi kết nối: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
 
 ```
 ?sslmode=require&default_query_exec_mode=exec&pool_max_conns=1

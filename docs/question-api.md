@@ -1,0 +1,119 @@
+# API ngân hàng câu hỏi
+
+Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và dạng lỗi như [api.md](api.md). Mọi đường dẫn đều cần phiên của một Lecturer (`401 not_signed_in`, `403 lecturer_only`), và ngân hàng hay câu hỏi của người khác thì trả `404` như không tồn tại.
+
+| HTTP | `error` | Khi nào |
+|---|---|---|
+| 400 | `invalid_title` | tên trống hoặc dài quá 200 ký tự |
+| 400 | `incomplete_question` | đưa vào sử dụng một câu chưa đủ đề bài, phương án hoặc đáp án, hoặc nhóm chưa có phần dùng chung |
+| 400 | `invalid_image` | ảnh không phải JPEG, quá 2 MB hoặc quá 1600 px mỗi chiều |
+| 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
+| 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |
+
+## Ngân hàng và chương
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/banks` | | `{ banks: Bank[] }` |
+| `POST /api/banks` | `{ title }` | `{ id }` |
+| `PUT /api/banks/{bank}` | `{ title, chapters: { id?, title }[], removed: string[] }` | `{}` |
+| `POST /api/banks/{bank}/chapters` | `{ title }` | `Chapter`, là chương cũ nếu trùng tên |
+
+```ts
+type Chapter = { id: string; title: string };
+type Bank = { id: string; title: string; questionCount: number; chapters: Chapter[] }; // không đếm câu đã lưu trữ
+```
+
+`PUT` xếp chương theo thứ tự gửi lên, chương không có `id` là chương mới. Chỉ những chương có trong `removed` mới bị xóa, và các câu của chương đó thành chưa xếp chương.
+
+## Danh sách câu hỏi
+
+### `GET /api/banks/{bank}/questions`
+
+| Tham số | Giá trị |
+|---|---|
+| `q` | mã (`123`, `#123`) hoặc một đoạn trong đề bài, phần dùng chung |
+| `chapter` | `id` của chương, `none` là chưa xếp chương |
+| `level` | `1` đến `5`, `none` là chưa có mức độ |
+| `type` | `multiple_choice` |
+| `status` | `draft`, `active`, `archived`; bỏ trống là mọi câu chưa lưu trữ |
+| `offset` | bỏ qua bao nhiêu câu, mỗi lần trả tối đa 100 câu |
+
+```ts
+type Status = "draft" | "active" | "archived";
+type Response = {
+  questions: {
+    number: number;
+    type: "multiple_choice";
+    prompt: string;
+    status: Status;
+    level: number | null;
+    chapterId: string | null; // câu trong nhóm: chương của nhóm
+    groupId: string | null; // các câu cùng nhóm đứng liền nhau
+  }[];
+  groups: { id: string; prompt: string }[];
+  total: number; // số câu khớp bộ lọc
+};
+```
+
+### `PATCH /api/banks/{bank}/questions`
+
+Chuyển chương, đặt mức độ, lưu trữ hoặc khôi phục nhiều câu một lượt, tối đa 1.000 câu. Trả `{}`. Mỗi câu gửi đủ cả ba giá trị, nên hoàn tác là gửi lại giá trị cũ. Có một câu lỗi thì không câu nào đổi.
+
+```ts
+type Request = {
+  questions: { number: number; chapterId: string | null; level: number | null; status: Status }[];
+};
+```
+
+`chapterId` của câu trong nhóm là chương của cả nhóm.
+
+## Một câu hỏi
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `POST /api/banks/{bank}/questions` | `Question` | `Saved` |
+| `GET /api/questions/{number}` | | `SavedQuestion` |
+| `PUT /api/questions/{number}` | `Question` | `Saved` |
+| `DELETE /api/questions/{number}` | | `{ archived: boolean }` |
+
+```ts
+type Question = {
+  type: "multiple_choice";
+  prompt: string;
+  content: { options: { id: string; text: string }[]; multiple: boolean; fixedOrder: boolean }; // 2 đến 10 phương án
+  answer: { correct: string[] }; // id của phương án
+  explanation: string;
+  status: "draft" | "active"; // draft: được thiếu nội dung và đáp án
+  level: number | null;
+  chapterId: string | null; // bỏ qua nếu câu thuộc nhóm
+  group: null | { id: string | null; prompt: string; chapterId: string | null; level: number | null };
+};
+type SavedQuestion = Question & {
+  number: number;
+  bankId: string;
+  used: boolean; // đã có người làm
+  siblings: { number: number; status: Status }[]; // các câu trong nhóm
+  previous: number | null; // theo thứ tự của danh sách, không tính câu đã lưu trữ
+  next: number | null;
+  position: number | null; // null nếu câu đã lưu trữ
+  total: number;
+};
+type Saved = {
+  number: number;
+  groupId: string | null; // đổi khi phần dùng chung có bản mới
+  newVersion: boolean; // câu đã có người làm nên đề mới là một phiên bản mới
+  regraded: number; // số bài đã nộp vừa được chấm lại
+};
+```
+
+- **Nhóm:** khi tạo, `group.id` là `null` thì tạo nhóm mới, có `id` thì thêm câu vào nhóm đó. Lưu câu là lưu luôn phần dùng chung, chương và mức độ của nhóm. Chưa chuyển được câu có sẵn vào hay ra khỏi nhóm.
+- **Câu đã có người làm:** đổi loại câu, đề bài hay `content` thì tạo phiên bản mới cùng mã. Chỉ đổi đáp án thì chấm lại các bài đã nộp có phiên bản đang dùng. Đổi cả hai cùng lúc thì chỉ tạo phiên bản mới, bài cũ giữ nguyên điểm.
+- **Xóa:** câu chưa ai làm thì xóa hẳn, nhóm hết câu thì mất theo. Câu đã có người làm thì chuyển sang lưu trữ.
+- `id` của phương án do giao diện tạo, phải ngẫu nhiên và không trùng nhau trong câu.
+
+Thêm loại câu mới trên server: thêm một nhánh vào `check` và `complete` trong `backend/questions.go`, và vào hàm chấm trong `backend/scoring.go`.
+
+## Ảnh
+
+`POST /api/images`: nội dung request là chính file JPEG, trả `{ path: "/images/<id>" }` để chèn vào Markdown. Trình duyệt thu nhỏ và đổi sang JPEG trước khi gửi.
