@@ -37,7 +37,7 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
           <p>
             {unsubmitted
               ? "Nộp bài xong thì kết quả hiện ở đây."
-              : "Kết quả chỉ xem lại được trên trình duyệt đã nộp bài."}
+              : "Kết quả chỉ xem lại được trên trình duyệt đã nộp bài, hoặc khi đăng nhập đúng tài khoản đã làm bài."}
           </p>
         </Notice>
       );

@@ -111,6 +111,7 @@ type Exam = ExamSummary & {
   attemptsUsed: number | null; // số lượt tài khoản đã bắt đầu; null với khách
   attempt: null | {
     submitted: boolean;
+    guest: boolean; // lượt của khách, kể cả khi sau đó đã đăng nhập
     learnerName: string;
     answered: number;
     questionCount: number;

@@ -54,6 +54,7 @@ type examInfo struct {
 
 type attemptSummary struct {
 	Submitted      bool   `json:"submitted"`
+	Guest          bool   `json:"guest"`
 	LearnerName    string `json:"learnerName"`
 	Answered       int    `json:"answered"`
 	QuestionCount  int    `json:"questionCount"`
@@ -161,6 +162,7 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 	err = s.withAttempt(r, func(tx pgx.Tx, a *attempt) error {
 		exam.Attempt = &attemptSummary{
 			Submitted:      a.submittedAt != nil,
+			Guest:          a.resumeCode != nil,
 			LearnerName:    a.learnerName,
 			SecondsLeft:    a.secondsLeft,
 			InUseElsewhere: a.usedByOther(r.URL.Query().Get("deviceId")),
