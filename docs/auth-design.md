@@ -5,12 +5,12 @@ Trạng thái: **chờ duyệt**. Các bảng nằm ở `docs/data-model.sql` (P
 ## Yêu cầu
 
 - Đăng nhập bằng Google, không có mật khẩu riêng.
-- Hai quyền: Lecturer và Learner.
+- Hai quyền: Lecturer và Learner. Tạm thời ai cũng tự đăng ký làm Lecturer được khi tạo tài khoản.
 - Learner có thể là khách, không cần đăng nhập, nhưng phải ghi danh bằng họ tên ở mỗi lần làm bài.
 
 ### Giả định cần xác nhận
 
-- Tài khoản mới là Learner. Lecturer là những email bạn liệt kê sẵn.
+- Learner đổi sang Lecturer được về sau, trong menu tài khoản, để người chọn nhầm lúc đầu tự sửa được.
 - Learner đã đăng nhập không phải ghi danh lại, bài làm lấy tên từ tài khoản.
 
 ## Ai làm được gì
@@ -41,7 +41,7 @@ sequenceDiagram
   B->>S: code và cookie tạm
   S->>G: đổi code lấy ID token
   S->>S: kiểm tra token, lưu người dùng, tạo phiên
-  S-->>B: cookie phiên, chuyển về trang ban đầu
+  S-->>B: cookie phiên, chuyển về trang ban đầu (lần đầu: qua /welcome)
 ```
 
 | Đường dẫn | Việc |
@@ -49,6 +49,7 @@ sequenceDiagram
 | `GET /auth/google?next=…` | bắt đầu đăng nhập |
 | `GET /auth/google/callback` | Google trả người dùng về đây |
 | `POST /auth/logout` | xóa phiên trong database và cookie |
+| `POST /api/me/lecturer` | đổi tài khoản của chính mình từ Learner sang Lecturer |
 | `GET /api/me` | tên, email, quyền của người đang đăng nhập; `401` nếu là khách |
 
 Quy tắc:
@@ -67,13 +68,19 @@ Quy tắc:
 - Phiên hết hạn sau 7 ngày, sau đó đăng nhập lại. Dòng hết hạn được xóa mỗi khi có người đăng nhập.
 - Chống giả mạo yêu cầu từ trang khác (CSRF) bằng `http.CrossOriginProtection` có sẵn trong Go, khai báo `APP_URL` là nguồn tin cậy. Yêu cầu `GET` không được thay đổi dữ liệu, trừ callback đăng nhập đã có `state` bảo vệ.
 
-## Cấp quyền Lecturer
+## Chọn quyền khi tạo tài khoản
 
-Danh sách email nằm trong biến môi trường `LECTURER_EMAILS` của server, cách nhau bằng dấu phẩy.
+Đăng nhập Google lần đầu là tạo tài khoản, không có form đăng ký riêng.
 
-- **Cấp:** khi đăng nhập, email có trong danh sách thì `users.role` là `lecturer`, không có thì là `learner`.
-- **Thu hồi:** xóa email khỏi danh sách rồi khởi động lại server. Lúc khởi động, server đổi mọi Lecturer không còn trong danh sách thành Learner, nên phiên đang mở cũng mất quyền ngay. Ngân hàng câu hỏi, gói và bài kiểm tra đã tạo vẫn còn.
-- **Email dùng được:** Gmail, hoặc email trường/công ty chạy trên Google Workspace. Chỉ cấp quyền khi `email_verified` đúng và email kết thúc bằng `@gmail.com` hoặc token có `hd`. Với email loại khác, Google [không bảo đảm](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) người đăng nhập còn sở hữu địa chỉ đó.
+1. Server tạo dòng `users` với quyền `learner` (mặc định của database) rồi chuyển tới `/welcome?next=…`.
+2. Trang hỏi "Bạn dùng Queztzone để làm gì?" với hai lựa chọn: "Làm bài" (Learner) và "Soạn và giao bài" (Lecturer).
+3. Chọn "Làm bài" thì đi tiếp tới `next`. Chọn "Soạn và giao bài" thì gọi `POST /api/me/lecturer` rồi đi tiếp.
+
+Đóng trang mà chưa chọn thì vẫn là Learner. Từ lần đăng nhập sau không hỏi lại, và đăng nhập không làm đổi quyền. Learner muốn thành Lecturer thì bấm "Trở thành Lecturer" trong menu tài khoản. Không có chiều ngược lại, vì Lecturer cũng làm bài được như Learner.
+
+Lecturer chỉ thấy dữ liệu của mình, nên tự đăng ký không mở ra đề, đáp án hay bài làm của người khác. Những việc người lạ làm được khi tự đăng ký nằm ở phần [Giới hạn](#giới-hạn).
+
+Khi muốn siết lại, chỉ cần thêm điều kiện vào `POST /api/me/lecturer`, ví dụ mã mời hoặc danh sách email. Không phải đổi bảng, và các Lecturer cũ giữ nguyên quyền. Trước mắt, thu hồi quyền của một người bằng cách sửa `users.role` trong database, có tác dụng ngay ở yêu cầu kế tiếp. Người đó vẫn tự đăng ký lại được cho tới khi có điều kiện mới.
 
 Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút theo quyền chỉ để dễ dùng, không thay cho việc kiểm tra ở server.
 
@@ -110,8 +117,9 @@ Khách đăng nhập giữa chừng thì bài đang làm vẫn là bài của kh
 Theo phong cách chung (shadcn/ui, tương tự Quizlet, có Light và Dark), màu và khung trang lấy từ thiết kế giao diện.
 
 - **`/login`:** tên trang, một nút "Đăng nhập với Google", một liên kết "Làm bài không cần tài khoản".
-- **Góc phải đầu trang:** khách thấy nút "Đăng nhập". Người đã đăng nhập thấy ảnh chữ cái đầu của tên, bấm vào có tên, email, "Bài đã làm", công tắc "Nhận email thông báo" (PR 7) và "Đăng xuất". Lecturer có thêm "Ngân hàng câu hỏi", "Gói câu hỏi" và "Bài kiểm tra".
-- **Vào các trang dành cho Lecturer:** chưa đăng nhập thì chuyển tới `/login`. Learner thì thấy thông báo không có quyền.
+- **`/welcome`:** chỉ hiện ở lần đăng nhập đầu tiên, gồm hai thẻ lựa chọn như trên.
+- **Góc phải đầu trang:** khách thấy nút "Đăng nhập". Người đã đăng nhập thấy ảnh chữ cái đầu của tên, bấm vào có tên, email, "Bài đã làm", công tắc "Nhận email thông báo" (PR 7) và "Đăng xuất". Learner có thêm "Trở thành Lecturer". Lecturer có thêm "Ngân hàng câu hỏi", "Gói câu hỏi" và "Bài kiểm tra".
+- **Vào các trang dành cho Lecturer:** chưa đăng nhập thì chuyển tới `/login`. Learner thì thấy thông báo không có quyền kèm nút "Trở thành Lecturer".
 
 ## Biến môi trường
 
@@ -122,7 +130,6 @@ Repository công khai, nên các giá trị thật chỉ nằm trong `.env` ở 
 | `APP_URL` | `http://localhost:3000` |
 | `GOOGLE_CLIENT_ID` | `….apps.googleusercontent.com` |
 | `GOOGLE_CLIENT_SECRET` | bí mật |
-| `LECTURER_EMAILS` | `co.a@gmail.com,thay.b@truong.edu.vn` |
 
 Thiếu `GOOGLE_CLIENT_ID` thì server vẫn chạy và khách vẫn làm bài được, chỉ nút đăng nhập báo chưa cấu hình.
 
@@ -142,10 +149,11 @@ Làm một lần, khi bắt đầu viết code đăng nhập. Không tốn phí.
 |---|---|---|
 | Đăng nhập Google | server Go tự làm | Supabase Auth: ít code hơn, nhưng không có khi phát triển với Postgres thường. Auth.js ở Next.js: Go vẫn phải kiểm tra lại phiên do bên khác tạo |
 | Phiên | token trong database | JWT: không cần đọc database, nhưng không đăng xuất hay thu hồi quyền ngay được |
-| Cấp Lecturer | danh sách email | trang quản trị: tiện khi có nhiều giáo viên, nhưng cần thêm quyền thứ ba. Người dùng tự chọn: ai cũng tạo được bài kiểm tra |
+| Cấp Lecturer | tự chọn khi tạo tài khoản, theo yêu cầu của bạn | danh sách email: kiểm soát được ai tạo bài, nhưng bạn phải thêm từng người. Trang quản trị: cần thêm quyền thứ ba |
 
 ## Giới hạn
 
+- Ai có tài khoản Google cũng thành Lecturer được. Người lạ có thể đăng bài kiểm tra công khai lên trang chủ, dùng hết dung lượng ảnh miễn phí, hoặc gửi thư mời qua địa chỉ email của trang. Nên siết lại trước khi giới thiệu trang rộng rãi, và việc gửi thư mời cần giới hạn số lượng cho mỗi Lecturer.
 - Tên khách là tự khai, không chống được mạo tên. Chỉ joinkey giới hạn được số lần làm của khách. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Quản trị viên của trường quyết định tài khoản Google của trường [được dùng ứng dụng ngoài nào](https://support.google.com/edu/classroom/answer/11081157). Học sinh bị chặn vẫn làm bài được với tư cách khách.
 - Google không cho dùng ký tự đại diện trong redirect URI, nên bản xem trước có địa chỉ thay đổi theo từng nhánh sẽ không đăng nhập được.
@@ -160,4 +168,4 @@ Chạy thử bằng code nháp, với Next.js của PR 2 chuyển tiếp tới m
 - Callback không có cookie tạm bị từ chối. `next` trỏ ra trang ngoài bị đổi về trang chủ.
 - Đăng xuất từ trang khác bị chặn, từ chính trang thì được và phiên mất hiệu lực ngay.
 
-Chưa thử với Google thật vì chưa có client. Chưa thử việc cấp quyền, ghi danh và database.
+Chưa thử với Google thật vì chưa có client. Chưa thử việc chọn quyền, ghi danh và database.
