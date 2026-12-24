@@ -68,14 +68,28 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 
 | Màn hình | Nội dung | Đi tiếp |
 |---|---|---|
-| Trang chủ | Đề gợi ý hoặc bài đang làm dở, tìm đề, lọc theo môn | Trước khi làm |
+| Trang chủ | Bài đang làm dở, danh sách và ô tìm các đề được hiện công khai (xem mục Trang chủ) | Trước khi làm |
 | Trước khi làm | Số câu, thời gian, thời hạn, số lần làm, quy định, bước ghi danh, mã vào đề | Làm bài |
 | Làm bài | Câu hỏi theo cách hiển thị của đề, đồng hồ, đánh dấu, tô sáng, ô số để nhảy đến câu bất kỳ | Kiểm tra trước khi nộp |
 | Kiểm tra trước khi nộp | Câu chưa trả lời hoặc đã đánh dấu, bấm để quay lại câu đó | Kết quả |
-| Kết quả | Điểm, số câu đúng, sai, bỏ trống, thời gian làm, góp ý cho giáo viên, điểm, đáp án và giải thích từng câu | Làm lại hoặc chọn đề khác |
+| Kết quả | Điểm, thời gian làm, góp ý cho giáo viên. Phần xem lại từng câu tùy cài đặt của đề | Làm lại hoặc chọn đề khác |
 | Bài đã làm | Điểm các bài đã nộp, cần đăng nhập | |
 
 Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ cái cỡ 36px. Một câu có từ 2 đến 10 đáp án, chữ cái từ A đến J. Đáp án đang chọn có nền `--accent`, viền 2px `--ring` và ô chữ cái chuyển sang `--primary`.
+
+### Trang chủ
+
+- Chưa chốt đề nào được hiện ở trang chủ. Đề xuất: mặc định chỉ ai có link mới vào được, Lecturer bật riêng cho đề muốn hiện công khai. Cách này cần thêm một cài đặt vào mô hình dữ liệu.
+- Không có bộ lọc theo môn, vì bài kiểm tra chưa có thông tin môn học. Bản mẫu còn hiện tên môn, bộ lọc và khung "Đề gợi ý" để minh họa. Các phần này sẽ được sửa theo quyết định ở trên.
+
+### Chọn, bỏ chọn và câu nhiều đáp án đúng
+
+- **Một đáp án đúng:** bấm đáp án khác thì đổi lựa chọn. Ô chữ cái bo góc như mô tả ở trên.
+- **Bỏ chọn:** câu đã trả lời có nút "Bỏ chọn" cạnh nút "Đánh dấu", ở mọi cách hiển thị trừ đề giấy. Trên đề giấy và phiếu trả lời, bấm lại đáp án đang chọn để bỏ. Sau khi bỏ, câu được tính là bỏ trống và không bị trừ điểm.
+- **Nhiều đáp án đúng:** ngay dưới câu hỏi có dòng "Chọn tất cả đáp án đúng", trên đề giấy cũng vậy. Mỗi đáp án có thêm ô vuông có dấu tích ở bên phải và được bật, tắt riêng. Bấm "Bỏ chọn" để xóa hết.
+- Trên phiếu trả lời, câu nhiều đáp án đúng tô được nhiều ô trong một hàng và có dấu "+" cạnh số câu.
+- Câu nhiều đáp án đúng chỉ có điểm khi chọn đúng và đủ. Màn hình trước khi làm nói rõ điều này nếu đề có loại câu đó, thay cho dòng "Mỗi câu có một đáp án đúng."
+- Bản mẫu chưa có câu nhiều đáp án đúng.
 
 ### Cách hiển thị đề
 
@@ -144,7 +158,21 @@ Thiết bị cũ không tự mở lại bài khi tải lại trang. Chỉ khi h�
 
 - Mỗi câu ghi số điểm của câu đó cạnh số thứ tự.
 - Nếu đề trừ điểm câu sai, màn hình trước khi làm ghi rõ mỗi câu sai bị trừ bao nhiêu, câu bỏ trống không bị trừ và tổng điểm có thể âm. Màn hình kiểm tra trước khi nộp nhắc lại.
-- Kết quả ghi điểm từng câu, ví dụ "+1 điểm", "−0,25 điểm", "0 điểm", và tổng số điểm bị trừ. Điểm âm hiện nguyên, không đổi thành 0.
+- Khi được xem lại từng câu, kết quả ghi điểm từng câu, ví dụ "+1 điểm", "−0,25 điểm", "0 điểm", và tổng số điểm bị trừ. Điểm âm hiện nguyên, không đổi thành 0.
+
+### Xem lại sau khi nộp
+
+Màn hình kết quả và bài mở từ "Bài đã làm" theo cài đặt `show_answers` của đề:
+
+| Cài đặt | Học sinh thấy |
+|---|---|
+| Ngay sau khi nộp | Điểm, số câu đúng, sai, bỏ trống, thời gian làm. Từng câu có điểm, đáp án đã chọn, đáp án đúng và giải thích |
+| Sau khi đề đóng | Trước giờ đóng: điểm, thời gian làm, số câu bỏ trống và dòng "Xem đáp án từ" kèm giờ đóng. Sau giờ đóng: như dòng trên |
+| Không cho xem | Điểm, thời gian làm, số câu bỏ trống và dòng "Giáo viên không mở phần xem đáp án cho đề này." |
+
+Khi chưa được xem đáp án, trang không cho biết câu nào đúng, câu nào sai. Khung góp ý vẫn có trong cả ba trường hợp. Bản mẫu chỉ có trường hợp đầu.
+
+Khách đã đóng trang kết quả thì mã làm tiếp không mở lại được bài đã nộp. Vì vậy khi đề đặt "Sau khi đề đóng", trang nhắc khách rằng chỉ xem lại được trên trình duyệt này.
 
 ### Góp ý cho giáo viên
 
@@ -204,7 +232,7 @@ Lỗi về mã hiện ngay dưới ô nhập. Các trường hợp còn lại th
 
 - Học sinh đổi được đáp án cho đến khi nộp.
 - Điểm mặc định tính theo thang 10.
-- Backend chấm điểm. Đáp án đúng và giải thích chỉ được gửi về trình duyệt sau khi nộp.
+- Backend chấm điểm. Đáp án đúng và giải thích chỉ được gửi về trình duyệt sau khi nộp, và chỉ khi đề cho xem.
 
 ## Hình ảnh, công thức và bảng
 
@@ -228,19 +256,22 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 
 **Bảng**
 
-- Có tên bảng, hàng tiêu đề nền `--secondary` và cột đầu là tên hàng. Ô có thể chứa công thức.
+- Hàng tiêu đề nền `--secondary` và cột đầu là tên hàng. Ô có thể chứa công thức.
+- Bảng Markdown không có tên bảng riêng. Nếu cần, người soạn viết tên thành một dòng chữ ngay trên bảng.
 - Bảng rộng hơn màn hình thì cuộn ngang trong khung, cột đầu đứng yên.
 
 ## Giả định cần xác nhận
 
-- Học sinh xem được đáp án ngay sau khi nộp.
+- Mặc định học sinh xem được đáp án ngay sau khi nộp. Lecturer đổi được cho từng đề.
+- Đề nào được hiện ở trang chủ.
 - Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài. Đề chia câu hỏi không trùng luôn cần đăng nhập.
 - Trên điện thoại, đề giấy chiếm cả màn hình và phiếu trả lời mở bằng nút riêng, vì không đủ chỗ đặt cạnh nhau.
 
 ## Khi dựng bằng shadcn/ui
 
 - Khung trang: `Sidebar`, `DropdownMenu`, `Avatar`, `Sheet` cho menu trên điện thoại.
-- Đáp án: `RadioGroup`, để dùng được phím mũi tên và trình đọc màn hình.
+- Câu một đáp án đúng: `RadioGroup`, để dùng được phím mũi tên và trình đọc màn hình. `RadioGroup` không tự bỏ chọn được, nên "Bỏ chọn" là một nút riêng đặt giá trị về rỗng.
+- Câu nhiều đáp án đúng: nhóm `Checkbox`, có nhãn nhóm là nội dung câu hỏi.
 - Nội dung có công thức, hình và bảng đi qua một component hiển thị dùng chung cho câu hỏi, đáp án, giải thích và phần xem trước của giáo viên.
 - Hình phóng to, danh sách câu và phiếu trả lời trên điện thoại: `Dialog`.
 - Góp ý: `Select`, `Textarea`.
