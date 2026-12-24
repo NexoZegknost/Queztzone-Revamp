@@ -234,7 +234,7 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 
 - **Ảnh không bao giờ bị ghi đè.** Thay ảnh là tạo `id` mới, nên bài đã làm vẫn khớp với ảnh cũ và trình duyệt có thể lưu ảnh lâu dài.
 - **Ai có đường dẫn đều xem được ảnh.** `id` là ngẫu nhiên nên không đoán được. Ảnh trong lời giải chỉ lộ đường dẫn khi lời giải được gửi đi.
-- **Dọn ảnh thừa.** Ảnh quá một ngày mà không câu hỏi hay lời giải nào nhắc tới thì xóa được. Làm thành một lệnh chạy tay khi cần.
+- **Dọn ảnh thừa.** Ảnh quá một ngày thì xóa được nếu không còn được nhắc tới ở đề bài, phương án, lời giải hay phần chung của nhóm, tính cả các bản cũ đã cất. Làm thành một lệnh chạy tay khi cần.
 - **Giới hạn miễn phí** của Supabase Storage là [1 GB lưu trữ](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size), khoảng 5.000 ảnh 200 KB. [Băng thông](https://supabase.com/docs/guides/platform/manage-your-usage/egress) là 5 GB mỗi tháng cộng 5 GB từ bộ nhớ đệm CDN, dùng chung cho cả dự án Supabase.
 
 ## Dạng câu hỏi
