@@ -15,7 +15,7 @@ Khách chỉ nhập họ tên nên không có địa chỉ để gửi, trừ kh
 
 | Email | Người nhận | Khi nào |
 |---|---|---|
-| Thư mời | người được Lecturer mời, không cần có tài khoản | trong khoảng 30 phút sau khi mời, khi bài đã mở cho học sinh |
+| Thư mời | người được Lecturer mời, không cần có tài khoản | trong khoảng 30 phút sau khi mời, nếu bài đã công bố |
 | Nhắc sắp hết hạn | người được mời mà chưa nộp bài | trong 24 giờ cuối trước hạn, một lần |
 | Kết quả bài làm | Learner đã đăng nhập | trong khoảng 30 phút sau khi nộp |
 | Tổng kết bài nộp | Lecturer | sau 7 giờ sáng, chỉ khi hôm trước có bài nộp |
@@ -30,6 +30,7 @@ Lecturer nhận một email tổng kết mỗi ngày, không phải mỗi bài m
 Tiêu đề: Mời làm bài: Kiểm tra chương 1
 
 Cô B mời bạn làm bài "Kiểm tra chương 1".
+Mở lúc: 19:00 ngày 27/12/2026.
 Hạn nộp: 21:00 ngày 27/12/2026.
 
 Làm bài: https://…
@@ -77,6 +78,8 @@ Tắt email thông báo: https://…/settings
 
 - Chữ thuần, không HTML.
 - Email không chứa câu hỏi, đáp án, safekey, và không liệt kê tên hay điểm của từng học sinh cho Lecturer. Muốn xem phải mở trang, nơi quyền được kiểm tra.
+- Dòng "Mở lúc" chỉ có khi bài chưa mở, dòng "Hạn nộp" chỉ có khi bài có hạn.
+- Điểm viết theo kiểu Việt Nam và có thể âm, ví dụ `-1,5/10`.
 - Dòng joinkey chỉ có khi bài bật joinkey. Bài có safekey thì thư ghi "cần mã khóa do giảng viên cung cấp".
 - Liên kết không tự đăng nhập. Người nhận email kết quả chuyển tiếp không mở được bài làm. Joinkey thì khác: ai có mã trước cũng dùng được, nên thư nhắc đừng chia sẻ.
 
@@ -91,7 +94,7 @@ Trong trang của mỗi bài kiểm tra, Lecturer có mục **Người được 
 
 Quy tắc:
 
-1. Bài chưa mở cho học sinh thì thư chờ, bài đã đóng thì không gửi.
+1. Bài chưa công bố (`published`) thì thư chờ, bài đã đóng thì không gửi. Bài đã công bố nhưng chưa tới giờ mở vẫn gửi thư ngay, kèm giờ mở để học sinh chuẩn bị. Thư nhắc chỉ gửi khi bài đang mở.
 2. Nếu bài bật joinkey, mỗi người được tạo một mã khi thư được gửi. Muốn cho thêm lượt thì Lecturer phát thêm mã như bình thường.
 3. Thư nhắc không gửi nếu thư mời mới đi chưa đủ 12 giờ, hoặc bài không có hạn.
 4. "Đã nộp" được nhận ra bằng joinkey đã dùng, hoặc bằng tài khoản Google trùng email được mời. Khách làm bài không có joinkey thì không nhận ra được, nên thư nhắc có dòng bỏ qua.
@@ -201,8 +204,9 @@ Làm một lần, khi bắt đầu viết code gửi email.
 
 Chạy bằng code nháp:
 
-- **Postgres 16 tạm thời với bản đầu của PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại. Với bản mới của PR 1 (có ngân hàng câu hỏi), các câu lệnh vẫn chạy được, mới thử trên bảng trống.
-- **Thư mời và thư nhắc, trên bản mới của PR 1:** nhiều lượt chạy cùng lúc không nhận trùng. Bài chưa mở, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở.
+- **Postgres 16 tạm thời với bản đầu của PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại.
+- **Thư mời và thư nhắc, trên bản mới của PR 1:** nhiều lượt chạy cùng lúc không nhận trùng. Bài chưa mở, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
+- **Tổng kết, trên bản mới của PR 1:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
 
 Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. Bước chốt bài quá giờ cũng chưa chạy thử, vì hàm nộp bài chưa được viết.

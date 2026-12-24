@@ -51,12 +51,14 @@ with next as (
   select i.id
   from public.invitations i
   join public.exams e on e.id = i.exam_id
-  where i.reminded_at is null and i.declined_at is null
+  where i.reminded_at is null
     and i.invited_at < now() - interval '12 hours'
     and e.published and (e.opens_at is null or e.opens_at <= now())
     and e.closes_at > now() and e.closes_at < now() + interval '24 hours'
     and not exists (select 1 from public.users u
                     where lower(u.email) = i.email and not u.email_notifications)
+    and not exists (select 1 from public.invitations d join public.exams de on de.id = d.exam_id
+                    where d.email = i.email and d.declined_at is not null and de.owner_id = e.owner_id)
     and not exists (select 1 from public.attempts a
                     join public.users u on u.id = a.learner_id
                     where a.exam_id = i.exam_id and lower(u.email) = i.email and a.submitted_at is not null)
@@ -71,3 +73,31 @@ with next as (
 update public.invitations i set reminded_at = now()
 from next where i.id = next.id
 returning i.id, i.email;
+
+---------- Nhận một email tổng kết để gửi ----------
+
+-- Trả về mốc cũ (since) để ghi lại nếu gửi lỗi, và 0 giờ hôm nay theo giờ Việt Nam (until).
+with day as (
+  select date_trunc('day', now(), 'Asia/Ho_Chi_Minh') as today
+), next as (
+  select u.id, u.digest_sent_at as since, day.today as until
+  from public.users u, day
+  where u.role = 'lecturer' and u.email_notifications
+    and u.digest_sent_at < day.today
+    and now() >= day.today + interval '7 hours'
+  order by u.digest_sent_at
+  limit 1
+  for update of u skip locked
+)
+update public.users u set digest_sent_at = next.until
+from next where u.id = next.id
+returning u.id, u.email, u.name, next.since, next.until;
+
+-- Số bài nộp của từng bài kiểm tra. Không có dòng nào thì không gửi email.
+prepare digest_exams (uuid, timestamptz, timestamptz) as -- id, since, until ở trên
+select e.title, count(*)
+from public.exams e
+join public.attempts a on a.exam_id = e.id
+where e.owner_id = $1 and a.submitted_at >= $2 and a.submitted_at < $3
+group by e.id
+order by e.title;
