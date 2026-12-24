@@ -29,7 +29,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
               strokeLinejoin="round"
             />
           </svg>
-          Queztzone
+          <span className="max-[430px]:sr-only">Queztzone</span>
         </Link>
         <Form action="/" role="search" className="relative order-last mx-auto basis-full sm:order-none sm:max-w-150 sm:flex-1">
           <SearchIcon
