@@ -87,7 +87,7 @@ Trong trang của mỗi bài kiểm tra, Lecturer có mục **Người được 
 - **Thêm:** dán nhiều email một lúc, cách nhau bằng dấu phẩy hoặc xuống dòng. Trang báo địa chỉ sai và bỏ địa chỉ trùng. Trước khi thêm, hỏi xác nhận "Gửi thư mời tới 38 người?".
 - **Danh sách:** mỗi người có một trạng thái là chờ gửi, đã mời, đã nhắc, đã nộp, không nhận thư.
 - **Gửi lại:** xóa giờ mời để thư đi lại, vẫn dùng joinkey cũ.
-- **Xóa:** xóa luôn joinkey nếu mã chưa dùng.
+- **Xóa:** xóa luôn joinkey nếu mã chưa dùng, trong cùng một transaction.
 
 Quy tắc:
 
@@ -161,9 +161,9 @@ Người được mời có thể chưa có tài khoản, nên thư mời và th
 
 ## Dữ liệu cần thêm
 
-Ba cột đã có trong PR 1: `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất) và `attempts.result_emailed_at`.
+Tất cả đã có trong PR 1. Ba cột: `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất) và `attempts.result_emailed_at`.
 
-Thêm một bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối. Bảng và các câu lệnh nằm ở [email-design.sql](email-design.sql).
+Bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối. Các câu lệnh tìm email cần gửi nằm ở [email-design.sql](email-design.sql).
 
 ## Biến môi trường
 

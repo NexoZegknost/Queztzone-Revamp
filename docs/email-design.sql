@@ -1,20 +1,4 @@
--- Bản thiết kế, chưa phải migration. Giải thích ở docs/email-design.md.
-
----------- Bảng thêm vào docs/data-model.sql ----------
-
-create table public.invitations (
-  id uuid primary key default gen_random_uuid(),
-  exam_id uuid not null references public.exams (id) on delete cascade,
-  email text not null check (email = lower(btrim(email)) and email like '%_@_%'),
-  joinkey text unique references public.joinkeys (code) on delete set null,
-  invited_at timestamptz,  -- null: chờ gửi thư mời
-  reminded_at timestamptz, -- null: chưa nhắc
-  declined_at timestamptz, -- khác null: người này không muốn nhận thư mời nữa
-  created_at timestamptz not null default now(),
-  unique (exam_id, email)
-);
-create index on public.invitations (email);
-alter table public.invitations enable row level security;
+-- Bản thiết kế, chưa phải migration. Giải thích ở docs/email-design.md, các bảng ở docs/data-model.sql (PR 1).
 
 ---------- Số email đã gửi trong 24 giờ, từ 400 thì dừng lượt chạy ----------
 
