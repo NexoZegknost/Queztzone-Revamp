@@ -14,6 +14,7 @@ Phạm vi: ngân hàng câu hỏi, gói câu hỏi, bài kiểm tra. Quy tắc d
 
 - Chọn ngân hàng ở đầu trang. Tạo ngân hàng, đổi tên và sửa danh sách chương trong một hộp thoại.
 - Tìm theo ID (`#123`) hoặc nội dung. Lọc theo chương, mức độ (1 đến 5), dạng câu (trắc nghiệm, đúng sai, trả lời ngắn) và trạng thái, kể cả "chưa xếp chương" và "chưa có mức độ". Câu đã lưu trữ chỉ hiện khi lọc.
+- Đầu trang có ba nút: Thêm nhóm câu, Nhập nhiều câu, Thêm câu hỏi. **Nhập nhiều câu** mở trang nhập hàng loạt (`docs/question-import.md`), nhập vào ngân hàng đang mở.
 - Bấm vào câu hỏi để mở trang soạn. Chọn nhiều câu để chuyển chương, đặt mức độ hoặc lưu trữ một lượt.
 - **Nhóm câu hỏi** hiện phần chung một lần, các câu nằm ngay bên dưới. Chương thuộc về cả nhóm: chuyển chương một câu là chuyển cả nhóm. Mức độ của nhóm đặt ở trang soạn.
 - Điện thoại: dạng câu, chương, mức độ và trạng thái nằm dưới nội dung câu.
