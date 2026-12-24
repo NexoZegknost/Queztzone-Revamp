@@ -1,24 +1,25 @@
 -- Bản thiết kế, chưa phải migration. Giải thích ở docs/data-model.md.
 -- Chỉ dùng tính năng chuẩn của Postgres, nên chạy được cả ở Postgres thường lẫn Supabase.
 
-create table public.teachers (
+create table public.users (
   id uuid primary key default gen_random_uuid(),
-  email text not null check (email = lower(email)),
-  password_hash text not null, -- bcrypt
-  created_at timestamptz not null default now(),
-  unique (email)
+  google_sub text not null unique, -- mã tài khoản Google, không đổi kể cả khi đổi email
+  email text not null,
+  name text not null,
+  role text not null default 'learner' check (role in ('lecturer', 'learner')),
+  created_at timestamptz not null default now()
 );
 
 create table public.sessions (
   token_hash bytea primary key, -- SHA-256 của token trong cookie, không lưu token gốc
-  teacher_id uuid not null references public.teachers (id) on delete cascade,
+  user_id uuid not null references public.users (id) on delete cascade,
   expires_at timestamptz not null
 );
-create index on public.sessions (teacher_id);
+create index on public.sessions (user_id);
 
 create table public.quizzes (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid not null references public.teachers (id) on delete cascade,
+  owner_id uuid not null references public.users (id) on delete cascade,
   title text not null check (title <> ''),
   description text not null default '',
   published boolean not null default false,
@@ -52,7 +53,8 @@ create table public.question_keys (
 create table public.attempts (
   id uuid primary key default gen_random_uuid(),
   quiz_id uuid not null references public.quizzes (id) on delete cascade,
-  student_name text not null default '', -- rỗng: học sinh không nhập tên
+  learner_id uuid references public.users (id) on delete set null, -- null: khách
+  learner_name text not null check (btrim(learner_name) <> ''),    -- khách ghi danh ở mỗi lượt
   answers jsonb not null default '{}' check (jsonb_typeof(answers) = 'object'), -- {question_id: câu trả lời}
   started_at timestamptz not null default now(),
   submitted_at timestamptz,
@@ -60,11 +62,12 @@ create table public.attempts (
   check ((submitted_at is null) = (score is null))
 );
 create index on public.attempts (quiz_id);
+create index on public.attempts (learner_id);
 
 -- File ảnh nằm ở kho ngoài database, tên file là id. Đề nhắc tới ảnh bằng ![mô tả](/images/<id>).
 create table public.images (
   id uuid primary key default gen_random_uuid(),
-  owner_id uuid references public.teachers (id) on delete set null, -- giữ dòng để còn dọn được file
+  owner_id uuid references public.users (id) on delete set null, -- giữ dòng để còn dọn được file
   content_type text not null check (content_type in ('image/png', 'image/jpeg', 'image/webp')),
   byte_size integer not null check (byte_size between 1 and 2097152), -- tối đa 2 MB
   created_at timestamptz not null default now()
@@ -92,7 +95,7 @@ create trigger lock_questions before insert or update or delete on public.questi
 -- Supabase mở các bảng trong schema public qua Data API. Bật RLS mà không tạo policy nào
 -- thì Data API không đọc hay ghi được gì. Server Go kết nối bằng chủ sở hữu bảng nên không
 -- bị ảnh hưởng.
-alter table public.teachers enable row level security;
+alter table public.users enable row level security;
 alter table public.sessions enable row level security;
 alter table public.quizzes enable row level security;
 alter table public.questions enable row level security;

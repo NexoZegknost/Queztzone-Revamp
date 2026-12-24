@@ -4,12 +4,15 @@ Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-mod
 
 ## Phạm vi
 
-- Giáo viên đăng nhập, tạo đề và xem kết quả. Học sinh mở link và làm bài, không cần tài khoản, có thể nhập tên hoặc không.
+- Đăng nhập bằng Google, có hai quyền:
+  - **Lecturer** tạo đề và xem kết quả.
+  - **Learner** làm bài và xem lại các bài mình đã làm.
+- Khách làm bài không cần đăng nhập, nhưng phải ghi danh ở mỗi lượt làm bài.
 - Bắt đầu với trắc nghiệm, một hoặc nhiều đáp án đúng. Thêm dạng câu hỏi mới mà không phải thêm bảng.
 - Đề bài, phương án và lời giải đều chèn được ảnh, bảng và công thức LaTeX.
 - Đáp án đúng không được gửi tới trình duyệt của học sinh trước khi nộp bài.
 
-Hai điểm đầu là giả định, bạn chưa xác nhận.
+Trong tài liệu này, "giáo viên" là Lecturer, còn "học sinh" là Learner hoặc khách.
 
 ## Backend và database
 
@@ -28,9 +31,10 @@ Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABAS
 
 ```mermaid
 erDiagram
-  teachers ||--o{ sessions : "đăng nhập"
-  teachers ||--o{ quizzes : "tạo"
-  teachers ||--o{ images : "tải lên"
+  users ||--o{ sessions : "đăng nhập"
+  users ||--o{ quizzes : "tạo"
+  users |o--o{ attempts : "làm bài"
+  users ||--o{ images : "tải lên"
   quizzes ||--o{ questions : "gồm"
   questions ||--o| question_keys : "có đáp án"
   quizzes ||--o{ attempts : "có bài làm"
@@ -38,12 +42,12 @@ erDiagram
 
 | Bảng | Mỗi dòng là | Cột chính |
 |---|---|---|
-| `teachers` | một giáo viên | email, mật khẩu đã băm |
+| `users` | một tài khoản Google | mã tài khoản Google, email, tên, quyền |
 | `sessions` | một phiên đăng nhập | mã băm của token, giờ hết hạn |
 | `quizzes` | một đề | tiêu đề, đã mở hay chưa, giới hạn phút, hạn nộp, khi nào cho xem đáp án |
 | `questions` | một câu hỏi | thứ tự, `type`, đề bài, `content` (JSON), điểm |
 | `question_keys` | đáp án của một câu | `answer` (JSON), lời giải |
-| `attempts` | một lượt làm bài | tên học sinh (có thể trống), `answers` (JSON), giờ bắt đầu, giờ nộp, điểm |
+| `attempts` | một lượt làm bài | tài khoản (trống nếu là khách), tên người làm, `answers` (JSON), giờ bắt đầu, giờ nộp, điểm |
 | `images` | một ảnh đã tải lên | chủ ảnh, định dạng, dung lượng |
 
 ## Hình ảnh, bảng và công thức
@@ -79,7 +83,7 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 ### Ảnh
 
 1. Trình duyệt thu nhỏ ảnh còn tối đa 1600 px mỗi chiều rồi gửi tới server Go.
-2. Server kiểm tra giáo viên đã đăng nhập, dung lượng tối đa 2 MB, và nội dung file đúng là PNG, JPEG hoặc WebP. Không nhận SVG vì có thể chứa mã chạy được.
+2. Server kiểm tra người gửi là Lecturer, dung lượng tối đa 2 MB, và nội dung file đúng là PNG, JPEG hoặc WebP. Không nhận SVG vì có thể chứa mã chạy được.
 3. Server lưu file vào kho, tạo dòng trong `images` và trả về đường dẫn `/images/<id>` để chèn vào bài.
 4. Khi có người mở `/images/<id>`, server trả file hoặc chuyển hướng tới kho.
 
@@ -157,7 +161,9 @@ func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse,
 
 Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
-1. **Bắt đầu.** Server kiểm tra đề đã mở và còn hạn, tạo `attempts`, rồi lưu `id` của lượt làm vào cookie `httpOnly`. `id` này là UUID ngẫu nhiên và là thứ duy nhất chứng minh bài làm thuộc về học sinh đó, nên không đưa vào URL.
+1. **Bắt đầu.** Server kiểm tra đề đã mở và còn hạn rồi tạo `attempts`.
+   - Learner: ghi `learner_id`, tên lấy từ tài khoản. Bài làm được nhận ra qua phiên đăng nhập.
+   - Khách: phải nhập tên trước mỗi lượt. Server lưu `id` của lượt làm vào cookie `httpOnly`. `id` là UUID ngẫu nhiên và là thứ duy nhất chứng minh bài làm thuộc về khách đó, nên không đưa vào URL.
 2. **Lấy đề.** Server chỉ đọc `questions`, không đọc `question_keys`.
 3. **Lưu tạm.** Server ghi `answers` nếu bài chưa nộp.
 4. **Nộp.** Server chấm rồi ghi câu trả lời, điểm và giờ nộp trong một lệnh `update ... where submitted_at is null`, nên bấm nộp hai lần không ghi đè.
@@ -177,11 +183,12 @@ Hết giờ được tính từ `started_at` trên server, không theo đồng h
 
 | | Đề và câu hỏi | Đáp án | Bài làm |
 |---|---|---|---|
-| Học sinh | đọc đề đã mở | theo `show_answers`, sau khi nộp | chỉ bài của mình |
-| Giáo viên | toàn quyền với đề của mình | toàn quyền với đề của mình | xem, xóa bài thuộc đề của mình |
+| Khách | đọc đề đã mở | theo `show_answers`, sau khi nộp | chỉ lượt đang giữ trong cookie |
+| Learner | đọc đề đã mở | theo `show_answers`, sau khi nộp | mọi bài của mình |
+| Lecturer | toàn quyền với đề của mình | toàn quyền với đề của mình | xem, xóa bài thuộc đề của mình |
 
 - **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
-- **Đăng nhập** bằng email và mật khẩu. Mật khẩu băm bằng bcrypt. Token phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`. Database chỉ giữ mã băm của token.
+- **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Tài khoản mới mặc định là Learner. Luồng đăng nhập và cách cấp quyền Lecturer nằm ở tài liệu thiết kế đăng nhập.
 - **Chặn Data API của Supabase.** Mọi bảng bật RLS và không có policy nào, nên khóa công khai của Supabase không đọc hay ghi được gì. Server Go phải kết nối bằng tài khoản đã tạo bảng (`postgres`). Tài khoản khác sẽ thấy các bảng trống.
 - `DATABASE_URL` có toàn quyền với dữ liệu, chỉ đặt trong biến môi trường của server Go.
 
@@ -202,17 +209,18 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 | Lưu ảnh | file ở kho riêng | trong Postgres: chỉ có một nơi để quản lý, nhưng ảnh chiếm chung 500 MB miễn phí với dữ liệu |
 | Vị trí ảnh | trong văn bản Markdown | cột ảnh riêng cho câu hỏi: không đặt được ảnh vào phương án hay giữa đề bài |
 | Định dạng nội dung | Markdown | HTML: gộp được ô bảng, nhưng phải lọc mã độc và khó gõ tay; JSON của trình soạn thảo: bị buộc vào một thư viện |
-| Đăng nhập | bảng `teachers`, `sessions` | Supabase Auth: có sẵn quên mật khẩu và đăng nhập Google, nhưng lúc phát triển với Postgres thường sẽ không có |
+| Đăng nhập | Google OAuth trên server Go | Supabase Auth: có sẵn đăng nhập Google, nhưng lúc phát triển với Postgres thường sẽ không có |
 | Kiểm tra quyền | trong Go | policy RLS theo từng giáo viên: thêm một lớp chặn, đổi lại mỗi request phải đặt danh tính người dùng trong transaction |
 
 ## Giới hạn
 
-- Không có tài khoản thì không chặn được học sinh làm lại bằng tên khác hoặc mạo tên. Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài kiểm tra lấy điểm nên dùng `after_close`.
-- Chưa có chức năng quên mật khẩu, vì cần dịch vụ gửi email. Trước mắt phải đặt lại thủ công.
-- Chưa có: tài khoản học sinh, lớp học, ngân hàng câu hỏi, xáo trộn câu hỏi, mã vào đề. Sẽ thêm khi cần.
+- Khách có thể làm lại bằng tên khác hoặc mạo tên. Bài cần biết chắc người làm thì nên yêu cầu đăng nhập, hiện chưa có tùy chọn này. Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài kiểm tra lấy điểm nên dùng `after_close`.
+- Khách ghi danh bằng một ô tên. Chưa có ô riêng cho lớp hay mã số học sinh.
+- Bài làm lúc là khách không tự chuyển vào tài khoản khi đăng nhập sau đó.
+- Chưa có: lớp học, ngân hàng câu hỏi, xáo trộn câu hỏi, mã vào đề. Sẽ thêm khi cần.
 
 ## Đã kiểm tra
 
-Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hiển thị công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô đã chạy thử với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
+Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, không tạo được lượt làm bài thiếu tên, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo, xóa tài khoản học sinh thì bài làm vẫn còn tên. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hiển thị công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô đã chạy thử với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
 
 Chưa chạy trên một dự án Supabase thật, và chưa thử tải ảnh lên Storage.
