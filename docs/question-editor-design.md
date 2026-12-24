@@ -2,10 +2,11 @@
 
 Trạng thái: chờ duyệt. Bản mẫu bấm thử: <https://claude.ai/artifact/6tsEe5VxogrpTo545y2SWF>
 
-Phạm vi: giáo viên soạn các câu trắc nghiệm của một đề. Danh sách đề, đăng nhập, cài đặt đề (thời gian, hạn nộp) và phát hành không nằm ở đây. Định dạng nội dung và cách lưu ảnh theo thiết kế dữ liệu, màu và chữ theo giao diện chung (shadcn/ui, nền sáng và nền tối).
+Phạm vi: giáo viên soạn các câu trắc nghiệm của một đề. Danh sách đề, đăng nhập, cài đặt đề (thời gian, hạn nộp) và phát hành không nằm ở đây. Định dạng nội dung và cách lưu ảnh theo thiết kế dữ liệu, màu, chữ và kiểu đáp án theo `docs/ui-design.md` (PR 3).
 
 ## Màn hình
 
+- **Khung trang** rút gọn như màn hình làm bài, không có menu trái: logo, tên đề, nút đổi nền, nút "Lưu đề".
 - **Dải số câu** ở trên: chuyển câu, thêm câu. Viền nét đứt là câu chưa soạn xong.
 - **Cột soạn:** đề bài, các phương án (2 đến 6), lời giải, điểm. Bấm vào chữ cái của phương án để chọn đáp án đúng.
 - **Cột xem trước:** cập nhật ngay khi gõ, đúng như học sinh sẽ thấy. Trên điện thoại, cột này nằm dưới cột soạn.
