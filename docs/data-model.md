@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh lưu bài ở [save-attempt.sql](save-attempt.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
 
 ## Phạm vi
 
@@ -26,7 +26,16 @@ flowchart LR
 
 Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABASE_URL`. Supabase chỉ là nơi đặt Postgres và [kho ảnh](#ảnh): không dùng Supabase Auth hay Data API, vì Postgres thường không có hai thứ đó. Dữ liệu không đồng bộ giữa hai bên.
 
-Để nối tới Supabase miễn phí từ máy chủ chỉ có IPv4, dùng chuỗi kết nối **Session pooler** (cổng 5432). Kết nối trực tiếp của gói miễn phí chỉ có IPv6, còn Transaction pooler (cổng 6543) không hỗ trợ prepared statement ([tài liệu](https://supabase.com/docs/guides/database/connecting-to-postgres)). Thêm `sslmode=require` vào chuỗi kết nối.
+Server nối tới Supabase bằng chuỗi **Transaction pooler** (cổng 6543), thêm `sslmode=require` và `default_query_exec_mode=exec`:
+
+```txt
+postgresql://postgres.<ref>:<mật khẩu>@<pooler>:6543/postgres?sslmode=require&default_query_exec_mode=exec
+```
+
+- **Vì sao không dùng Session pooler (cổng 5432):** ở chế độ đó mỗi kết nối của server chiếm riêng một kết nối database, và tổng số bị giới hạn theo [pool size](https://supabase.com/docs/guides/database/prisma/prisma-troubleshooting), ví dụ 15. Vercel mở nhiều bản chạy cùng lúc nên dễ hết. Supabase cũng [khuyên dùng Transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) cho serverless.
+- **Vì sao cần `default_query_exec_mode=exec`:** mặc định pgx dùng prepared statement, mà cổng 6543 không hỗ trợ. Đã thử: để mặc định thì phần lớn truy vấn lỗi, bật `exec` thì không lỗi nào.
+- Mỗi bản chạy giữ một kết nối (`MaxConns = 1`), chỉ tăng khi đo thấy phải chờ. Không dùng `SendBatch` của pgx, `LISTEN` hay khóa theo phiên.
+- Chạy migration bằng chuỗi Session pooler, không dùng cổng 6543.
 
 ## Các bảng
 
@@ -66,7 +75,7 @@ erDiagram
 | `exam_points` | điểm đặt riêng cho một câu trong một bài | mã câu hỏi, điểm |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
 | `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
-| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight |
+| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight, mã làm tiếp, thiết bị đang làm, giờ cộng thêm |
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm, đánh dấu |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
@@ -173,7 +182,7 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 ### Safekey và joinkey
 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
-- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mã bị dùng khi lượt làm được tạo thành công, và không dùng lại được kể cả khi lượt đó bị xóa. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
+- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mã thuộc về tài khoản đầu tiên bắt đầu làm bài bằng mã đó. Tài khoản khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc hay khi lượt làm đã bị xóa. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
 - Server giới hạn số lần nhập sai theo địa chỉ IP.
 
@@ -314,14 +323,14 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
    5. bốc câu, trộn, rồi ghi `attempts` và `attempt_questions`.
 
    Bước nào lỗi thì cả transaction bị hủy, nên joinkey không bị mất oan.
-2. **Nhận ra người làm.** Learner chỉ mở được bài bằng phiên đăng nhập của đúng tài khoản. Khách được nhận ra bằng `id` của lượt làm trong cookie `httpOnly`, nên `id` này không đưa vào URL.
+2. **Nhận ra người làm.** Learner chỉ mở được bài bằng phiên đăng nhập của đúng tài khoản. Khách được nhận ra bằng `id` của lượt làm trong cookie `httpOnly`, nên `id` này không đưa vào URL. Khách còn được cấp một mã làm tiếp (`resume_code`, 8 ký tự ngẫu nhiên) để mở bài trên trình duyệt khác.
 3. **Lấy đề.** Server đọc `attempt_questions` và `questions`, không đọc `question_keys`.
-4. **Lưu tạm.** Server ghi `answer` và dấu xem lại (`marked`) của từng câu, và `highlights` của cả lượt làm, nếu bài chưa nộp. Nhờ vậy tải lại trang không mất. Highlight chỉ người làm thấy, định dạng do giao diện quyết định, server giới hạn 64 KB.
+4. **Lưu tự động.** Xem [Tự động sao lưu](#tự-động-sao-lưu).
 5. **Nộp.** Server chấm rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè.
 6. **Xem lại.** Server trả đáp án và lời giải tùy theo `show_answers`.
 7. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
 
-Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
+Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`, rồi cộng `extra_minutes`. Lecturer dùng `extra_minutes` để thêm giờ cho một người gặp sự cố. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
 
 **Đồng hồ.** Server gửi kèm số giây đã làm và số giây còn lại, để đồng hồ không phụ thuộc giờ của máy học sinh.
 
@@ -329,15 +338,61 @@ Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số p
 - Đồng hồ vẫn chạy khi học sinh thoát ra.
 - Khi nộp, server ghi `duration_seconds`, tính từ lúc bắt đầu tới lúc nộp hoặc tới giờ hết bài, lấy mốc sớm hơn. Bài bỏ dở được chốt muộn nhờ vậy vẫn có thời gian đúng. Học sinh và Lecturer đều thấy số này.
 
-Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
+Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ 10 giây thì server không nhận câu trả lời mới và chấm phần đã lưu. Mười giây này dành cho đường truyền, đồng hồ của học sinh vẫn về 0 đúng giờ. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
+
+## Tự động sao lưu
+
+Bài làm được lưu ở hai nơi:
+
+| | Trình duyệt (`localStorage`) | Server |
+|---|---|---|
+| Khi nào | ngay mỗi lần chọn, đánh dấu hay highlight | nhiều nhất 10 giây một lần, và khi rời trang |
+| Lưu gì | thay đổi chưa được server xác nhận | các câu vừa đổi, không gửi lại cả bài |
+| Xóa khi | nộp bài hoặc hết giờ | không xóa, đây là bản chính |
+
+Mất mạng thì học sinh vẫn làm tiếp, trang giữ thay đổi và gửi lại khi có mạng. Thay đổi gửi tới sau khi hết giờ thì không được nhận. Đáp án đúng không bao giờ nằm trong trình duyệt.
+
+### Chịu tải
+
+Không cần Redis hay hàng đợi. Cách giữ cho số request nhỏ và đều:
+
+- **Gộp:** nhiều thay đổi trong 10 giây đi chung một request. Không đổi gì thì chỉ gửi tín hiệu "đang mở" mỗi 30 giây.
+- **Một lần ghi là một câu lệnh.** Mỗi lần lưu có số thứ tự (`revision`), nên gửi lại hay đến muộn đều không ghi đè dữ liệu mới.
+- **Rải đều:** mỗi máy lệch nhau vài giây. Gặp lỗi thì chờ 2, 4, 8 giây, tối đa 60 giây, rồi mới thử lại. Khi cả lớp hết giờ cùng lúc, việc tự nộp cũng được rải trong 3 giây.
+
+| Tính cho 200 người làm cùng lúc | |
+|---|---|
+| Nhiều nhất | 20 lần lưu mỗi giây |
+| Đo thử trên máy phát triển, 5 kết nối | 3.800 lần lưu mỗi giây, trung bình 1,3 ms mỗi lần |
+| Mỗi lượt 45 phút | 90 đến 270 request |
+
+Supabase miễn phí yếu hơn máy đo, và đường truyền thêm độ trễ, nên con số thật phải đo lại khi đưa lên. Phần dư còn rất lớn.
+
+**Giới hạn chạm trước là của Vercel, không phải database.** Gói Hobby có [1 triệu lần gọi hàm và 1 triệu request CDN mỗi tháng](https://vercel.com/docs/plans/hobby). Tính mức nhiều nhất thì đủ cho khoảng 3.000 lượt làm 45 phút mỗi tháng. Vượt mức thì trang có thể bị dừng tới 30 ngày. Khi gần tới mức này, tăng khoảng cách lưu lên 20–30 giây hoặc chuyển server Go sang nơi khác.
+
+### Một bài mở ở hai thiết bị
+
+Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc khi thiết bị kia còn gửi tín hiệu trong 60 giây gần nhất.
+
+| Tình huống | Server làm gì |
+|---|---|
+| Lần đầu mở ở thiết bị thứ hai khi thiết bị kia đang mở | nhắc nhở; thiết bị mới làm tiếp, thiết bị cũ bị khóa |
+| Từ lần thứ hai | thiết bị mở sau bị buộc thoát, thiết bị đang làm tiếp tục |
+| Thiết bị cũ đã đóng trang, hoặc im lặng quá 60 giây | mở bình thường, không tính là vi phạm |
+| Hai tab trên cùng trình duyệt | tab mở sau được làm, không tính là vi phạm |
+
+- Buộc thoát không xóa bài. Bạn chưa chốt "buộc xóa" là xóa gì, nên thiết kế đang giữ lại toàn bộ bài làm.
+- Lecturer thấy số lần vi phạm của từng lượt (`device_conflicts`).
+- Khi mở lại, trình duyệt chỉ gửi phần chưa lưu của mình nếu chưa có nơi nào khác ghi sau nó (`previous_client_id` vẫn là lần mở của nó). Nếu có thì bỏ phần đó và lấy bản trên server.
+- Thiết bị được nhận ra bằng một mã ngẫu nhiên lưu trong trình duyệt. Hai trình duyệt trên cùng máy, hoặc cửa sổ ẩn danh, được tính là hai thiết bị. Cách này nhắc nhở và ngăn dùng chung, không ngăn được người cố tình sửa mã trang.
 
 ## Phân quyền
 
 | | Ngân hàng, gói, bài kiểm tra | Đáp án | Bài làm |
 |---|---|---|---|
-| Khách | chỉ thấy đề của lượt đang làm | theo `show_answers`, sau khi nộp | chỉ lượt đang giữ trong cookie |
+| Khách | chỉ thấy đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp |
 | Learner | chỉ thấy đề của các lượt mình làm | theo `show_answers`, sau khi nộp | mọi bài của mình |
-| Lecturer | toàn quyền với những gì mình tạo | toàn quyền với câu hỏi của mình | xem, xóa bài thuộc bài kiểm tra của mình |
+| Lecturer | toàn quyền với những gì mình tạo | toàn quyền với câu hỏi của mình | xem, xóa, cộng giờ cho bài thuộc bài kiểm tra của mình |
 
 - **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` của ngân hàng hoặc bài kiểm tra, lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
 - **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Email và tên được cập nhật mỗi lần đăng nhập, Google không gửi tên thì dùng email. Ai có email trong biến môi trường `LECTURER_EMAILS` là Lecturer, còn lại là Learner. Chi tiết nằm ở `docs/auth-design.md`.
@@ -357,6 +412,7 @@ Giờ được tính trên server, không theo đồng hồ của trình duyệt
 | Nhiều dạng câu hỏi | một bảng với cột JSON | mỗi dạng một bảng: thêm dạng nào cũng phải thêm bảng và phép nối |
 | Giấu đáp án | bảng riêng | cùng bảng với câu hỏi: chỉ một câu `select *` sơ ý là lộ đáp án |
 | Đề của từng lượt | mỗi câu một dòng | một cột JSON trong `attempts`: gọn hơn, nhưng tìm câu đã gặp và thống kê từng câu đều khó |
+| Tự động lưu | ghi thẳng vào Postgres, gộp 10 giây | Redis hoặc hàng đợi: thêm một dịch vụ phải trả tiền và giữ khớp, trong khi tải còn rất nhỏ |
 | Bốc nhóm | chọn cỡ nhóm | bốc tới khi đủ số câu: nhóm to nhỏ khác nhau có thể không ghép vừa số câu, và không tính trước được số lượt không trùng |
 | Điểm tự do | đặt theo từng bài kiểm tra | đặt trên câu hỏi: một câu không thể có điểm khác nhau ở hai bài |
 | Bốc câu | mỗi lượt làm bốc một lần | bốc một lần khi tạo gói: mọi người chung một đề, và không làm được "lần sau không trùng" |
@@ -383,7 +439,7 @@ Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đ
 ## Giới hạn
 
 - Khách có thể làm lại bằng tên khác hoặc mạo tên. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
-- Khách mất cookie, ví dụ khi đổi máy, thì không mở lại được bài đang làm dở và cần joinkey mới.
+- Khách mất cả cookie lẫn mã làm tiếp thì không mở lại được bài đang làm dở. Lecturer xem được mã này để đọc lại cho khách.
 - Mức trừ mặc định 1/4 với câu 4 phương án vẫn để người đoán mò có lợi một chút. Muốn đoán mò không có lợi thì đặt tỉ lệ 1/3.
 - Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài lấy điểm nên dùng `after_close`.
 - Khách ghi danh bằng một ô tên. Chưa có ô riêng cho lớp hay mã số học sinh.
@@ -397,9 +453,11 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Bốc câu:** chế độ chia ra không trùng giữa hai lượt, kể cả khi câu cũ đã được sửa thành bản mới. Chế độ ngẫu nhiên vẫn bốc được câu đã gặp. Câu `draft` và `archived` không được bốc.
 - **Cùng lúc:** 20 người dùng chung một joinkey thì chỉ một người được, một người bấm bắt đầu 20 lần chỉ có một lượt, và không sửa được câu hỏi khi có người đang bốc nó.
 - **Ràng buộc:** không gắn được chương của ngân hàng khác, không sửa hay xóa được câu đã dùng, không tạo được lượt thiếu tên. Xóa tài khoản học sinh thì bài làm vẫn còn tên.
+- **Tự động lưu:** lần lưu gửi lại hay đến muộn không ghi đè, quá giờ bị từ chối, cộng giờ có tác dụng. 1.000 lần lưu từ 200 người qua PgBouncer ở chế độ transaction với 5 kết nối database không lỗi lần nào.
+- **Hai thiết bị:** lần đầu được nhắc, lần sau bị chặn, đóng trang rồi thì mở được ở máy khác. 20 thiết bị cùng mở một bài thì chỉ một nơi được ghi.
 - **Nhóm:** nhóm đi nguyên khi bốc, nhóm có câu soạn dở bị bỏ qua, sửa phần chung không làm đổi bài cũ.
 - **Data API:** `anon` và `authenticated` không đọc được bảng nào.
 - **Hiển thị:** công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô hiển thị đúng với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa.
 - **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng, bỏ trống, trừ điểm và tổng điểm âm.
 
-Chưa chạy trên một dự án Supabase thật, và chưa thử tải ảnh lên Storage.
+Chưa chạy trên một dự án Supabase hay Vercel thật, và chưa thử tải ảnh lên Storage.

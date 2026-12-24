@@ -179,6 +179,13 @@ create table public.attempts (
   score numeric(8, 2) check (score <= max_score), -- âm được nếu bài có trừ điểm
   duration_seconds integer check (duration_seconds >= 0), -- thời gian làm bài, ghi lúc nộp
   result_emailed_at timestamptz, -- null: chưa gửi email kết quả
+  extra_minutes integer not null default 0 check (extra_minutes >= 0), -- Lecturer cộng thêm giờ
+  resume_code text unique,           -- mã làm tiếp của khách; null với Learner
+  client_id uuid,                    -- lần mở trang đang giữ quyền ghi
+  device_id uuid,                    -- trình duyệt đang giữ quyền ghi
+  last_seen_at timestamptz,          -- null: không có trang nào đang mở
+  device_conflicts integer not null default 0, -- số lần mở ở thiết bị thứ hai trong khi thiết bị kia đang mở
+  revision bigint not null default 0, -- số thứ tự lần lưu gần nhất
   highlights jsonb not null default '[]' check (jsonb_typeof(highlights) = 'array'),
   check ((submitted_at is null) = (score is null)),
   check ((submitted_at is null) = (duration_seconds is null))
