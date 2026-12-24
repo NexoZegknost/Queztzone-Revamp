@@ -26,15 +26,15 @@ flowchart LR
 
 Hai nơi dùng chung một schema và chỉ khác biến môi trường `DATABASE_URL`. Supabase chỉ là nơi đặt Postgres và [kho ảnh](#ảnh): không dùng Supabase Auth hay Data API, vì Postgres thường không có hai thứ đó. Dữ liệu không đồng bộ giữa hai bên.
 
-Server nối tới Supabase bằng chuỗi **Transaction pooler** (cổng 6543), thêm `sslmode=require` và `default_query_exec_mode=exec`:
+Server nối tới Supabase bằng chuỗi **Transaction pooler** (cổng 6543), với ba tham số sau:
 
 ```txt
-postgresql://postgres.<ref>:<mật khẩu>@<pooler>:6543/postgres?sslmode=require&default_query_exec_mode=exec
+postgresql://postgres.<ref>:<mật khẩu>@<pooler>:6543/postgres?sslmode=require&default_query_exec_mode=exec&pool_max_conns=1
 ```
 
 - **Vì sao không dùng Session pooler (cổng 5432):** ở chế độ đó mỗi kết nối của server chiếm riêng một kết nối database, và tổng số bị giới hạn theo [pool size](https://supabase.com/docs/guides/database/prisma/prisma-troubleshooting), ví dụ 15. Vercel mở nhiều bản chạy cùng lúc nên dễ hết. Supabase cũng [khuyên dùng Transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) cho serverless.
 - **Vì sao cần `default_query_exec_mode=exec`:** mặc định pgx dùng prepared statement, mà cổng 6543 không hỗ trợ. Đã thử: để mặc định thì phần lớn truy vấn lỗi, bật `exec` thì không lỗi nào.
-- Mỗi bản chạy giữ một kết nối (`MaxConns = 1`), chỉ tăng khi đo thấy phải chờ. Không dùng `SendBatch` của pgx, `LISTEN` hay khóa theo phiên.
+- Mỗi bản chạy giữ một kết nối (`pool_max_conns=1`), chỉ tăng khi đo thấy phải chờ. Không dùng `SendBatch` của pgx, `LISTEN` hay khóa theo phiên.
 - Chạy migration bằng chuỗi Session pooler, không dùng cổng 6543.
 
 ## Các bảng
@@ -182,9 +182,9 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 ### Safekey và joinkey
 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
-- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mã thuộc về tài khoản đầu tiên bắt đầu làm bài bằng mã đó. Tài khoản khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc hay khi lượt làm đã bị xóa. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
+- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mỗi mã chỉ dùng cho đúng một lượt làm. Mã thuộc về người đầu tiên bắt đầu làm bài bằng mã đó, dù là tài khoản hay khách. Người khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc. Chính người đó cũng không bắt đầu được lượt thứ hai bằng mã cũ, kể cả khi lượt trước đã bị xóa. Làm tiếp lượt đang dở thì không cần nhập lại mã: Learner dùng tài khoản, khách dùng cookie hoặc mã làm tiếp. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
-- Server giới hạn số lần nhập sai theo địa chỉ IP.
+- Server giới hạn số lần nhập sai theo địa chỉ IP cho cả safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Số lần sai phải đếm ở nơi mọi bản chạy của server cùng thấy, không đếm trong bộ nhớ của từng bản.
 
 ### Khách
 
