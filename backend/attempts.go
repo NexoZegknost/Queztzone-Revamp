@@ -59,23 +59,43 @@ const secondsLeftSQL = `(case when ` + deadlineSQL + ` > now()
 // Answers may arrive 10 seconds late because of the network.
 const expiredSQL = `coalesce(now() >= ` + deadlineSQL + ` + interval '10 seconds', false)`
 
-func attemptCookie(r *http.Request) (string, error) {
-	cookie, err := r.Cookie("attempt")
-	if err != nil || !uuidPattern.MatchString(cookie.Value) {
+// findAttempt returns the attempt this browser may open: the guest attempt in its cookie, or one of the signed-in
+// account. An unsubmitted attempt comes first, then the guest one while unsubmitted, then the newest.
+func (s *server) findAttempt(r *http.Request) (id string, err error) {
+	var guestID *string
+	if cookie, err := r.Cookie("attempt"); err == nil && uuidPattern.MatchString(cookie.Value) {
+		guestID = &cookie.Value
+	}
+	session := sessionHash(r)
+	if guestID == nil && session == nil {
 		return "", errNoAttempt
 	}
-	return cookie.Value, nil
+	err = s.db.QueryRow(r.Context(), `
+		select a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
+		where e.code = $1 and a.mode = 'exam'
+		  and (a.id = $2::uuid and a.learner_id is null
+		    or a.learner_id = (select user_id from public.sessions where token_hash = $3 and expires_at > now()))
+		order by a.submitted_at is null desc, a.submitted_at is null and a.learner_id is null desc, a.started_at desc
+		limit 1`, examCode(r), guestID, session).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = errNoAttempt
+	}
+	return id, err
+}
+
+// attemptsUsed does not count practice on the wrong answers of an earlier attempt.
+func attemptsUsed(ctx context.Context, db querier, examID, userID string) (used, unsubmitted int, err error) {
+	err = db.QueryRow(ctx, `select count(*), count(*) filter (where submitted_at is null) from public.attempts
+		where exam_id = $1::uuid and learner_id = $2::uuid and retry_of is null`, examID, userID).Scan(&used, &unsubmitted)
+	return used, unsubmitted, err
 }
 
 func (s *server) setAttemptCookie(w http.ResponseWriter, code, attemptID string) {
-	http.SetCookie(w, &http.Cookie{
-		Name: "attempt", Value: attemptID, Path: "/api/exams/" + code,
-		MaxAge: 180 * 24 * 3600, HttpOnly: true, Secure: s.secureCookies, SameSite: http.SameSiteLaxMode,
-	})
+	s.setCookie(w, "attempt", attemptID, "/api/exams/"+code, 180*24*3600)
 }
 
-// loadAttempt only finds guest attempts: those of an account need its session, not this cookie.
-func loadAttempt(ctx context.Context, tx pgx.Tx, id, code string) (*attempt, error) {
+// loadAttempt does not check who is asking, see findAttempt.
+func loadAttempt(ctx context.Context, tx pgx.Tx, id string) (*attempt, error) {
 	var a attempt
 	err := tx.QueryRow(ctx, `
 		select a.id::text, a.exam_id::text, a.learner_name, a.resume_code, a.started_at, a.submitted_at,
@@ -84,8 +104,8 @@ func loadAttempt(ctx context.Context, tx pgx.Tx, id, code string) (*attempt, err
 		       a.device_conflicts, a.revision, a.highlights, `+deadlineSQL+`, `+expiredSQL+`,
 		       floor(extract(epoch from now() - a.started_at))::int, `+secondsLeftSQL+`
 		from public.attempts a join public.exams e on e.id = a.exam_id
-		where a.id = $1::uuid and e.code = $2 and a.learner_id is null and a.mode = 'exam'
-		for update of a`, id, code).Scan(
+		where a.id = $1::uuid
+		for update of a`, id).Scan(
 		&a.id, &a.examID, &a.learnerName, &a.resumeCode, &a.startedAt, &a.submittedAt,
 		&a.durationSeconds, &a.score, &a.maxScore, &a.clientID, &a.deviceID,
 		&a.active, &a.deviceConflicts, &a.revision, &a.highlights, &a.deadline, &a.expired,
@@ -96,16 +116,16 @@ func loadAttempt(ctx context.Context, tx pgx.Tx, id, code string) (*attempt, err
 	return &a, err
 }
 
-// withAttempt locks the attempt in the cookie, submits it if its time is up, then runs handle.
+// withAttempt locks the attempt of this browser, submits it if its time is up, then runs handle.
 // Work done before handle returns an apiError is kept.
 func (s *server) withAttempt(r *http.Request, handle func(pgx.Tx, *attempt) error) error {
-	id, err := attemptCookie(r)
+	id, err := s.findAttempt(r)
 	if err != nil {
 		return err
 	}
 	var shown *apiError
 	err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
-		a, err := loadAttempt(r.Context(), tx, id, examCode(r))
+		a, err := loadAttempt(r.Context(), tx, id)
 		if err != nil {
 			return err
 		}
@@ -191,7 +211,7 @@ type drawnQuestion struct {
 }
 
 // drawSQL draws one part of a package. The pool follows the same rules as in examSQL.
-// Split parts need an account, so they come with sign-in.
+// A split part skips units with a question the learner already got in this test, in any of its versions.
 const drawSQL = `
 with drawn as (
   select unit_id, min(number) as first_number
@@ -207,6 +227,12 @@ with drawn as (
   having bool_and(status = 'active')
     and ($4::text is null or bool_and(type = $4::text))
     and ($5::int is null or case when grouped then count(*) = $6::int else $6::int is null end)
+    and ($7::text <> 'split' or not bool_or(number in (
+      select seen.number
+      from public.attempts a
+      join public.attempt_questions aq on aq.attempt_id = a.id
+      join public.questions seen on seen.id = aq.question_id
+      where a.exam_id = $8::uuid and a.learner_id = $9::uuid)))
   order by random()
   limit $5::int
 )
@@ -224,16 +250,17 @@ type newQuestion struct {
 	Penalty     float64  `json:"penalty"`
 }
 
-func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo) ([]newQuestion, error) {
+func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string) ([]newQuestion, error) {
 	type part struct {
 		chapterID, kind             *string
 		level, groupSize, drawCount *int
 		points                      float64
+		draw                        string
 	}
-	rows, _ := tx.Query(ctx, `select chapter_id::text, type, level, group_size, draw_count, points::float8
+	rows, _ := tx.Query(ctx, `select chapter_id::text, type, level, group_size, draw_count, points::float8, draw
 		from public.package_parts where package_id = $1::uuid order by position`, exam.packageID)
 	parts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (p part, err error) {
-		err = row.Scan(&p.chapterID, &p.kind, &p.level, &p.groupSize, &p.drawCount, &p.points)
+		err = row.Scan(&p.chapterID, &p.kind, &p.level, &p.groupSize, &p.drawCount, &p.points, &p.draw)
 		return p, err
 	})
 	if err != nil {
@@ -242,7 +269,8 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo) ([]newQuestion, er
 
 	var units [][]newQuestion // a single question or a whole group
 	for _, p := range parts {
-		rows, _ := tx.Query(ctx, drawSQL, exam.bankID, p.chapterID, p.level, p.kind, p.drawCount, p.groupSize)
+		rows, _ := tx.Query(ctx, drawSQL, exam.bankID, p.chapterID, p.level, p.kind, p.drawCount, p.groupSize,
+			p.draw, exam.id, learnerID)
 		drawn, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (q drawnQuestion, err error) {
 			err = row.Scan(&q.id, &q.unitID, &q.groupID, &q.level, &q.kind, &q.content)
 			return q, err
@@ -280,6 +308,9 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo) ([]newQuestion, er
 			units[len(units)-1] = append(units[len(units)-1], question)
 		}
 		if count == 0 || p.drawCount != nil && count < *p.drawCount {
+			if p.draw == "split" {
+				return nil, errNoNewQuestions
+			}
 			return nil, errNotReady
 		}
 	}
@@ -342,19 +373,35 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	if exam.access == "private" {
-		return nil, errNotFound
-	}
 	var body struct{ Name, Safekey, Joinkey string }
 	if err := readBody(r, &body); err != nil {
 		return nil, err
 	}
+	learner, err := s.currentUser(r)
+	if err != nil && !errors.Is(err, errNotSignedIn) {
+		return nil, err
+	}
+	if learner != nil {
+		reopened, err := s.reopenAttempt(ctx, exam.id, learner.ID)
+		if err != nil {
+			return nil, err
+		}
+		if reopened {
+			s.setCookie(w, "attempt", "", "/api/exams/"+exam.Code, -1)
+			return startedAttempt{}, nil
+		}
+	}
+	if exam.access == "private" {
+		return nil, errNotFound
+	}
 	name := strings.TrimSpace(body.Name)
-	if name == "" || utf8.RuneCountInString(name) > 100 || strings.ContainsFunc(name, unicode.IsControl) {
+	if learner != nil {
+		name = learner.Name
+	} else if name == "" || utf8.RuneCountInString(name) > 100 || strings.ContainsFunc(name, unicode.IsControl) {
 		return nil, errInvalidName
 	}
 	switch {
-	case exam.NeedsSignIn:
+	case exam.NeedsSignIn && learner == nil:
 		return nil, errSignIn
 	case exam.State == "not_open":
 		return nil, errNotOpen
@@ -378,12 +425,35 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	}
 
 	var attemptID string
-	resumeCode := newCode()
+	var learnerID, resumeCode *string
+	if learner != nil {
+		learnerID = &learner.ID
+	} else {
+		code := newCode()
+		resumeCode = &code
+	}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if learner != nil {
+			// Starts of one account run one after another, so two clicks cannot pass the attempt limit.
+			_, err := tx.Exec(ctx, `select from public.users where id = $1::uuid for no key update`, learner.ID)
+			if err != nil {
+				return err
+			}
+			used, unsubmitted, err := attemptsUsed(ctx, tx, exam.id, learner.ID)
+			if err != nil {
+				return err
+			}
+			if unsubmitted > 0 {
+				return errAlreadyStarted
+			}
+			if exam.MaxAttempts != nil && used >= *exam.MaxAttempts {
+				return errAttemptsUsed
+			}
+		}
 		err := tx.QueryRow(ctx, `
-			insert into public.attempts (exam_id, mode, learner_name, max_score, resume_code)
-			values ($1::uuid, 'exam', $2, coalesce($3::float8, 1)::numeric, $4) returning id::text`,
-			exam.id, name, exam.TotalPoints, resumeCode).Scan(&attemptID)
+			insert into public.attempts (exam_id, mode, learner_id, learner_name, max_score, resume_code)
+			values ($1::uuid, 'exam', $2::uuid, $3, coalesce($4::float8, 1)::numeric, $5) returning id::text`,
+			exam.id, learnerID, name, exam.TotalPoints, resumeCode).Scan(&attemptID)
 		if err != nil {
 			return err
 		}
@@ -392,7 +462,7 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 				return err
 			}
 		}
-		paper, err := drawPaper(ctx, tx, exam)
+		paper, err := drawPaper(ctx, tx, exam, learnerID)
 		if err != nil {
 			return err
 		}
@@ -401,11 +471,46 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	if errors.Is(err, errWrongJoinkey) {
 		s.recordFailedTry(r)
 	}
-	if err != nil {
+	if err != nil && !errors.Is(err, errAlreadyStarted) {
 		return nil, err
 	}
-	s.setAttemptCookie(w, exam.Code, attemptID)
-	return map[string]string{"resumeCode": resumeCode}, nil
+	if learner != nil {
+		s.setCookie(w, "attempt", "", "/api/exams/"+exam.Code, -1) // the session opens it, not a guest cookie
+	} else {
+		s.setAttemptCookie(w, exam.Code, attemptID)
+	}
+	return startedAttempt{resumeCode}, nil
+}
+
+var errAlreadyStarted = errors.New("the account has an unsubmitted attempt")
+
+// reopenAttempt tells whether the account has an attempt to go on with. One that ran out of time is submitted here.
+func (s *server) reopenAttempt(ctx context.Context, examID, userID string) (reopened bool, err error) {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `select id::text from public.attempts
+			where exam_id = $1::uuid and learner_id = $2::uuid and submitted_at is null`, examID, userID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		a, err := loadAttempt(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if a.submittedAt == nil && a.expired {
+			return finish(ctx, tx, a)
+		}
+		reopened = a.submittedAt == nil
+		return nil
+	})
+	return reopened, err
+}
+
+type startedAttempt struct {
+	ResumeCode *string `json:"resumeCode"` // null with an account
 }
 
 func useJoinkey(ctx context.Context, tx pgx.Tx, examID, code, attemptID string) error {
@@ -614,7 +719,7 @@ type saveResponse struct {
 
 // save is one statement, because it runs every few seconds for every learner.
 // It returns pgx.ErrNoRows when nothing was written: submitted, out of time, other device or an old revision.
-func save(ctx context.Context, db querier, attemptID, code string, body saveRequest) (saveResponse, error) {
+func save(ctx context.Context, db querier, attemptID string, body saveRequest) (saveResponse, error) {
 	response := saveResponse{Revision: body.Revision}
 	changes, err := json.Marshal(body.Changes)
 	if err != nil {
@@ -628,35 +733,35 @@ func save(ctx context.Context, db querier, attemptID, code string, body saveRequ
 	err = db.QueryRow(ctx, `
 		with saved as (
 		  update public.attempts a
-		  set revision = $4::bigint, highlights = coalesce($6::jsonb, a.highlights),
-		      last_seen_at = case when $7::boolean then null else now() end
+		  set revision = $3::bigint, highlights = coalesce($5::jsonb, a.highlights),
+		      last_seen_at = case when $6::boolean then null else now() end
 		  from public.exams e
-		  where a.id = $1::uuid and e.id = a.exam_id and e.code = $2 and a.learner_id is null and a.mode = 'exam'
-		    and a.submitted_at is null and a.client_id = $3::uuid and a.revision < $4::bigint
+		  where a.id = $1::uuid and e.id = a.exam_id
+		    and a.submitted_at is null and a.client_id = $2::uuid and a.revision < $3::bigint
 		    and not `+expiredSQL+`
 		  returning a.id, `+secondsLeftSQL+` as seconds_left
 		), changed as (
 		  update public.attempt_questions q
 		  set answer = c.answer, marked = c.marked
-		  from saved, jsonb_to_recordset($5::jsonb) as c (position integer, answer jsonb, marked boolean)
+		  from saved, jsonb_to_recordset($4::jsonb) as c (position integer, answer jsonb, marked boolean)
 		  where q.attempt_id = saved.id and q.position = c.position
 		)
 		select seconds_left from saved`,
-		attemptID, code, body.ClientID, body.Revision, string(changes), highlights, body.Closing,
+		attemptID, body.ClientID, body.Revision, string(changes), highlights, body.Closing,
 	).Scan(&response.SecondsLeft)
 	return response, err
 }
 
 func (s *server) saveAttempt(_ http.ResponseWriter, r *http.Request) (any, error) {
-	id, err := attemptCookie(r)
-	if err != nil {
-		return nil, err
-	}
 	body, err := readSave(r)
 	if err != nil {
 		return nil, err
 	}
-	response, err := save(r.Context(), s.db, id, examCode(r), body)
+	id, err := s.findAttempt(r)
+	if err != nil {
+		return nil, err
+	}
+	response, err := save(r.Context(), s.db, id, body)
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return response, err
 	}
@@ -690,7 +795,7 @@ func (s *server) submitAttempt(_ http.ResponseWriter, r *http.Request) (any, err
 				return errOtherDevice
 			}
 			if a.revision < body.Revision {
-				if _, err := save(r.Context(), tx, a.id, examCode(r), body); err != nil {
+				if _, err := save(r.Context(), tx, a.id, body); err != nil {
 					return err
 				}
 				a.revision = body.Revision
