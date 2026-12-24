@@ -1,0 +1,29 @@
+name: Backend
+
+on:
+  pull_request:
+    paths: [backend/**, .github/workflows/backend.yml]
+  push:
+    branches: [main]
+    paths: [backend/**, .github/workflows/backend.yml]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -o /dev/null .
