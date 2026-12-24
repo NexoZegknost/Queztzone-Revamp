@@ -21,7 +21,16 @@ Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở
 | `DATABASE_URL` | Chuỗi kết nối Postgres, bắt buộc |
 | `PORT` | Cổng, mặc định `8080` |
 
-Khi chạy thật với Supabase, chỉ đổi `DATABASE_URL`: vào **Connect** trong Supabase, chọn **Session pooler** (cổng 5432, dùng được trên mạng IPv4) và thêm `?sslmode=require`. Không dùng cổng 6543, vì chế độ đó không hỗ trợ prepared statement mà pgx dùng mặc định. Không commit chuỗi này lên GitHub.
+Khi chạy thật với Supabase, chỉ đổi `DATABASE_URL`: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
+
+```
+?sslmode=require&default_query_exec_mode=exec&pool_max_conns=1
+```
+
+- `default_query_exec_mode=exec`: pooler này không hỗ trợ prepared statement mà pgx dùng mặc định. Ở chế độ này, truyền JSON dưới dạng `string` thay vì `[]byte`, và không dùng `SendBatch`.
+- `pool_max_conns=1`: trên Vercel, nhiều bản chạy cùng lúc, nên mỗi bản chỉ giữ một kết nối.
+
+Khi chạy migration, dùng **Session pooler** (cổng 5432). Không commit các chuỗi kết nối này lên GitHub.
 
 ## Kiểm tra
 
