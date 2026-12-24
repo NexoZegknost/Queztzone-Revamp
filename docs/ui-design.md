@@ -87,7 +87,7 @@ Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ 
 | safekey | Mã khóa của đề | Một mã chung cho mọi người làm đề đó |
 | joinkey | Mã làm bài | Mỗi mã dùng cho một lần làm bài |
 
-- Ô nhập mã nằm dưới ô họ tên và chỉ hiện khi đề có mã. Người đã đăng nhập cũng phải nhập.
+- Ô nhập mã nằm dưới ô họ tên và chỉ hiện khi đề có mã. Đề cần cả hai mã thì hiện hai ô, mỗi ô báo lỗi riêng. Người đã đăng nhập cũng phải nhập.
 - Mỗi lần làm bài mới phải nhập mã, làm tiếp bài đang dở thì không.
 - Không phân biệt chữ hoa, chữ thường và bỏ khoảng trắng ở hai đầu.
 - Mã làm bài chỉ tính là đã dùng khi lượt làm được tạo. Thiếu tên hoặc đề đã đóng thì mã vẫn còn dùng được.
@@ -98,7 +98,9 @@ Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ 
 - Hai thông tin này luôn hiện dưới tên đề, kể cả khi không giới hạn: "Không thời hạn. Không giới hạn số lần làm."
 - Trên thẻ đề ở trang chủ chỉ ghi điều kiện đáng chú ý: cần mã, tối đa mấy lần, giờ mở hoặc giờ đóng.
 - Người đã đăng nhập thấy số lần còn lại, ví dụ "Còn 2 trên 3 lần làm".
-- Đề giới hạn số lần làm mà không dùng mã làm bài thì cần đăng nhập, vì không thể đếm chắc chắn số lần của khách chỉ bằng họ tên.
+- Khách phải đăng nhập trong ba trường hợp: đề giới hạn số lần làm mà không dùng mã làm bài, đề chia câu hỏi không trùng giữa các lần làm, hoặc giáo viên tắt chế độ khách. Form ghi danh được thay bằng nút đăng nhập Google và một câu nói rõ lý do.
+- Bài đang làm lúc đề đóng thì tự nộp vào giờ đóng. Nếu thời gian còn lại đến giờ đóng ngắn hơn thời gian làm bài, trang báo trước khi bắt đầu, ví dụ "Đề đóng sau 12 phút nữa, nên bạn có 12 phút để làm thay vì 30 phút." Đồng hồ đếm theo số phút thực có.
+- Người đã đăng nhập chỉ có một bài đang làm dở cho mỗi đề, bấm bắt đầu sẽ mở lại bài đó. Khách đổi máy thì không mở lại được bài đang làm dở.
 
 Khi không vào được đề, trang nói rõ lý do:
 
@@ -110,6 +112,7 @@ Khi không vào được đề, trang nói rõ lý do:
 | Chưa đến giờ mở | Đề chưa mở, kèm giờ mở |
 | Quá hạn | Đề đã đóng, kèm giờ đóng |
 | Hết lượt | Bạn đã hết lượt làm bài, kèm nút "Xem bài đã làm" |
+| Hết câu hỏi chưa làm | Bạn đã làm hết câu hỏi của bài này |
 
 Lỗi về mã hiện ngay dưới ô nhập. Các trường hợp còn lại thay cho form ghi danh.
 
@@ -155,7 +158,7 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 ## Giả định cần xác nhận
 
 - Học sinh xem được đáp án ngay sau khi nộp.
-- Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài.
+- Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài. Đề chia câu hỏi không trùng luôn cần đăng nhập.
 
 ## Khi dựng bằng shadcn/ui
 
