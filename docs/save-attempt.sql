@@ -3,7 +3,8 @@
 -- Mở bài để làm hoặc làm tiếp.
 -- $1 lượt làm, $2 client_id mới cho mỗi lần mở trang, $3 device_id lưu trong trình duyệt
 -- opened: được làm. warned: được làm, thiết bị kia bị khóa, đây là lần nhắc duy nhất.
--- blocked: phải thoát, thiết bị kia làm tiếp. Không có dòng nào: bài đã nộp.
+-- submit: vi phạm lần thứ hai, server phải chấm và nộp phần đã lưu trong cùng transaction này.
+-- Không có dòng nào: bài đã nộp.
 -- previous_client_id cho trình duyệt biết có nơi khác đã ghi hay chưa.
 prepare open_attempt (uuid, uuid, uuid) as
 with previous as (
@@ -13,16 +14,16 @@ with previous as (
   where id = $1 and submitted_at is null
   for update
 ), decision as (
-  select *, conflict and device_conflicts > 0 as blocked from previous
+  select *, conflict and device_conflicts > 0 as violated from previous
 )
 update public.attempts a
 set device_conflicts = a.device_conflicts + d.conflict::integer,
-    client_id = case when d.blocked then a.client_id else $2 end,
-    device_id = case when d.blocked then a.device_id else $3 end,
-    last_seen_at = case when d.blocked then a.last_seen_at else now() end
+    client_id = case when d.violated then a.client_id else $2 end,
+    device_id = case when d.violated then a.device_id else $3 end,
+    last_seen_at = case when d.violated then a.last_seen_at else now() end
 from decision d
 where a.id = d.id
-returning case when d.blocked then 'blocked' when d.conflict then 'warned' else 'opened' end as status,
+returning case when d.violated then 'submit' when d.conflict then 'warned' else 'opened' end as status,
           a.revision, d.client_id as previous_client_id;
 
 -- Lưu các câu vừa đổi. Danh sách rỗng là tín hiệu trang vẫn đang mở.

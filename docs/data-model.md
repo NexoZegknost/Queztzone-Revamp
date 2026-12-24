@@ -377,12 +377,15 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 | Tình huống | Server làm gì |
 |---|---|
 | Lần đầu mở ở thiết bị thứ hai khi thiết bị kia đang mở | nhắc nhở; thiết bị mới làm tiếp, thiết bị cũ bị khóa |
-| Từ lần thứ hai | thiết bị mở sau bị buộc thoát, thiết bị đang làm tiếp tục |
+| Lần thứ hai | nộp ngay phần đã lưu và chấm điểm, cả hai thiết bị đều dừng |
 | Thiết bị cũ đã đóng trang, hoặc im lặng quá 60 giây | mở bình thường, không tính là vi phạm |
 | Hai tab trên cùng trình duyệt | tab mở sau được làm, không tính là vi phạm |
 
-- Buộc thoát không xóa bài. Bạn chưa chốt "buộc xóa" là xóa gì, nên thiết kế đang giữ lại toàn bộ bài làm.
-- Lecturer thấy số lần vi phạm của từng lượt (`device_conflicts`).
+- Lời nhắc lần đầu phải nói rõ: mở ở hai thiết bị thêm một lần nữa là bài bị nộp.
+- Thiết bị không giữ bài thì không tự mở lại khi tải trang. Nó hiện nút "Làm tiếp ở đây" kèm cảnh báo, và chỉ bấm nút mới tính. Nhờ vậy tải lại trang trên máy cũ đang bị khóa không làm bài bị nộp oan.
+- Khi bị nộp, server dùng phần đã lưu. Thay đổi trong khoảng 10 giây cuối chưa kịp gửi thì không được tính.
+- Việc nộp không hoàn tác được. Lecturer có thể xóa lượt đó để học sinh làm lại, với joinkey thì phát mã mới.
+- Lecturer thấy số lần vi phạm của từng lượt (`device_conflicts`). Từ 2 trở lên nghĩa là bài bị nộp vì vi phạm.
 - Khi mở lại, trình duyệt chỉ gửi phần chưa lưu của mình nếu chưa có nơi nào khác ghi sau nó (`previous_client_id` vẫn là lần mở của nó). Nếu có thì bỏ phần đó và lấy bản trên server.
 - Thiết bị được nhận ra bằng một mã ngẫu nhiên lưu trong trình duyệt. Hai trình duyệt trên cùng máy, hoặc cửa sổ ẩn danh, được tính là hai thiết bị. Cách này nhắc nhở và ngăn dùng chung, không ngăn được người cố tình sửa mã trang.
 
@@ -454,7 +457,7 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Cùng lúc:** 20 người dùng chung một joinkey thì chỉ một người được, một người bấm bắt đầu 20 lần chỉ có một lượt, và không sửa được câu hỏi khi có người đang bốc nó.
 - **Ràng buộc:** không gắn được chương của ngân hàng khác, không sửa hay xóa được câu đã dùng, không tạo được lượt thiếu tên. Xóa tài khoản học sinh thì bài làm vẫn còn tên.
 - **Tự động lưu:** lần lưu gửi lại hay đến muộn không ghi đè, quá giờ bị từ chối, cộng giờ có tác dụng. 1.000 lần lưu từ 200 người qua PgBouncer ở chế độ transaction với 5 kết nối database không lỗi lần nào.
-- **Hai thiết bị:** lần đầu được nhắc, lần sau bị chặn, đóng trang rồi thì mở được ở máy khác. 20 thiết bị cùng mở một bài thì chỉ một nơi được ghi.
+- **Hai thiết bị:** lần đầu được nhắc, lần sau bị nộp và không lưu thêm được, đóng trang rồi thì mở được ở máy khác mà không tính vi phạm. 20 thiết bị cùng mở một bài thì chỉ một nơi được ghi.
 - **Nhóm:** nhóm đi nguyên khi bốc, nhóm có câu soạn dở bị bỏ qua, sửa phần chung không làm đổi bài cũ.
 - **Data API:** `anon` và `authenticated` không đọc được bảng nào.
 - **Hiển thị:** công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô hiển thị đúng với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa.
