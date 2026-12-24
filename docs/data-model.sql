@@ -130,7 +130,9 @@ create table public.exams (
   package_id uuid not null references public.packages (id) deferrable initially deferred,
   title text not null check (title <> ''),
   description text not null default '',
-  published boolean not null default false,
+  access text not null default 'private' -- riêng tư, chỉ qua link hoặc mã, công khai trên trang chủ
+    check (access in ('private', 'restricted', 'public')),
+  code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{6}$'), -- mã bài kiểm tra, cũng nằm trong link
   shuffle_questions boolean not null default false,
   shuffle_options boolean not null default false,
   opens_at timestamptz,                                      -- null: mở ngay

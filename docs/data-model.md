@@ -71,7 +71,7 @@ erDiagram
 | `question_groups` | nhóm câu hỏi | phần chung, chương, mức độ của nhóm |
 | `question_keys` | đáp án của câu hỏi | `answer` (JSON), lời giải |
 | `packages`, `package_parts` | gói câu hỏi và các phần của gói | cách bốc, chương, mức độ, số câu, điểm mỗi câu |
-| `exams` | bài kiểm tra | gói, trộn, kiểu hiển thị, cách tính điểm, thời hạn, số lần làm, safekey |
+| `exams` | bài kiểm tra | gói, quyền vào, mã bài, trộn, kiểu hiển thị, cách tính điểm, thời hạn, số lần làm, safekey |
 | `exam_points` | điểm đặt riêng cho một câu trong một bài | mã câu hỏi, điểm |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
 | `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
@@ -132,6 +132,7 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 
 | Tùy chọn | Mặc định | Ghi chú |
 |---|---|---|
+| `access` | riêng tư | ai vào được bài, xem [Quyền vào bài](#quyền-vào-bài) |
 | `shuffle_questions` | tắt | trộn thứ tự câu |
 | `shuffle_options` | tắt | trộn thứ tự phương án, độc lập với trộn câu |
 | `opens_at`, `closes_at` | mở ngay, vô thời hạn | thời gian mở bài |
@@ -145,6 +146,22 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `penalize_wrong`, `penalty_rate` | không trừ | trừ điểm câu sai |
 | `show_answers` | `after_submit` | `after_close`: sau khi đóng bài; `never`: chỉ xem điểm |
 
+### Quyền vào bài
+
+| `access` | Có trên trang chủ | Vào bằng link hoặc mã | Dùng khi |
+|---|---|---|---|
+| `private`, riêng tư | không | không, chỉ Lecturer tạo bài mở được | đang soạn, hoặc muốn ngừng nhận lượt mới |
+| `restricted`, hạn chế | không | được | kiểm tra trong lớp |
+| `public`, công khai | có, tìm được | được | luyện tập cho mọi người |
+
+- Bài mới luôn là riêng tư, nên không cần thêm trạng thái "nháp" hay "đã công bố". Khi Lecturer mở bài, giao diện chọn sẵn hạn chế.
+- **Mã bài kiểm tra** (`code`) có 6 ký tự ngẫu nhiên, bỏ I, O, 0 và 1, không trùng giữa các bài. Server cấp mã khi tạo bài. Link chia sẻ chứa chính mã này, nên đổi mã thì cả mã cũ lẫn link cũ đều hết tác dụng, kể cả link trong thư mời đã gửi.
+- Mã bài kiểm tra để tìm bài, còn safekey và joinkey để được làm bài. Ba thứ độc lập, dùng được với cả hạn chế lẫn công khai.
+- Trang chủ chỉ cần một ô nhập mã. Mã 6 ký tự là mã bài kiểm tra. Mã 8 ký tự là mã làm tiếp của khách hoặc joinkey, server tìm lần lượt theo thứ tự đó.
+- Mã sai, link cũ và bài riêng tư đều nhận cùng một thông báo, để không lộ là bài có tồn tại.
+- Trang chủ chỉ hiện tên bài, mô tả, tên Lecturer, thời gian và số câu. Không hiện safekey, và chỉ hiện mã của bài công khai.
+- Chuyển về riêng tư thì không ai bắt đầu được lượt mới. Người đang làm vẫn làm tiếp và nộp được, người đã nộp vẫn xem lại được theo `show_answers`. Họ mở bài từ lượt làm của mình nên không cần mã.
+
 ### Kiểu hiển thị
 
 | `display` | Học sinh thấy |
@@ -154,7 +171,7 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `grouped` | mỗi trang một nhóm, câu đơn đứng riêng một trang |
 | `paper` | đề giống trên giấy, phiếu trả lời ở bên phải |
 
-Phiếu trả lời của kiểu `paper` có số ô bằng số câu làm tròn lên bội số của 10: đề 16 câu có 20 ô, đề 32 câu có 40 ô, đề 40 câu có đúng 40 ô. Giao diện tự tính, không cần lưu. Kiểu này chỉ dùng cho đề toàn trắc nghiệm, server kiểm tra khi công bố. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
+Phiếu trả lời của kiểu `paper` có số ô bằng số câu làm tròn lên bội số của 10: đề 16 câu có 20 ô, đề 32 câu có 40 ô, đề 40 câu có đúng 40 ô. Giao diện tự tính, không cần lưu. Kiểu này chỉ dùng cho đề toàn trắc nghiệm, server kiểm tra khi Lecturer chuyển bài sang hạn chế hoặc công khai. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
 
 ### Tính điểm
 
@@ -184,7 +201,7 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
 - **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mỗi mã chỉ dùng cho đúng một lượt làm. Mã thuộc về người đầu tiên bắt đầu làm bài bằng mã đó, dù là tài khoản hay khách. Người khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc. Chính người đó cũng không bắt đầu được lượt thứ hai bằng mã cũ, kể cả khi lượt trước đã bị xóa. Làm tiếp lượt đang dở thì không cần nhập lại mã: Learner dùng tài khoản, khách dùng cookie hoặc mã làm tiếp. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
-- Server giới hạn số lần nhập sai theo địa chỉ IP cho cả safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Số lần sai phải đếm ở nơi mọi bản chạy của server cùng thấy, không đếm trong bộ nhớ của từng bản.
+- Server giới hạn số lần nhập sai theo địa chỉ IP cho cả mã bài kiểm tra, safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Số lần sai phải đếm ở nơi mọi bản chạy của server cùng thấy, không đếm trong bộ nhớ của từng bản.
 
 ### Khách
 
@@ -316,11 +333,12 @@ func totalScore(earned, possible, maxScore float64) float64 {
 Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
 1. **Bắt đầu.** Trong một transaction, server lần lượt:
-   1. kiểm tra bài đã công bố và đang trong thời gian mở;
+   1. tìm bài bằng mã trong link, mã được nhập hoặc joinkey;
    2. yêu cầu đăng nhập nếu cần, hoặc yêu cầu khách ghi danh;
    3. mở lại lượt đang làm dở nếu Learner có;
-   4. kiểm tra safekey, số lần làm còn lại và joinkey;
-   5. bốc câu, trộn, rồi ghi `attempts` và `attempt_questions`.
+   4. từ chối nếu bài là riêng tư hoặc ngoài thời gian mở;
+   5. kiểm tra safekey, số lần làm còn lại và joinkey;
+   6. bốc câu, trộn, rồi ghi `attempts` và `attempt_questions`.
 
    Bước nào lỗi thì cả transaction bị hủy, nên joinkey không bị mất oan.
 2. **Nhận ra người làm.** Learner chỉ mở được bài bằng phiên đăng nhập của đúng tài khoản. Khách được nhận ra bằng `id` của lượt làm trong cookie `httpOnly`, nên `id` này không đưa vào URL. Khách còn được cấp một mã làm tiếp (`resume_code`, 8 ký tự ngẫu nhiên) để mở bài trên trình duyệt khác.
@@ -393,8 +411,8 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 
 | | Ngân hàng, gói, bài kiểm tra | Đáp án | Bài làm |
 |---|---|---|---|
-| Khách | chỉ thấy đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp khi bài chưa nộp; mã này không mở được kết quả hay đáp án |
-| Learner | chỉ thấy đề của các lượt mình làm | theo `show_answers`, sau khi nộp | mọi bài của mình |
+| Khách | thông tin bài công khai, bài hạn chế khi có link hoặc mã, và đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp khi bài chưa nộp; mã này không mở được kết quả hay đáp án |
+| Learner | như khách, với đề của các lượt mình làm | theo `show_answers`, sau khi nộp | mọi bài của mình |
 | Lecturer | toàn quyền với những gì mình tạo | toàn quyền với câu hỏi của mình | xem, xóa, cộng giờ cho bài thuộc bài kiểm tra của mình |
 
 - **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` của ngân hàng hoặc bài kiểm tra, lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
@@ -404,7 +422,7 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 
 ## Sửa và xóa khi đã có bài làm
 
-- Sửa gói hoặc bài kiểm tra chỉ ảnh hưởng tới lượt làm mới. Riêng `closes_at`, `time_limit_minutes` và `show_answers` có tác dụng ngay với mọi lượt.
+- Sửa gói hoặc bài kiểm tra chỉ ảnh hưởng tới lượt làm mới. Riêng `access` chỉ chặn lượt mới, còn `closes_at`, `time_limit_minutes` và `show_answers` có tác dụng ngay với mọi lượt.
 - Xóa bài kiểm tra sẽ xóa luôn mọi lượt làm, nên giao diện cần hỏi xác nhận.
 - Không xóa được gói đang dùng trong bài kiểm tra, chương đang dùng trong gói, và ngân hàng có câu đã được làm.
 
@@ -441,6 +459,7 @@ Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đ
 
 ## Giới hạn
 
+- Ai có link hoặc mã của bài hạn chế đều chuyển được cho người khác. Muốn chỉ đúng người được làm thì dùng thêm joinkey.
 - Khách có thể làm lại bằng tên khác hoặc mạo tên. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Khách mất cả cookie lẫn mã làm tiếp thì không mở lại được bài đang làm dở. Lecturer xem được mã này để đọc lại cho khách.
 - Mức trừ mặc định 1/4 với câu 4 phương án vẫn để người đoán mò có lợi một chút. Muốn đoán mò không có lợi thì đặt tỉ lệ 1/3.
@@ -456,6 +475,7 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Bốc câu:** chế độ chia ra không trùng giữa hai lượt, kể cả khi câu cũ đã được sửa thành bản mới. Chế độ ngẫu nhiên vẫn bốc được câu đã gặp. Câu `draft` và `archived` không được bốc.
 - **Cùng lúc:** 20 người dùng chung một joinkey thì chỉ một người được, một người bấm bắt đầu 20 lần chỉ có một lượt, và không sửa được câu hỏi khi có người đang bốc nó.
 - **Ràng buộc:** không gắn được chương của ngân hàng khác, không sửa hay xóa được câu đã dùng, không tạo được lượt thiếu tên. Xóa tài khoản học sinh thì bài làm vẫn còn tên.
+- **Quyền vào:** bài mới là riêng tư, mã sai dạng hoặc trùng bị từ chối, bài riêng tư không tìm được bằng mã, trang chủ chỉ có bài công khai.
 - **Tự động lưu:** lần lưu gửi lại hay đến muộn không ghi đè, quá giờ bị từ chối, cộng giờ có tác dụng. 1.000 lần lưu từ 200 người qua PgBouncer ở chế độ transaction với 5 kết nối database không lỗi lần nào.
 - **Hai thiết bị:** lần đầu được nhắc, lần sau bị nộp và không lưu thêm được, đóng trang rồi thì mở được ở máy khác mà không tính vi phạm. 20 thiết bị cùng mở một bài thì chỉ một nơi được ghi.
 - **Nhóm:** nhóm đi nguyên khi bốc, nhóm có câu soạn dở bị bỏ qua, sửa phần chung không làm đổi bài cũ.
