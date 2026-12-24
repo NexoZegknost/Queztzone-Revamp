@@ -41,6 +41,8 @@ erDiagram
   packages ||--o{ package_parts : "gồm các phần"
   packages ||--o{ exams : "tạo nên"
   exams ||--o{ joinkeys : "phát mã"
+  exams ||--o{ invitations : "mời"
+  joinkeys |o--o| invitations : "cấp cho"
   exams ||--o{ attempts : "có lượt làm"
   users |o--o{ attempts : "làm bài"
   attempts ||--o{ attempt_questions : "đề riêng"
@@ -58,6 +60,7 @@ erDiagram
 | `packages`, `package_parts` | gói câu hỏi và các phần của gói | cách bốc, chương, mức độ, số câu, điểm mỗi câu |
 | `exams` | bài kiểm tra | gói, trộn câu, trộn đáp án, thời hạn, số lần làm, safekey |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
+| `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
 | `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, điểm |
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm |
 
@@ -121,7 +124,7 @@ Gói là **công thức bốc câu**, không phải danh sách câu cố định
 ### Safekey và joinkey
 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
-- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mã bị dùng khi lượt làm được tạo thành công, và không dùng lại được kể cả khi lượt đó bị xóa. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã.
+- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mã bị dùng khi lượt làm được tạo thành công, và không dùng lại được kể cả khi lượt đó bị xóa. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
 - Server giới hạn số lần nhập sai theo địa chỉ IP.
 
@@ -266,7 +269,7 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
 
 Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
 
-Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ, nếu được duyệt, cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
+Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
 
 ## Phân quyền
 

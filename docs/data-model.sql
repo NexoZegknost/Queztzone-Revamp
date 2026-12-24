@@ -168,6 +168,20 @@ create table public.joinkeys (
 );
 create index on public.joinkeys (exam_id);
 
+-- Người được mời làm bài qua email. Cách gửi nằm ở docs/email-design.md.
+create table public.invitations (
+  id uuid primary key default gen_random_uuid(),
+  exam_id uuid not null references public.exams (id) on delete cascade,
+  email text not null check (email = lower(btrim(email)) and email like '%_@_%'),
+  joinkey text unique references public.joinkeys (code) on delete set null,
+  invited_at timestamptz,  -- null: chờ gửi thư mời
+  reminded_at timestamptz, -- null: chưa nhắc
+  declined_at timestamptz, -- khác null: người này không muốn nhận thư mời nữa
+  created_at timestamptz not null default now(),
+  unique (exam_id, email)
+);
+create index on public.invitations (email);
+
 ---------- Bảo vệ dữ liệu ----------
 
 -- Câu hỏi đã có người làm thì không đổi được nội dung; muốn sửa phải tạo phiên bản mới.
@@ -205,3 +219,4 @@ alter table public.exams enable row level security;
 alter table public.attempts enable row level security;
 alter table public.attempt_questions enable row level security;
 alter table public.joinkeys enable row level security;
+alter table public.invitations enable row level security;
