@@ -162,7 +162,7 @@ func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse,
 Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
 1. **Bắt đầu.** Server kiểm tra đề đã mở và còn hạn rồi tạo `attempts`.
-   - Learner: ghi `learner_id`, tên lấy từ tài khoản. Bài làm được nhận ra qua phiên đăng nhập.
+   - Learner: ghi `learner_id`, tên lấy từ tài khoản. Bài làm chỉ mở được bằng phiên đăng nhập của đúng tài khoản đó, cookie của lượt làm không đủ.
    - Khách: phải nhập tên trước mỗi lượt. Server lưu `id` của lượt làm vào cookie `httpOnly`. `id` là UUID ngẫu nhiên và là thứ duy nhất chứng minh bài làm thuộc về khách đó, nên không đưa vào URL.
 2. **Lấy đề.** Server chỉ đọc `questions`, không đọc `question_keys`.
 3. **Lưu tạm.** Server ghi `answers` nếu bài chưa nộp.
@@ -188,7 +188,7 @@ Hết giờ được tính từ `started_at` trên server, không theo đồng h
 | Lecturer | toàn quyền với đề của mình | toàn quyền với đề của mình | xem, xóa bài thuộc đề của mình |
 
 - **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
-- **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Tài khoản mới mặc định là Learner. Luồng đăng nhập và cách cấp quyền Lecturer nằm ở tài liệu thiết kế đăng nhập.
+- **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Email và tên được cập nhật mỗi lần đăng nhập, Google không gửi tên thì dùng email. Ai có email trong biến môi trường `LECTURER_EMAILS` là Lecturer, còn lại là Learner. Chi tiết nằm ở `docs/auth-design.md`.
 - **Chặn Data API của Supabase.** Mọi bảng bật RLS và không có policy nào, nên khóa công khai của Supabase không đọc hay ghi được gì. Server Go phải kết nối bằng tài khoản đã tạo bảng (`postgres`). Tài khoản khác sẽ thấy các bảng trống.
 - `DATABASE_URL` có toàn quyền với dữ liệu, chỉ đặt trong biến môi trường của server Go.
 
