@@ -239,7 +239,8 @@ with drawn as (
 select q.id::text, d.unit_id::text, q.group_id::text, coalesce(q.level, 1), q.type, q.content
 from drawn d
 join public.questions q on coalesce(q.group_id, q.id) = d.unit_id and q.status = 'active'
-order by d.first_number, d.unit_id, q.group_position`
+order by d.first_number, d.unit_id, q.group_position
+for key share of q -- so that a Lecturer cannot edit or delete the question before this attempt is stored`
 
 type newQuestion struct {
 	Position    int      `json:"position"`

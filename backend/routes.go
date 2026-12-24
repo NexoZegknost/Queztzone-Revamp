@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log"
 	"net/http"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -18,13 +17,14 @@ type server struct {
 	db            *pgxpool.Pool
 	google        *googleAuth // nil: sign-in is not configured
 	secureCookies bool
+	images        imageStore
 }
 
-func routes(db *pgxpool.Pool, appURL, imagesDir string, google *googleAuth) (http.Handler, error) {
-	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://")}
+func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth) (http.Handler, error) {
+	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://"), images: images}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
-	mux.HandleFunc("GET /images/{id}", image(imagesDir))
+	mux.HandleFunc("GET /images/{id}", images.serve)
 	mux.HandleFunc("GET /auth/google", s.startSignIn)
 	mux.HandleFunc("GET /auth/google/callback", s.finishSignIn)
 	mux.HandleFunc("POST /auth/logout", api(s.signOut))
@@ -38,6 +38,18 @@ func routes(db *pgxpool.Pool, appURL, imagesDir string, google *googleAuth) (htt
 	mux.HandleFunc("PUT /api/exams/{code}/attempt", api(s.saveAttempt))
 	mux.HandleFunc("POST /api/exams/{code}/attempt/submit", api(s.submitAttempt))
 	mux.HandleFunc("GET /api/exams/{code}/attempt/result", api(s.getResult))
+
+	mux.HandleFunc("GET /api/banks", api(s.listBanks))
+	mux.HandleFunc("POST /api/banks", api(s.createBank))
+	mux.HandleFunc("PUT /api/banks/{bank}", api(s.updateBank))
+	mux.HandleFunc("POST /api/banks/{bank}/chapters", api(s.createChapter))
+	mux.HandleFunc("GET /api/banks/{bank}/questions", api(s.listQuestions))
+	mux.HandleFunc("POST /api/banks/{bank}/questions", api(s.createQuestion))
+	mux.HandleFunc("PATCH /api/banks/{bank}/questions", api(s.updateQuestions))
+	mux.HandleFunc("GET /api/questions/{number}", api(s.getQuestion))
+	mux.HandleFunc("PUT /api/questions/{number}", api(s.updateQuestion))
+	mux.HandleFunc("DELETE /api/questions/{number}", api(s.deleteQuestion))
+	mux.HandleFunc("POST /api/images", api(s.uploadImage))
 
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
@@ -81,7 +93,11 @@ var (
 // api runs a handler that returns the response body or an error.
 func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+		limit := int64(256 << 10)
+		if r.Pattern == "POST /api/images" {
+			limit = maxImageBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		status := http.StatusOK
 		body, err := handle(w, r)
 		if err != nil {
@@ -128,15 +144,3 @@ func healthz(db pinger) http.HandlerFunc {
 }
 
 var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
-
-func image(dir string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if !uuidPattern.MatchString(id) {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		http.ServeFile(w, r, filepath.Join(dir, id+".jpg"))
-	}
-}

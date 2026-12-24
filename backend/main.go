@@ -45,7 +45,7 @@ func main() {
 	} else {
 		log.Print("GOOGLE_CLIENT_ID is not set, sign-in is off")
 	}
-	handler, err := routes(db, appURL, env("IMAGES_DIR", "images"), google)
+	handler, err := routes(db, appURL, newImageStore(), google)
 	if err != nil {
 		log.Fatal(err)
 	}
