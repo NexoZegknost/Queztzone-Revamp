@@ -6,7 +6,7 @@ Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-mod
 
 - Giáo viên đăng nhập, tạo đề và xem kết quả. Học sinh mở link và làm bài, không cần tài khoản, có thể nhập tên hoặc không.
 - Bắt đầu với trắc nghiệm, một hoặc nhiều đáp án đúng. Thêm dạng câu hỏi mới mà không phải thêm bảng.
-- Đề bài, phương án và lời giải đều chèn được ảnh và công thức LaTeX.
+- Đề bài, phương án và lời giải đều chèn được ảnh, bảng và công thức LaTeX.
 - Đáp án đúng không được gửi tới trình duyệt của học sinh trước khi nộp bài.
 
 Hai điểm đầu là giả định, bạn chưa xác nhận.
@@ -46,9 +46,9 @@ erDiagram
 | `attempts` | một lượt làm bài | tên học sinh (có thể trống), `answers` (JSON), giờ bắt đầu, giờ nộp, điểm |
 | `images` | một ảnh đã tải lên | chủ ảnh, định dạng, dung lượng |
 
-## Hình ảnh và công thức
+## Hình ảnh, bảng và công thức
 
-Đề bài, phương án và lời giải đều là Markdown. Ảnh và công thức nằm ngay trong văn bản, nên dạng câu hỏi nào cũng dùng được:
+Đề bài, phương án và lời giải đều là Markdown. Ảnh, bảng và công thức nằm ngay trong văn bản, nên dạng câu hỏi nào cũng dùng được:
 
 ```markdown
 Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
@@ -59,10 +59,22 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 ### Công thức
 
 - `$...$` là công thức trong dòng, `$$...$$` trên các dòng riêng là công thức đứng riêng. Muốn viết ký hiệu đô la thì gõ `\$`.
-- Database giữ nguyên mã LaTeX. Trình duyệt hiển thị bằng [KaTeX](https://katex.org), qua `react-markdown`, `remark-math` và `rehype-katex`. Server Go không xử lý công thức.
+- Database giữ nguyên mã LaTeX. Trình duyệt hiển thị bằng [KaTeX](https://katex.org), qua `react-markdown`, `remark-gfm`, `remark-math` và `rehype-katex`. Server Go không xử lý công thức.
 - Công thức hóa học viết bằng `\ce{2H2 + O2 -> 2H2O}`, cần nạp thêm `katex/contrib/mhchem`. Phải cài `katex` bản 0.16, trùng với bản mà `rehype-katex` 7 dùng. Với bản 0.19, `\ce` báo lỗi vì có hai bản KaTeX song song.
 - Không bật HTML trong Markdown và không bật `trust` của KaTeX, để nội dung đề không chèn được mã độc.
 - KaTeX hỗ trợ phần lớn, không phải toàn bộ LaTeX. Hình vẽ TikZ phải chèn dưới dạng ảnh. Màn hình soạn đề cần xem trước để thấy lỗi công thức.
+
+### Bảng
+
+```markdown
+| $x$ | $-1$ | $0$ | $1$ |
+|:---:|:---:|:---:|:---:|
+| $y$ | $1$ | $0$ | $1$ |
+```
+
+- Dùng bảng của Markdown (GFM), qua `remark-gfm` với `singleTilde: false` để dấu `~` trong bài không biến thành gạch ngang chữ. Trong ô chèn được công thức, công thức hóa học và ảnh. Mỗi cột căn trái, giữa hoặc phải.
+- Trong công thức nằm ở ô bảng, không gõ ký hiệu `|` vì nó bị hiểu là hết ô, còn `\|` thì hiển thị thành hai gạch ‖. Giá trị tuyệt đối viết là `\lvert x \rvert`. Trình soạn đề nên tự đổi.
+- Không gộp được ô và không xuống dòng được trong ô. Bảng cần những thứ đó, như bảng biến thiên, thì viết bằng môi trường `array` của LaTeX hoặc chèn ảnh.
 
 ### Ảnh
 
@@ -189,6 +201,7 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 | Chấm điểm | Go | hàm SQL: khó viết test hơn |
 | Lưu ảnh | file ở kho riêng | trong Postgres: chỉ có một nơi để quản lý, nhưng ảnh chiếm chung 500 MB miễn phí với dữ liệu |
 | Vị trí ảnh | trong văn bản Markdown | cột ảnh riêng cho câu hỏi: không đặt được ảnh vào phương án hay giữa đề bài |
+| Định dạng nội dung | Markdown | HTML: gộp được ô bảng, nhưng phải lọc mã độc và khó gõ tay; JSON của trình soạn thảo: bị buộc vào một thư viện |
 | Đăng nhập | bảng `teachers`, `sessions` | Supabase Auth: có sẵn quên mật khẩu và đăng nhập Google, nhưng lúc phát triển với Postgres thường sẽ không có |
 | Kiểm tra quyền | trong Go | policy RLS theo từng giáo viên: thêm một lớp chặn, đổi lại mỗi request phải đặt danh tính người dùng trong transaction |
 
@@ -200,6 +213,6 @@ Xóa đề sẽ xóa luôn mọi bài làm của đề đó, nên giao diện c�
 
 ## Đã kiểm tra
 
-Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hiển thị công thức trong dòng, đứng riêng, hóa học và tiếng Việt đã chạy thử với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
+Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase. Kết quả ở cả hai: bảng tạo được, câu hỏi bị khóa khi đã có bài làm, nộp lần hai không ghi đè, xóa tài khoản giáo viên thì đề và bài làm bị xóa theo. Ở lần thứ hai, `anon` và `authenticated` không đọc hay ghi được bảng nào. Hiển thị công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô đã chạy thử với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa. Hàm chấm điểm đã chạy với các trường hợp đúng, thiếu, thừa, sai, trùng và bỏ trống.
 
 Chưa chạy trên một dự án Supabase thật, và chưa thử tải ảnh lên Storage.
