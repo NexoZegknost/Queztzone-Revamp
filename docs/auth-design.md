@@ -1,6 +1,6 @@
 # Thiết kế đăng nhập và phân quyền
 
-Trạng thái: **chờ duyệt**. Các bảng nằm ở `docs/data-model.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
+Trạng thái: **chờ duyệt**. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
 
 ## Yêu cầu
 

@@ -7,6 +7,8 @@ Máy chủ Go dùng thư viện chuẩn `net/http` và [pgx](https://github.com/
 ```bash
 docker compose up -d
 export DATABASE_URL='postgres://postgres:postgres@localhost:5432/queztzone'
+go run . migrate
+go run . seed
 go run .
 ```
 
@@ -14,12 +16,21 @@ Trên PowerShell, thay dòng `export` bằng `$env:DATABASE_URL = 'postgres://po
 
 Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở dữ liệu.
 
+- `migrate` chạy các file mới trong `migrations/`. Chạy lại sau mỗi lần kéo bản mới về. Không sửa file đã gộp vào `main`, muốn đổi bảng thì thêm file có số kế tiếp.
+- `seed` thêm hai bài mẫu, mã `EX-MAUTHU234567` và `EX-MAUGAY234567` (mã khóa `1234`).
+
+Các API được mô tả ở [docs/api.md](../docs/api.md).
+
 ## Biến môi trường
 
 | Biến | Ý nghĩa |
 |---|---|
 | `DATABASE_URL` | Chuỗi kết nối Postgres, bắt buộc |
 | `PORT` | Cổng, mặc định `8080` |
+| `APP_URL` | Địa chỉ trang web, mặc định `http://localhost:3000`. Yêu cầu từ trang khác bị từ chối. Bắt đầu bằng `https://` thì cookie chỉ đi qua HTTPS |
+| `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
+
+Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã, nên khi chạy thật chỉ để Next.js gọi tới server này.
 
 Khi chạy thật với Supabase, chỉ đổi `DATABASE_URL`: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
 
@@ -38,3 +49,5 @@ Khi chạy migration, dùng **Session pooler** (cổng 5432). Không commit các
 go vet ./...
 go test ./...
 ```
+
+Có `DATABASE_URL` thì test tạo một cơ sở dữ liệu tạm, chạy xong tự xóa. Không có thì các test cần cơ sở dữ liệu bị bỏ qua.

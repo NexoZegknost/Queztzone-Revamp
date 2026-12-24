@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh lưu bài, chốt câu và xếp hạng ở [save-attempt.sql](save-attempt.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [0001_init.sql](../backend/migrations/0001_init.sql), cách gọi từ giao diện ở [api.md](api.md), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh chốt câu và xếp hạng của luyện tập, đấu trường ở [save-attempt.sql](save-attempt.sql). Mở, lưu và nộp bài kiểm tra nằm trong [attempts.go](../backend/attempts.go).
 
 ## Phạm vi
 
@@ -80,6 +80,7 @@ erDiagram
 | `sent_emails` | một email đã gửi trong 2 ngày gần nhất | người bị tính hạn mức, loại, giờ gửi |
 | `attempts` | lượt làm bài | chế độ, lượt gốc nếu là luyện lại, tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight, mã làm tiếp, thiết bị đang làm, giờ cộng thêm |
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, giờ mở, giờ chốt, điểm, đánh dấu |
+| `failed_codes` | một lần nhập sai mã trong ngày gần nhất | địa chỉ IP, lúc nhập |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
 ## Ngân hàng câu hỏi
@@ -257,7 +258,7 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 
 - Chọn `after_close` thì bài phải có `closes_at`.
 - Đáp án làm lộ điểm, nên không công khai đáp án sớm hơn điểm được. Database chặn cấu hình này.
-- "Hết thời hạn" là khi bài đã đóng và không còn ai đang làm, kể cả người được cộng giờ. Hàm `exam_finished` trong [data-model.sql](data-model.sql) trả lời câu hỏi này, và mọi nơi đều dùng nó.
+- "Hết thời hạn" là khi bài đã đóng và không còn ai đang làm, kể cả người được cộng giờ. Hàm `exam_finished` trong [0001_init.sql](../backend/migrations/0001_init.sql) trả lời câu hỏi này, và mọi nơi đều dùng nó.
 - Điểm đang ẩn thì server không gửi điểm, số câu đúng hay thứ gì suy ra được điểm. Lecturer luôn thấy điểm.
 
 ### Trộn đáp án
@@ -273,7 +274,7 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
 - **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mỗi mã chỉ dùng cho đúng một lượt làm. Mã thuộc về người đầu tiên bắt đầu làm bài bằng mã đó, dù là tài khoản hay khách. Người khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc. Chính người đó cũng không bắt đầu được lượt thứ hai bằng mã cũ, kể cả khi lượt trước đã bị xóa. Làm tiếp lượt đang dở thì không cần nhập lại mã: Learner dùng tài khoản, khách dùng cookie hoặc mã làm tiếp. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
-- Server giới hạn số lần nhập sai theo địa chỉ IP cho cả mã bài kiểm tra, safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Số lần sai phải đếm ở nơi mọi bản chạy của server cùng thấy, không đếm trong bộ nhớ của từng bản.
+- Server giới hạn số lần nhập sai theo địa chỉ IP cho safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Quá 60 lần sai trong 10 phút thì phải chờ. Mức này rộng vì cả lớp thường chung một IP. Số lần sai đếm trong bảng `failed_codes` để mọi bản chạy của server cùng thấy. Mã bài kiểm tra dài 12 ký tự nên không đoán được, và không bị đếm.
 
 ### Khách
 
@@ -635,7 +636,7 @@ Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đ
 
 ## Đã kiểm tra
 
-Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase.
+Chạy `0001_init.sql` trên Postgres 16 tạm thời, một lần với Postgres thường và một lần với các vai trò `anon`, `authenticated` có quyền mặc định như Supabase.
 
 - **Bốc câu:** chế độ chia ra không trùng giữa hai lượt, kể cả khi câu cũ đã được sửa thành bản mới. Chế độ ngẫu nhiên vẫn bốc được câu đã gặp. Câu `draft` và `archived` không được bốc.
 - **Cùng lúc:** 20 người dùng chung một joinkey thì chỉ một người được, một người bấm bắt đầu 20 lần chỉ có một lượt, và không sửa được câu hỏi khi có người đang bốc nó.

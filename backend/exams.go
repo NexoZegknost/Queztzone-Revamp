@@ -1,0 +1,256 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"log"
+	"net"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+)
+
+type examSummary struct {
+	Code             string     `json:"code"`
+	Title            string     `json:"title"`
+	Mode             string     `json:"mode"`
+	Owner            string     `json:"owner"`
+	QuestionCount    int        `json:"questionCount"`
+	TimeLimitMinutes *int       `json:"timeLimitMinutes"`
+	OpensAt          *time.Time `json:"opensAt"`
+	ClosesAt         *time.Time `json:"closesAt"`
+	NeedsSignIn      bool       `json:"needsSignIn"`
+	NeedsSafekey     bool       `json:"needsSafekey"`
+	NeedsJoinkey     bool       `json:"needsJoinkey"`
+}
+
+type examInfo struct {
+	examSummary
+	State              string          `json:"state"`
+	Description        string          `json:"description"`
+	Rules              string          `json:"rules"`
+	InfoFields         []string        `json:"infoFields"`
+	MaxAttempts        *int            `json:"maxAttempts"`
+	Display            string          `json:"display"`
+	QuestionsPerPage   *int            `json:"questionsPerPage"`
+	TotalPoints        *float64        `json:"totalPoints"`
+	PenalizeWrong      bool            `json:"penalizeWrong"`
+	PenaltyRate        *float64        `json:"penaltyRate"`
+	HasMultipleAnswers bool            `json:"hasMultipleAnswers"`
+	ShowScore          string          `json:"showScore"`
+	ShowAnswers        string          `json:"showAnswers"`
+	Attempt            *attemptSummary `json:"attempt"`
+
+	id, packageID, bankID, access, scoring string
+	safekey                                *string
+	shuffleQuestions, shuffleOptions       bool
+	multiplyByLevel                        bool
+}
+
+type attemptSummary struct {
+	Submitted      bool   `json:"submitted"`
+	LearnerName    string `json:"learnerName"`
+	Answered       int    `json:"answered"`
+	QuestionCount  int    `json:"questionCount"`
+	SecondsLeft    *int   `json:"secondsLeft"`
+	InUseElsewhere bool   `json:"inUseElsewhere"`
+}
+
+// Practice and arena tests stay hidden until this server supports them.
+// The pool of a part follows the same rules as drawSQL in attempts.go.
+const examSQL = `
+select e.code, e.title, e.mode, u.name, parts.question_count,
+       e.time_limit_minutes, e.opens_at, e.closes_at,
+       not e.allow_guests or parts.has_split, e.safekey is not null, e.require_joinkey,
+       case when now() < e.opens_at then 'not_open' when now() >= e.closes_at then 'closed' else 'open' end,
+       e.description, e.rules, e.info_fields, e.max_attempts, e.display, e.questions_per_page,
+       e.total_points::float8, e.penalize_wrong, e.penalty_rate::float8, parts.has_multiple,
+       e.show_score, e.show_answers,
+       e.id::text, e.package_id::text, p.bank_id::text, e.access, e.scoring, e.safekey,
+       e.shuffle_questions, e.shuffle_options, e.multiply_by_level
+from public.exams e
+join public.users u on u.id = e.owner_id
+join public.packages p on p.id = e.package_id
+cross join lateral (
+  select coalesce(sum(case when pp.draw = 'all' then pool.size
+                           else pp.draw_count * coalesce(pp.group_size, 1) end), 0)::int as question_count,
+         coalesce(bool_or(pp.draw = 'split'), false) as has_split,
+         coalesce(bool_or(pool.has_multiple), false) as has_multiple
+  from public.package_parts pp
+  cross join lateral (
+    select coalesce(sum(unit.size), 0) as size, bool_or(unit.has_multiple) as has_multiple
+    from (
+      select count(*) as size, bool_or((q.content ->> 'multiple')::boolean) as has_multiple
+      from public.questions q
+      left join public.question_groups g on g.id = q.group_id
+      where q.bank_id = p.bank_id and q.status <> 'archived'
+        and (pp.chapter_id is null or coalesce(g.chapter_id, q.chapter_id) = pp.chapter_id)
+        and (pp.level is null or (case when g.id is null then q.level else g.level end) = pp.level)
+      group by coalesce(q.group_id, q.id), q.group_id is null
+      having bool_and(q.status = 'active')
+        and (pp.type is null or bool_and(q.type = pp.type))
+        and (pp.draw = 'all' or case when q.group_id is null then pp.group_size is null
+                                     else count(*) = pp.group_size end)
+    ) unit
+  ) pool
+  where pp.package_id = p.id
+) parts
+where e.mode = 'exam' and `
+
+func scanExam(row pgx.CollectableRow) (examInfo, error) {
+	var e examInfo
+	err := row.Scan(&e.Code, &e.Title, &e.Mode, &e.Owner, &e.QuestionCount,
+		&e.TimeLimitMinutes, &e.OpensAt, &e.ClosesAt,
+		&e.NeedsSignIn, &e.NeedsSafekey, &e.NeedsJoinkey,
+		&e.State, &e.Description, &e.Rules, &e.InfoFields, &e.MaxAttempts, &e.Display, &e.QuestionsPerPage,
+		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.HasMultipleAnswers,
+		&e.ShowScore, &e.ShowAnswers,
+		&e.id, &e.packageID, &e.bankID, &e.access, &e.scoring, &e.safekey,
+		&e.shuffleQuestions, &e.shuffleOptions, &e.multiplyByLevel)
+	return e, err
+}
+
+func findExam(ctx context.Context, db querier, code string) (examInfo, error) {
+	if !fullCodePattern.MatchString(code) {
+		return examInfo{}, errNotFound
+	}
+	rows, _ := db.Query(ctx, examSQL+`e.code = $1`, code)
+	exam, err := pgx.CollectExactlyOneRow(rows, scanExam)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return exam, errNotFound
+	}
+	return exam, err
+}
+
+func (s *server) listExams(_ http.ResponseWriter, r *http.Request) (any, error) {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if !utf8.ValidString(query) || strings.ContainsRune(query, 0) { // Postgres refuses both
+		return nil, errInvalidRequest
+	}
+	rows, _ := s.db.Query(r.Context(), examSQL+`e.access = 'public'
+		and (e.closes_at is null or now() < e.closes_at)
+		and strpos(lower(e.title), lower($1)) > 0
+		order by e.created_at desc, e.id limit 50`, query)
+	exams, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (examSummary, error) {
+		exam, err := scanExam(row)
+		return exam.examSummary, err
+	})
+	return map[string]any{"exams": exams}, err
+}
+
+func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
+	exam, err := findExam(r.Context(), s.db, examCode(r))
+	if err != nil {
+		return nil, err
+	}
+	err = s.withAttempt(r, func(tx pgx.Tx, a *attempt) error {
+		exam.Attempt = &attemptSummary{
+			Submitted:      a.submittedAt != nil,
+			LearnerName:    a.learnerName,
+			SecondsLeft:    a.secondsLeft,
+			InUseElsewhere: a.usedByOther(r.URL.Query().Get("deviceId")),
+		}
+		return tx.QueryRow(r.Context(), `select count(answer), count(*) from public.attempt_questions
+			where attempt_id = $1::uuid`, a.id).Scan(&exam.Attempt.Answered, &exam.Attempt.QuestionCount)
+	})
+	if errors.Is(err, errNoAttempt) {
+		err = nil
+	}
+	if err == nil && exam.Attempt == nil && exam.access == "private" {
+		err = errNotFound
+	}
+	return exam, err
+}
+
+var (
+	examCodePattern  = regexp.MustCompile(`^(EX|PR|CT)([A-HJ-NP-Z2-9]{12})$`)
+	fullCodePattern  = regexp.MustCompile(`^[A-Z]{2}-[A-Z0-9]{12}$`)
+	shortCodePattern = regexp.MustCompile(`^[A-Z0-9]{8}$`)
+)
+
+// cleanCode ignores case, spaces and dashes, and puts the dash of a test code back.
+func cleanCode(code string) string {
+	code = strings.ToUpper(strings.ReplaceAll(strings.Join(strings.Fields(code), ""), "-", ""))
+	return examCodePattern.ReplaceAllString(code, "$1-$2")
+}
+
+func examCode(r *http.Request) string { return cleanCode(r.PathValue("code")) }
+
+func (s *server) enterCode(w http.ResponseWriter, r *http.Request) (any, error) {
+	var body struct{ Code string }
+	if err := readBody(r, &body); err != nil {
+		return nil, err
+	}
+	ctx, code := r.Context(), cleanCode(body.Code)
+	var kind, exam string
+	if !shortCodePattern.MatchString(code) {
+		found, err := findExam(ctx, s.db, code)
+		if err != nil {
+			return nil, err
+		}
+		if found.access == "private" {
+			return nil, errNotFound
+		}
+		return map[string]string{"kind": "exam", "examCode": found.Code}, nil
+	}
+
+	if err := s.checkTries(r); err != nil {
+		return nil, err
+	}
+	var attemptID string
+	err := s.db.QueryRow(ctx, `
+		select 'resume', e.code, a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
+		where a.resume_code = $1 and a.submitted_at is null and a.learner_id is null and e.mode = 'exam'`,
+		code).Scan(&kind, &exam, &attemptID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = s.db.QueryRow(ctx, `
+			select 'joinkey', e.code from public.joinkeys j join public.exams e on e.id = j.exam_id
+			where j.code = $1 and e.access <> 'private' and e.mode = 'exam'`, code).Scan(&kind, &exam)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		s.recordFailedTry(r)
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if attemptID != "" {
+		s.setAttemptCookie(w, exam, attemptID)
+	}
+	return map[string]string{"kind": kind, "examCode": exam}, nil
+}
+
+// checkTries limits guessing of short codes. A whole class often shares one address, so the limit is loose.
+// shortcut: parallel guesses can pass the check together, reserve a row first if someone abuses it.
+func (s *server) checkTries(r *http.Request) error {
+	var tries int
+	err := s.db.QueryRow(r.Context(), `select count(*) from public.failed_codes
+		where ip = $1 and failed_at > now() - interval '10 minutes'`, clientIP(r)).Scan(&tries)
+	if err == nil && tries >= 60 {
+		return errTooManyTries
+	}
+	return err
+}
+
+func (s *server) recordFailedTry(r *http.Request) {
+	_, err := s.db.Exec(r.Context(), `with old as (
+			delete from public.failed_codes where failed_at < now() - interval '1 day'
+		) insert into public.failed_codes (ip) values ($1)`, clientIP(r))
+	if err != nil {
+		log.Printf("record failed code: %v", err)
+	}
+}
+
+// clientIP trusts X-Forwarded-For, so only the Next.js proxy may reach this server.
+func clientIP(r *http.Request) string {
+	hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	if ip := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); ip != nil {
+		return ip.String()
+	}
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	return host
+}

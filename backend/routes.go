@@ -2,18 +2,110 @@ package main
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"path/filepath"
+	"regexp"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+type server struct {
+	db            *pgxpool.Pool
+	secureCookies bool
+}
+
+func routes(db *pgxpool.Pool, appURL, imagesDir string) (http.Handler, error) {
+	s := &server{db: db, secureCookies: strings.HasPrefix(appURL, "https://")}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", healthz(db))
+	mux.HandleFunc("GET /images/{id}", image(imagesDir))
+	mux.HandleFunc("GET /api/exams", api(s.listExams))
+	mux.HandleFunc("GET /api/exams/{code}", api(s.getExam))
+	mux.HandleFunc("POST /api/codes", api(s.enterCode))
+	mux.HandleFunc("POST /api/exams/{code}/attempts", api(s.startAttempt))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/open", api(s.openAttempt))
+	mux.HandleFunc("PUT /api/exams/{code}/attempt", api(s.saveAttempt))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/submit", api(s.submitAttempt))
+	mux.HandleFunc("GET /api/exams/{code}/attempt/result", api(s.getResult))
+
+	csrf := http.NewCrossOriginProtection()
+	if err := csrf.AddTrustedOrigin(appURL); err != nil {
+		return nil, err
+	}
+	return csrf.Handler(mux), nil
+}
+
+// apiError is an error the browser may see. The codes are listed in docs/api.md.
+type apiError struct {
+	status  int
+	Code    string `json:"error"`
+	Message string `json:"message"`
+}
+
+func (e *apiError) Error() string { return e.Code }
+
+var (
+	errInvalidRequest = &apiError{400, "invalid_request", "Dữ liệu gửi lên không hợp lệ."}
+	errInvalidName    = &apiError{400, "invalid_name", "Hãy nhập họ tên, tối đa 100 ký tự."}
+	errNoAttempt      = &apiError{401, "no_attempt", "Trình duyệt này chưa có lượt làm nào của bài."}
+	errSignIn         = &apiError{403, "sign_in_required", "Bài này yêu cầu đăng nhập."}
+	errWrongSafekey   = &apiError{403, "wrong_safekey", "Mã khóa của đề không đúng."}
+	errWrongJoinkey   = &apiError{403, "wrong_joinkey", "Mã làm bài không đúng."}
+	errNotFound       = &apiError{404, "not_found", "Không tìm thấy bài với mã này. Kiểm tra lại mã giáo viên đã gửi."}
+	errNotOpen        = &apiError{409, "not_open", "Bài chưa đến giờ mở."}
+	errClosed         = &apiError{409, "closed", "Bài đã đóng."}
+	errJoinkeyUsed    = &apiError{409, "joinkey_used", "Mã làm bài này đã được dùng."}
+	errNotReady       = &apiError{409, "not_ready", "Bài chưa có đủ câu hỏi. Hãy báo cho giáo viên."}
+	errOtherDevice    = &apiError{409, "other_device", "Bài đang được làm ở nơi khác."}
+	errSubmitted      = &apiError{409, "submitted", "Bài đã được nộp."}
+	errNotSubmitted   = &apiError{409, "not_submitted", "Bài chưa được nộp."}
+	errTooManyTries   = &apiError{429, "too_many_tries", "Nhập sai mã quá nhiều lần. Hãy thử lại sau 10 phút."}
+	errInternal       = &apiError{500, "internal", "Có lỗi ở máy chủ. Hãy thử lại."}
+)
+
+// api runs a handler that returns the response body or an error.
+func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+		status := http.StatusOK
+		body, err := handle(w, r)
+		if err != nil {
+			var shown *apiError
+			if !errors.As(err, &shown) {
+				log.Printf("%s: %v", r.Pattern, err)
+				shown = errInternal
+			}
+			status, body = shown.status, shown
+		} else if r.Pattern == "POST /api/exams/{code}/attempts" {
+			status = http.StatusCreated
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(status)
+		if err := json.NewEncoder(w).Encode(body); err != nil {
+			log.Printf("%s: %v", r.Pattern, err)
+		}
+	}
+}
+
+func readBody(r *http.Request, body any) error {
+	if json.NewDecoder(r.Body).Decode(body) != nil {
+		return errInvalidRequest
+	}
+	return nil
+}
 
 type pinger interface {
 	Ping(context.Context) error
 }
 
-func routes(db pinger) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+func healthz(db pinger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
 		if err := db.Ping(ctx); err != nil {
@@ -22,6 +114,19 @@ func routes(db pinger) http.Handler {
 			return
 		}
 		w.Write([]byte("ok\n"))
-	})
-	return mux
+	}
+}
+
+var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+
+func image(dir string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		if !uuidPattern.MatchString(id) {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		http.ServeFile(w, r, filepath.Join(dir, id+".jpg"))
+	}
 }

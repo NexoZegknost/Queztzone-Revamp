@@ -1,4 +1,4 @@
--- Bản thiết kế, chưa phải migration. Giải thích ở docs/email-design.md, các bảng ở docs/data-model.sql (PR 1).
+-- Bản thiết kế, chưa phải migration. Giải thích ở docs/email-design.md, các bảng ở backend/migrations/0001_init.sql (PR 1).
 
 ---------- Số email đã gửi trong 24 giờ, từ 400 thì chỉ còn gửi email tổng kết ----------
 

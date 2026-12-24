@@ -1,6 +1,6 @@
 # Thiết kế email thông báo
 
-Trạng thái: **chờ duyệt**. Câu lệnh SQL nằm ở [email-design.sql](email-design.sql). Các bảng khác ở `docs/data-model.sql` (PR 1), đăng nhập và quyền ở `docs/auth-design.md` (PR 5).
+Trạng thái: **chờ duyệt**. Câu lệnh SQL nằm ở [email-design.sql](email-design.sql). Các bảng khác ở `backend/migrations/0001_init.sql` (PR 1), đăng nhập và quyền ở `docs/auth-design.md` (PR 5).
 
 ## Yêu cầu
 

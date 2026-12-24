@@ -1,4 +1,4 @@
--- Bản thiết kế, chưa phải migration. Giải thích ở docs/data-model.md.
+-- Giải thích ở docs/data-model.md.
 -- Chỉ dùng tính năng chuẩn của Postgres 15 trở lên, nên chạy được cả ở Postgres thường lẫn Supabase.
 
 ---------- Người dùng ----------
@@ -296,6 +296,13 @@ create table public.sent_emails (
 );
 create index on public.sent_emails (sent_at);
 
+-- Các lần nhập sai mã, để giới hạn theo địa chỉ IP. Server xóa dòng cũ hơn một ngày.
+create table public.failed_codes (
+  ip text not null,
+  failed_at timestamptz not null default now()
+);
+create index on public.failed_codes (ip, failed_at);
+
 ---------- Công bố điểm và đáp án ----------
 
 -- Bài đã đóng và không còn ai đang làm, kể cả người được cộng giờ. Dùng cho mọi lựa chọn 'after_close'.
@@ -366,3 +373,4 @@ alter table public.feedback enable row level security;
 alter table public.joinkeys enable row level security;
 alter table public.invitations enable row level security;
 alter table public.sent_emails enable row level security;
+alter table public.failed_codes enable row level security;
