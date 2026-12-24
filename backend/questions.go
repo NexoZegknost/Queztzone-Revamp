@@ -319,7 +319,7 @@ func (s *server) updateQuestions(_ http.ResponseWriter, r *http.Request) (any, e
 		return nil, errInvalidRequest
 	}
 	ctx := r.Context()
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.begin(ctx, func(tx pgx.Tx) error {
 		bankID, err := lockBank(r, tx, owner.ID)
 		if err != nil {
 			return err
@@ -664,7 +664,7 @@ func (s *server) updateQuestion(_ http.ResponseWriter, r *http.Request) (any, er
 	}
 	saved := savedQuestion{Number: number}
 	ctx := r.Context()
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.begin(ctx, func(tx pgx.Tx) error {
 		old, err := loadQuestion(ctx, tx, owner.ID, number)
 		if err != nil {
 			return err
@@ -804,7 +804,7 @@ func (s *server) deleteQuestion(_ http.ResponseWriter, r *http.Request) (any, er
 	}
 	var archived bool
 	ctx := r.Context()
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.begin(ctx, func(tx pgx.Tx) error {
 		q, err := loadQuestion(ctx, tx, owner.ID, number)
 		if err != nil {
 			return err

@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -124,6 +126,17 @@ func readBody(r *http.Request, body any) error {
 		return errInvalidRequest
 	}
 	return nil
+}
+
+// begin runs handle in a transaction, and once more if Postgres ended it to break a deadlock:
+// drawing questions and editing several of them lock the same rows in a different order.
+func (s *server) begin(ctx context.Context, handle func(pgx.Tx) error) error {
+	err := pgx.BeginFunc(ctx, s.db, handle)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "40P01" {
+		err = pgx.BeginFunc(ctx, s.db, handle)
+	}
+	return err
 }
 
 type pinger interface {

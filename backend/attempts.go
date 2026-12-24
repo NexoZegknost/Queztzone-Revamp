@@ -433,7 +433,7 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 		code := newCode()
 		resumeCode = &code
 	}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.begin(ctx, func(tx pgx.Tx) error {
 		if learner != nil {
 			// Starts of one account run one after another, so two clicks cannot pass the attempt limit.
 			_, err := tx.Exec(ctx, `select from public.users where id = $1::uuid for no key update`, learner.ID)

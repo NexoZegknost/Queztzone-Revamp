@@ -403,3 +403,23 @@ func TestDrawnQuestionIsLocked(t *testing.T) {
 		t.Errorf("the question is not locked: %v", err)
 	}
 }
+
+func TestDeadlockIsRetried(t *testing.T) {
+	a := newApp(t)
+	s := &server{db: a.db}
+	for _, tc := range []struct {
+		code  string
+		calls int
+	}{{"40P01", 2}, {"23514", 1}} {
+		calls := 0
+		err := s.begin(t.Context(), func(pgx.Tx) error {
+			if calls++; calls == 1 {
+				return &pgconn.PgError{Code: tc.code}
+			}
+			return nil
+		})
+		if calls != tc.calls || (err == nil) != (tc.calls == 2) {
+			t.Errorf("%s: %d calls, %v", tc.code, calls, err)
+		}
+	}
+}
