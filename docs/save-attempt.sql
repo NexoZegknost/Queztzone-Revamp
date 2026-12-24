@@ -41,10 +41,11 @@ with saved as (
     -- giờ hết bài, cộng 10 giây cho đường truyền; least bỏ qua giá trị null
     and coalesce(now() < least(a.started_at + make_interval(mins => e.time_limit_minutes), e.closes_at)
       + make_interval(mins => a.extra_minutes, secs => 10), true)
-  returning a.id
+  returning a.id, a.mode
 ), changed as (
   update public.attempt_questions q
-  set answer = case when q.locked_at is null then c.answer else q.answer end, -- câu đã chốt thì giữ nguyên
+  set answer = case when q.locked_at is null and saved.mode <> 'arena'
+        then c.answer else q.answer end, -- câu đã chốt giữ nguyên; đấu trường chỉ nhận qua lock_answer
       marked = c.marked
   from saved, jsonb_to_recordset($4) as c (position integer, answer jsonb, marked boolean)
   where q.attempt_id = saved.id and q.position = c.position

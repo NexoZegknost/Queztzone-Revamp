@@ -226,7 +226,7 @@ Phiếu trả lời của kiểu `paper` có ba phần giống phiếu thi 2025:
 
 - **Công bằng (`fair`):** lấy điểm đặt ở phần của gói. Mọi phần cùng điểm thì mọi câu bằng nhau. Mỗi loại câu một phần thì các câu cùng loại bằng điểm nhau.
 - **Tự do (`free`):** Lecturer đặt điểm cho từng mã câu trong bài kiểm tra đó (`exam_points`). Câu không đặt thì lấy điểm của gói. Cùng một câu có thể có điểm khác nhau ở hai bài.
-- **Nhân theo mức độ (`multiply_by_level`),** mặc định tắt, chỉ dùng với công bằng: điểm của câu nhân với mức độ 1 đến 5. Câu chưa đặt mức độ tính là 1.
+- **Nhân theo mức độ (`multiply_by_level`),** mặc định tắt, chỉ dùng với công bằng: điểm của câu nhân với mức độ 1 đến 5. Câu chưa đặt mức độ tính là 1. Bạn chưa xác nhận việc mặc định tắt: khi tắt, mức độ không ảnh hưởng tới điểm.
 
 **2. Điểm đạt được theo dạng câu**
 
@@ -504,7 +504,7 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
 3. **Lấy đề.** Server đọc `attempt_questions` và `questions`, không đọc `question_keys`. Ở đấu trường, server chỉ gửi từng câu khi câu đó được mở (`open_question`).
 4. **Chốt câu,** chỉ ở luyện tập và đấu trường. Trong một transaction, server ghi `lock_answer`, đọc đáp án, chấm và ghi điểm câu, rồi mới gửi đáp án và lời giải.
 5. **Lưu tự động.** Xem [Tự động sao lưu](#tự-động-sao-lưu).
-6. **Nộp.** Server chấm các câu chưa chốt rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè.
+6. **Nộp.** Server chấm các câu chưa chốt theo phần đã lưu, rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè. Riêng ở đấu trường, câu chưa chốt luôn được 0 điểm, và lưu tự động không ghi câu trả lời.
 7. **Xem lại.** Server trả điểm theo `show_score`, đáp án và lời giải theo `show_answers`.
 8. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
 
@@ -648,7 +648,7 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Hiển thị:** công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô hiển thị đúng với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa.
 - **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng, bỏ trống, trừ điểm và tổng điểm âm. Trả lời ngắn đúng với mọi ví dụ trong bảng ở trên, số âm, số 0 và chữ không phải số. Đúng sai đúng ở cả hai cách tính với 0 đến 4 ý đúng.
 - **Chế độ:** database từ chối mã sai tiền tố, đấu trường thiếu số giây hoặc cho khách làm không cần joinkey, và đổi chế độ khi đã có lượt làm. Câu đã chốt không chốt lại hay lưu đè được. Mở hai lượt luyện lại cùng lúc thì chỉ một lượt được tạo.
-- **Đấu trường:** không mở được câu sau khi câu trước còn giờ, mở lại câu không tính lại giờ, hết giờ không chốt được, không làm được lượt thứ hai, xếp hạng đúng khi bằng điểm.
+- **Đấu trường:** không mở được câu sau khi câu trước còn giờ, mở lại câu không tính lại giờ, hết giờ không chốt được, lưu tự động không ghi được câu trả lời, không làm được lượt thứ hai, xếp hạng đúng khi bằng điểm.
 - **Công bố:** `exam_finished` chỉ đúng khi bài đã đóng và người được cộng giờ đã xong. Không tạo được bài công khai đáp án trước điểm.
 
 Chưa chạy trên một dự án Supabase hay Vercel thật, và chưa thử tải ảnh lên Storage.
