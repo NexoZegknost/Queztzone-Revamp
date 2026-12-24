@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh lưu bài ở [save-attempt.sql](save-attempt.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-model.sql), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh lưu bài, chốt câu và xếp hạng ở [save-attempt.sql](save-attempt.sql). Khi backend Go bắt đầu nối database, file đó sẽ thành migration đầu tiên.
 
 ## Phạm vi
 
@@ -9,9 +9,11 @@ Trạng thái: **chờ duyệt**. SQL đầy đủ ở [data-model.sql](data-mod
   - **Learner** làm bài và xem lại các bài mình đã làm.
 - Khách làm bài không cần đăng nhập, nhưng phải ghi danh ở mỗi lượt làm bài.
 - Ngân hàng câu hỏi → gói câu hỏi → bài kiểm tra. Mỗi lượt làm bốc một đề riêng.
-- Bắt đầu với trắc nghiệm, một hoặc nhiều đáp án đúng. Thêm dạng câu hỏi mới mà không phải thêm bảng.
+- Ba dạng câu: trắc nghiệm (một hoặc nhiều đáp án đúng), đúng sai nhiều ý, và trả lời ngắn bằng số.
+- Ba chế độ: kiểm tra, luyện tập, đấu trường.
+- Thêm dạng câu hỏi mới mà không phải thêm bảng.
 - Đề bài, phương án và lời giải đều chèn được ảnh, bảng và công thức LaTeX.
-- Đáp án đúng không được gửi tới trình duyệt của học sinh trước khi nộp bài.
+- Đáp án đúng không được gửi tới trình duyệt của học sinh trước khi nộp bài, hoặc trước khi chốt câu ở luyện tập và đấu trường.
 
 Trong tài liệu này, "giáo viên" là Lecturer, còn "học sinh" là Learner hoặc khách.
 
@@ -64,19 +66,20 @@ erDiagram
 | Bảng | Mỗi dòng là | Cột chính |
 |---|---|---|
 | `users`, `sessions` | tài khoản Google, phiên đăng nhập | mã tài khoản, email, tên, quyền, có nhận email hay không |
-| `images` | ảnh đã tải lên | chủ ảnh, định dạng, dung lượng |
+| `images` | ảnh đã tải lên | chủ ảnh, dung lượng |
 | `banks` | ngân hàng câu hỏi, ví dụ "Toán 9" | chủ, tên |
 | `chapters` | chương của một ngân hàng | thứ tự, tên |
 | `questions` | câu hỏi | mã số, chương, mức độ, trạng thái, `type`, đề bài, `content` (JSON) |
 | `question_groups` | nhóm câu hỏi | phần chung, chương, mức độ của nhóm |
 | `question_keys` | đáp án của câu hỏi | `answer` (JSON), lời giải |
 | `packages`, `package_parts` | gói câu hỏi và các phần của gói | cách bốc, chương, mức độ, số câu, điểm mỗi câu |
-| `exams` | bài kiểm tra | gói, quyền vào, mã bài, trộn, kiểu hiển thị, cách tính điểm, thời hạn, số lần làm, safekey |
+| `exams` | bài kiểm tra | gói, chế độ, quyền vào, mã bài, thông tin và quy tắc, trộn, kiểu hiển thị, cách tính điểm, thời hạn, số lần làm, safekey |
 | `exam_points` | điểm đặt riêng cho một câu trong một bài | mã câu hỏi, điểm |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
 | `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
-| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight, mã làm tiếp, thiết bị đang làm, giờ cộng thêm |
-| `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm, đánh dấu |
+| `sent_emails` | một email đã gửi trong 2 ngày gần nhất | người bị tính hạn mức, loại, giờ gửi |
+| `attempts` | lượt làm bài | chế độ, lượt gốc nếu là luyện lại, tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight, mã làm tiếp, thiết bị đang làm, giờ cộng thêm |
+| `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, giờ mở, giờ chốt, điểm, đánh dấu |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
 ## Ngân hàng câu hỏi
@@ -85,7 +88,8 @@ Một Lecturer có thể có nhiều ngân hàng, ví dụ mỗi môn một ngâ
 
 - **Mã câu hỏi:** mỗi câu có một mã số ngắn, hiển thị là `#123`, được cấp tự động ở lần lưu đầu tiên. Mã không đổi khi sửa nội dung, chuyển chương hay dùng trong nhiều gói, và tìm kiếm được. Hai câu khác nhau không bao giờ trùng mã, kể cả của hai Lecturer.
 - **Chương:** thuộc về ngân hàng, không bắt buộc.
-- **Mức độ:** 1 nhận biết, 2 thông hiểu, 3 vận dụng, 4 vận dụng cao, không bắt buộc. Bạn chưa xác nhận bốn mức này.
+- **Mức độ:** số từ 1 đến 5, không bắt buộc. Dùng để bốc câu, và làm hệ số điểm nếu bài bật [nhân theo mức độ](#tính-điểm).
+- **Lời giải** (`explanation`): không bắt buộc, chèn được công thức, bảng và ảnh như đề bài.
 - **Trạng thái:** `draft` là câu soạn dở, `active` được đưa vào bốc, `archived` là câu đã cất đi. Server chỉ cho chuyển sang `active` khi câu đủ nội dung và đáp án.
 
 ### Nhóm câu hỏi
@@ -114,15 +118,15 @@ Gói là **công thức bốc câu**, không phải danh sách câu cố định
 
 | Phần | Chương | Mức độ | Loại | Cách bốc | Số lượng | Điểm mỗi câu |
 |---|---|---|---|---|---|---|
-| 1 | Chương 1 | nhận biết | câu đơn | ngẫu nhiên | 10 câu | 1 |
-| 2 | Chương 1 | vận dụng | câu đơn | chia ra | 5 câu | 2 |
+| 1 | Chương 1 | 1 | câu đơn | ngẫu nhiên | 10 câu | 1 |
+| 2 | Chương 1 | 3 | câu đơn | chia ra | 5 câu | 2 |
 | 3 | Chương 2 | mọi mức | nhóm 5 câu | ngẫu nhiên | 2 nhóm | 1 |
 
 - **Toàn bộ (`all`):** lấy mọi câu đơn và mọi nhóm khớp điều kiện.
 - **Ngẫu nhiên (`random`):** mỗi lượt bốc lại từ đầu, lượt sau có thể trùng câu.
 - **Chia ra (`split`):** bỏ qua những câu người đó đã gặp trong các lượt trước của cùng bài kiểm tra. So theo mã câu, nên bản sửa của một câu cũ cũng tính là đã gặp.
 
-Bốc nhóm thì phải chọn số câu của nhóm, ví dụ "2 nhóm 5 câu". Nhờ vậy mọi đề có cùng số câu. Mỗi phần cũng lọc được theo dạng câu hỏi khi có thêm dạng mới.
+Bốc nhóm thì phải chọn số câu của nhóm, ví dụ "2 nhóm 5 câu". Nhờ vậy mọi đề có cùng số câu. Mỗi phần câu đơn cũng lọc được theo dạng câu hỏi, ví dụ một phần trắc nghiệm, một phần đúng sai, một phần trả lời ngắn.
 
 Các phần trong một gói không được chồng nhau: hai phần bất kỳ phải khác chương, mức độ, dạng câu hoặc cỡ nhóm. Phần `all` lấy mọi cỡ nhóm. Server kiểm tra điều này khi lưu gói.
 
@@ -132,19 +136,24 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 
 | Tùy chọn | Mặc định | Ghi chú |
 |---|---|---|
+| `mode` | kiểm tra | xem [Chế độ](#chế-độ) |
+| `description`, `info_fields`, `rules` | trống, hiện đủ các dòng | xem [Thông tin và quy tắc](#thông-tin-và-quy-tắc) |
 | `access` | riêng tư | ai vào được bài, xem [Quyền vào bài](#quyền-vào-bài) |
 | `shuffle_questions` | tắt | trộn thứ tự câu |
-| `shuffle_options` | tắt | trộn thứ tự phương án, độc lập với trộn câu |
+| `shuffle_options` | tắt | trộn thứ tự phương án và thứ tự ý của câu đúng sai, độc lập với trộn câu |
 | `opens_at`, `closes_at` | mở ngay, vô thời hạn | thời gian mở bài |
 | `time_limit_minutes` | không giới hạn | số phút cho mỗi lượt |
+| `question_seconds` | chỉ có ở đấu trường | số giây cho mỗi câu, giao diện điền sẵn 30 |
 | `max_attempts` | không giới hạn | số lần làm của mỗi người |
 | `allow_guests` | cho phép | tắt để bắt buộc đăng nhập |
 | `safekey` | không khóa | một mã chung cho cả lớp |
 | `require_joinkey` | tắt | mỗi lượt làm tốn một mã riêng |
 | `display`, `questions_per_page` | cả bài | xem [Kiểu hiển thị](#kiểu-hiển-thị) |
 | `scoring`, `total_points` | công bằng, thang 10 | xem [Tính điểm](#tính-điểm) |
-| `penalize_wrong`, `penalty_rate` | không trừ | trừ điểm câu sai |
-| `show_answers` | `after_submit` | `after_close`: sau khi đóng bài; `never`: chỉ xem điểm |
+| `penalize_wrong`, `penalty_rate` | không trừ | trừ điểm câu trắc nghiệm sai |
+| `multiply_by_level` | tắt | nhân điểm mỗi câu với mức độ |
+| `true_false_scale` | bình thường | hoặc theo đề THPT 2025 |
+| `show_score`, `show_answers`, `email_scores` | ngay khi nộp, có email | xem [Công bố điểm và đáp án](#công-bố-điểm-và-đáp-án) |
 
 ### Quyền vào bài
 
@@ -155,12 +164,48 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `public`, công khai | có, tìm được | được | luyện tập cho mọi người |
 
 - Bài mới luôn là riêng tư, nên không cần thêm trạng thái "nháp" hay "đã công bố". Khi Lecturer mở bài, giao diện chọn sẵn hạn chế.
-- **Mã bài kiểm tra** (`code`) có 6 ký tự ngẫu nhiên, bỏ I, O, 0 và 1, không trùng giữa các bài. Server cấp mã khi tạo bài. Link chia sẻ chứa chính mã này, nên đổi mã thì cả mã cũ lẫn link cũ đều hết tác dụng, kể cả link trong thư mời đã gửi.
+- **Mã bài kiểm tra** (`code`) gồm tiền tố theo chế độ và 12 ký tự ngẫu nhiên, bỏ I, O, 0 và 1, ví dụ `EX-7KQM2XRB9TWH`. Server cấp mã khi tạo bài. Database không cho hai bài trùng mã, gặp mã trùng thì server tạo mã khác. Khi nhập, chữ thường và khoảng trắng đều được chấp nhận.
+- **Mã QR** chứa link chia sẻ. Trình duyệt tự vẽ từ link nên không cần lưu.
+- Link chia sẻ chứa chính mã bài, nên đổi mã thì mã, link và mã QR cũ đều hết tác dụng, kể cả link trong thư mời đã gửi.
 - Mã bài kiểm tra để tìm bài, còn safekey và joinkey để được làm bài. Ba thứ độc lập, dùng được với cả hạn chế lẫn công khai.
-- Trang chủ chỉ cần một ô nhập mã. Mã 6 ký tự là mã bài kiểm tra. Mã 8 ký tự là mã làm tiếp của khách hoặc joinkey, server tìm lần lượt theo thứ tự đó.
+- Trang chủ chỉ cần một ô nhập mã. Mã có tiền tố `EX-`, `PR-` hoặc `CT-` là mã bài. Mã 8 ký tự là mã làm tiếp của khách hoặc joinkey, server tìm lần lượt theo thứ tự đó.
 - Mã sai, link cũ và bài riêng tư đều nhận cùng một thông báo, để không lộ là bài có tồn tại.
-- Trang chủ chỉ hiện tên bài, mô tả, tên Lecturer, thời gian và số câu. Không hiện safekey, và chỉ hiện mã của bài công khai.
+- Trang chủ chỉ hiện tên bài, chế độ, tên Lecturer, thời gian và số câu. Không hiện safekey, và chỉ hiện mã của bài công khai.
 - Chuyển về riêng tư thì không ai bắt đầu được lượt mới. Người đang làm vẫn làm tiếp và nộp được, người đã nộp vẫn xem lại được theo `show_answers`. Họ mở bài từ lượt làm của mình nên không cần mã.
+
+### Chế độ
+
+| | Kiểm tra (`exam`) | Luyện tập (`practice`) | Đấu trường (`arena`) |
+|---|---|---|---|
+| Mã | `EX-…` | `PR-…` | `CT-…` |
+| Hiển thị | theo `display` | từng câu một | từng câu một, không quay lại |
+| Biết đúng sai và lời giải | theo cài đặt công bố | ngay sau khi chốt câu | ngay sau khi chốt câu |
+| Thời gian | cả bài, tùy chọn | cả bài, tùy chọn | mỗi câu `question_seconds` giây |
+| Làm lại | theo `max_attempts` | được, và luyện lại riêng các câu sai | không, mỗi người một lượt |
+| Bảng xếp hạng | không | không | có |
+
+- **Chốt câu** là lúc học sinh bấm trả lời. Từ đó câu trả lời không đổi được nữa (`locked_at`), rồi server mới gửi đáp án và lời giải. Câu thuộc nhóm thì phần chung hiện lại ở mỗi câu.
+- **Luyện lại câu sai:** tạo một lượt mới trỏ về lượt cũ (`retry_of`), gồm đúng những câu chưa được trọn điểm, kể cả câu bỏ trống, và trộn lại phương án. Làm xong còn câu sai thì luyện tiếp được. Lượt này không tính vào `max_attempts`, không cần thêm joinkey, và không gửi email.
+- **Đổi chế độ** được cho tới khi có lượt làm đầu tiên. Đổi thì cấp mã mới theo tiền tố mới. Database chặn việc đổi sau đó.
+- **Đấu trường** làm lúc nào cũng được trong thời gian mở, không cần vào cùng lúc. Vì mỗi người chỉ có một lượt nên phải đăng nhập hoặc dùng joinkey.
+
+**Điểm đấu trường** của một câu:
+
+`điểm = điểm đạt được × (1 − 0,5 × thời gian trả lời / question_seconds)`
+
+- Trả lời đúng ngay lập tức được trọn điểm, đúng ở giây cuối được một nửa, sai được 0. Tốc độ được tính nhiều nhất nửa số điểm: hai câu đúng ở giây cuối mới bằng một câu đúng tức thì. Công thức này là đề xuất, chưa được bạn xác nhận.
+- Tổng vẫn quy về `total_points`. Giao diện điền sẵn 1.000 cho đấu trường. Ví dụ 20 câu bằng điểm, mỗi câu 30 giây: một câu đúng ở giây thứ 6 được 45 trên 50 điểm.
+- Server đo thời gian, từ lúc gửi câu (`opened_at`) tới lúc chốt. Tải lại trang không tính lại giờ. Hết giờ mà chưa chốt thì câu được 0 điểm.
+- Bảng xếp hạng xếp theo điểm, bằng điểm thì ai làm nhanh hơn, rồi ai nộp trước. Chỉ gồm người đã nộp, chỉ hiện tên, điểm và thời gian. Lecturer và người đã nộp xem được.
+
+### Thông tin và quy tắc
+
+Trước khi tính giờ, học sinh đi qua hai màn hình:
+
+1. **Thông tin bài** và ô nhập tên. Hiện văn bản của Lecturer (`description`, Markdown) và các dòng chọn trong `info_fields`, theo đúng thứ tự: người tạo, giờ mở, giờ đóng, số lần làm, thời gian làm, quy chế.
+2. **Quy tắc.** Luôn hiện, nổi bật, và hiện lại ở đầu bài. Phần đầu do giao diện viết từ cài đặt: cách tính điểm, trừ điểm, thời gian, luật hai thiết bị, khi nào công bố điểm. Phần sau là quy tắc Lecturer viết thêm (`rules`, Markdown).
+
+Lượt làm, đồng hồ và joinkey chỉ bắt đầu khi bấm nút ở màn hình quy tắc.
 
 ### Kiểu hiển thị
 
@@ -171,7 +216,9 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `grouped` | mỗi trang một nhóm, câu đơn đứng riêng một trang |
 | `paper` | đề giống trên giấy, phiếu trả lời ở bên phải |
 
-Phiếu trả lời của kiểu `paper` có số ô bằng số câu làm tròn lên bội số của 10: đề 16 câu có 20 ô, đề 32 câu có 40 ô, đề 40 câu có đúng 40 ô. Giao diện tự tính, không cần lưu. Kiểu này chỉ dùng cho đề toàn trắc nghiệm, server kiểm tra khi Lecturer chuyển bài sang hạn chế hoặc công khai. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
+Chọn được cho chế độ kiểm tra. Luyện tập và đấu trường luôn là `paged` với một câu mỗi trang.
+
+Phiếu trả lời của kiểu `paper` có ba phần giống phiếu thi 2025: ô A, B, C, D cho trắc nghiệm, ô Đ/S cho từng ý của câu đúng sai, và ô điền số cho trả lời ngắn. Phần trắc nghiệm có số ô bằng số câu trắc nghiệm làm tròn lên bội số của 10: đề 16 câu có 20 ô, đề 32 câu có 40 ô, đề 40 câu có đúng 40 ô. Giao diện tự tính, không cần lưu. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
 
 ### Tính điểm
 
@@ -179,14 +226,39 @@ Phiếu trả lời của kiểu `paper` có số ô bằng số câu làm tròn
 
 - **Công bằng (`fair`):** lấy điểm đặt ở phần của gói. Mọi phần cùng điểm thì mọi câu bằng nhau. Mỗi loại câu một phần thì các câu cùng loại bằng điểm nhau.
 - **Tự do (`free`):** Lecturer đặt điểm cho từng mã câu trong bài kiểm tra đó (`exam_points`). Câu không đặt thì lấy điểm của gói. Cùng một câu có thể có điểm khác nhau ở hai bài.
+- **Nhân theo mức độ (`multiply_by_level`),** mặc định tắt, chỉ dùng với công bằng: điểm của câu nhân với mức độ 1 đến 5. Câu chưa đặt mức độ tính là 1.
 
-**2. Trừ điểm khi sai,** bật được với cả hai cách trên. Bỏ trống không bị trừ. Mặc định trừ `điểm của câu / số phương án`, ví dụ câu 1 điểm có 4 phương án thì trừ 0,25. Lecturer có thể đặt một tỉ lệ khác, áp dụng cho mọi câu.
+**2. Điểm đạt được theo dạng câu**
 
-**3. Quy về thang điểm:** `điểm = tổng điểm đạt được / tổng điểm các câu × total_points`, làm tròn hai chữ số. Nhờ vậy đề bốc ngẫu nhiên có tổng điểm từng câu khác nhau vẫn cùng thang 10. Để trống `total_points` thì cộng điểm thô.
+| Dạng | Cách tính |
+|---|---|
+| Trắc nghiệm | đúng hết được trọn điểm, còn lại là sai |
+| Trả lời ngắn | đúng được trọn điểm |
+| Đúng sai, bình thường (`even`) | mỗi ý đúng được một phần bằng nhau, ví dụ đúng 3 trên 4 ý được 0,75 điểm của câu |
+| Đúng sai, theo đề THPT 2025 (`thpt_2025`) | đúng 1, 2, 3, 4 ý được 0,1, 0,25, 0,5, 1 điểm của câu |
+
+Thang THPT 2025 cần đúng bốn ý. Câu có số ý khác thì vẫn tính bình thường, và giao diện báo cho Lecturer khi chọn thang này.
+
+**3. Trừ điểm khi sai,** chỉ áp dụng cho câu trắc nghiệm trong chế độ kiểm tra, dùng được với cả công bằng lẫn tự do. Bỏ trống không bị trừ. Mặc định trừ `điểm của câu / số phương án`, ví dụ câu 1 điểm có 4 phương án thì trừ 0,25. Lecturer có thể đặt một tỉ lệ khác, áp dụng cho mọi câu trắc nghiệm.
+
+**4. Quy về thang điểm:** `điểm = tổng điểm đạt được / tổng điểm các câu × total_points`, làm tròn hai chữ số. Nhờ vậy đề bốc ngẫu nhiên có tổng điểm từng câu khác nhau vẫn cùng thang 10. Để trống `total_points` thì cộng điểm thô.
 
 Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt được.
 
-Điểm, mức trừ và thang điểm được chốt lúc bắt đầu lượt làm, nên đổi cài đặt sau đó không làm đổi điểm bài cũ.
+Điểm, mức trừ, thang đúng sai và thang điểm được chốt lúc bắt đầu lượt làm, nên đổi cài đặt sau đó không làm đổi điểm bài cũ.
+
+### Công bố điểm và đáp án
+
+| Cài đặt | Giá trị |
+|---|---|
+| `show_score` | `after_submit`: thấy điểm ngay khi nộp; `after_close`: ẩn tới khi hết thời hạn |
+| `show_answers` | `after_submit`, `after_close` như trên; `never`: không công khai. Gồm câu nào đúng sai, đáp án đúng và lời giải |
+| `email_scores` | gửi email điểm khi điểm được công bố, mặc định bật |
+
+- Chọn `after_close` thì bài phải có `closes_at`.
+- Đáp án làm lộ điểm, nên không công khai đáp án sớm hơn điểm được. Database chặn cấu hình này.
+- "Hết thời hạn" là khi bài đã đóng và không còn ai đang làm, kể cả người được cộng giờ. Hàm `exam_finished` trong [data-model.sql](data-model.sql) trả lời câu hỏi này, và mọi nơi đều dùng nó.
+- Điểm đang ẩn thì server không gửi điểm, số câu đúng hay thứ gì suy ra được điểm. Lecturer luôn thấy điểm.
 
 ### Trộn đáp án
 
@@ -216,7 +288,7 @@ Khách chỉ có tên tự nhập, nên không đếm được số lần làm v
 
 ## Hình ảnh, bảng và công thức
 
-Đề bài, phương án và lời giải đều là Markdown. Ảnh, bảng và công thức nằm ngay trong văn bản, nên dạng câu hỏi nào cũng dùng được:
+Đề bài, phương án, ý đúng sai, lời giải, thông tin và quy tắc của bài đều là Markdown. Ảnh, bảng và công thức nằm ngay trong văn bản, nên dạng câu hỏi nào cũng dùng được:
 
 ```markdown
 Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
@@ -246,8 +318,8 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 
 ### Ảnh
 
-1. Trình duyệt thu nhỏ ảnh còn tối đa 1600 px mỗi chiều rồi gửi tới server Go.
-2. Server kiểm tra người gửi là Lecturer, dung lượng tối đa 2 MB, và nội dung file đúng là PNG, JPEG hoặc WebP. Không nhận SVG vì có thể chứa mã chạy được.
+1. Trình duyệt thu nhỏ ảnh còn tối đa 1600 px mỗi chiều, chuyển thành JPEG với nền trong suốt đổi thành trắng, rồi gửi tới server Go. Ảnh trong file zip khi nhập câu hỏi hàng loạt cũng đi qua bước này.
+2. Server kiểm tra người gửi là Lecturer, dung lượng tối đa 2 MB, và nội dung file đúng là JPEG không quá 1600 px mỗi chiều. Server không nhận định dạng khác.
 3. Server lưu file vào kho, tạo dòng trong `images` và trả về đường dẫn `/images/<id>` để chèn vào bài.
 4. Khi có người mở `/images/<id>`, server trả file hoặc chuyển hướng tới kho.
 
@@ -260,43 +332,78 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 
 - **Ảnh không bao giờ bị ghi đè.** Thay ảnh là tạo `id` mới, nên bài đã làm vẫn khớp với ảnh cũ và trình duyệt có thể lưu ảnh lâu dài.
 - **Ai có đường dẫn đều xem được ảnh.** `id` là ngẫu nhiên nên không đoán được. Ảnh trong lời giải chỉ lộ đường dẫn khi lời giải được gửi đi.
-- **Dọn ảnh thừa.** Ảnh quá một ngày thì xóa được nếu không còn được nhắc tới ở đề bài, phương án, lời giải hay phần chung của nhóm, tính cả các bản cũ đã cất. Làm thành một lệnh chạy tay khi cần.
+- **Dọn ảnh thừa.** Ảnh quá một ngày thì xóa được nếu không còn được nhắc tới ở đề bài, phương án, lời giải, phần chung của nhóm, hay thông tin và quy tắc của bài kiểm tra, tính cả các bản cũ đã cất. Làm thành một lệnh chạy tay khi cần.
 - **Giới hạn miễn phí** của Supabase Storage là [1 GB lưu trữ](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size), khoảng 5.000 ảnh 200 KB. [Băng thông](https://supabase.com/docs/guides/platform/manage-your-usage/egress) là 5 GB mỗi tháng cộng 5 GB từ bộ nhớ đệm CDN, dùng chung cho cả dự án Supabase.
 
 ## Dạng câu hỏi
 
-Phần khác nhau giữa các dạng nằm trong ba khối JSON. Với trắc nghiệm:
+Phần khác nhau giữa các dạng nằm trong ba khối JSON: `questions.content` gửi cho học sinh, `question_keys.answer` chỉ server và chủ đề đọc được, `attempt_questions.answer` là câu trả lời.
 
 ```go
-// questions.content: gửi cho học sinh
+// Trắc nghiệm (multiple_choice)
 type MultipleChoiceContent struct {
-	Options  []Option `json:"options"`
-	Multiple bool     `json:"multiple"` // true: chọn được nhiều phương án
-	// true: không trộn phương án của câu này
-	FixedOrder bool `json:"fixedOrder"`
+	Options    []Option `json:"options"`
+	Multiple   bool     `json:"multiple"`   // true: chọn được nhiều phương án
+	FixedOrder bool     `json:"fixedOrder"` // true: không trộn phương án của câu này
+}
+type MultipleChoiceKey struct {
+	Correct []string `json:"correct"`
+}
+type MultipleChoiceResponse struct {
+	Selected []string `json:"selected"`
+}
+
+// Đúng sai (true_false)
+type TrueFalseContent struct {
+	Statements []Option `json:"statements"`
+	FixedOrder bool     `json:"fixedOrder"`
+}
+type TrueFalseKey struct {
+	Statements map[string]bool `json:"statements"` // id của ý → đúng hay sai
+}
+type TrueFalseResponse struct {
+	Statements map[string]bool `json:"statements"` // ý chưa chọn thì không có trong map
+}
+
+// Trả lời ngắn (numeric)
+type NumericContent struct {
+	Exact    bool `json:"exact"`    // true: phải gõ đủ số chữ số sau dấu phẩy
+	Decimals *int `json:"decimals"` // làm tròn tới mấy chữ số, 0 đến 6; bắt buộc khi exact
+}
+type NumericKey struct {
+	Value string `json:"value"` // chuỗi, ví dụ "2.4565", để không mất chữ số
+}
+type NumericResponse struct {
+	Text string `json:"text"` // đúng những gì học sinh gõ
 }
 
 type Option struct {
 	ID   string `json:"id"` // chuỗi ngẫu nhiên, không phải A, B, C
 	Text string `json:"text"`
 }
-
-// question_keys.answer: chỉ server và chủ đề đọc được
-type MultipleChoiceKey struct {
-	Correct []string `json:"correct"`
-}
-
-// attempt_questions.answer: học sinh gửi lên
-type MultipleChoiceResponse struct {
-	Selected []string `json:"selected"`
-}
 ```
+
+**Đúng sai:** một phần đề và từ 1 đến 10 ý, mỗi ý chọn đúng hoặc sai. Ý chưa chọn tính là chưa đúng.
+
+**Trả lời ngắn:** học sinh gõ một số, dấu phẩy hay dấu chấm đều được. Giao diện không nhận chữ không phải số. Lecturer chọn một trong hai cách:
+
+| Đáp án | Cách chấm | Nhận | Không nhận |
+|---|---|---|---|
+| `4.0` | tự do, không đặt số chữ số | `4`, `4,0`, `4.00` | `4.1` |
+| `2.4565` | tự do, 2 chữ số | `2.46`, `2,457`, `2.4565` | `2.45`, `2.5` |
+| `4` | chính xác, 3 chữ số | `4.000`, `4,000` | `4`, `4.0` |
+| `1.5` | chính xác, 3 chữ số | `1.500`, `1,500` | `1.5` |
+| `2.4565` | chính xác, 3 chữ số | `2.457`, `2,457` | `2.4565`, `2.456` |
+
+- **Tự do** so hai số theo giá trị. Nếu Lecturer đặt số chữ số thì cả hai được làm tròn tới đó rồi mới so.
+- **Chính xác** đòi đúng số chữ số sau dấu phẩy. Giao diện tự ghi yêu cầu làm tròn cạnh ô trả lời.
+- Chữ số 5 được làm tròn lên. Dấu phẩy và dấu chấm đều là dấu thập phân, nên không dùng để ngăn hàng nghìn: `1.000` là một, không phải một nghìn.
+- Tính bằng số thập phân chính xác, không dùng `float64`, vì `float64` làm tròn sai một số trường hợp.
 
 Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dự kiến:
 
 | Dạng | `content` | `answer` |
 |---|---|---|
-| Đúng/sai | dùng luôn trắc nghiệm với hai phương án | |
 | Điền khuyết | số chỗ trống | các đáp án chấp nhận cho từng chỗ |
 | Ghép cặp | hai cột | các cặp đúng |
 | Sắp xếp | các mục đã xáo trộn | thứ tự đúng |
@@ -320,33 +427,86 @@ func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse,
 	return -penalty
 }
 
+var thptScale = [5]float64{0, 0.1, 0.25, 0.5, 1}
+
+// thpt lấy từ attempt_questions.thpt_scale, chỉ bật khi câu có đúng bốn ý.
+func scoreTrueFalse(key TrueFalseKey, response TrueFalseResponse, points float64, thpt bool) float64 {
+	right := 0
+	for id, want := range key.Statements {
+		if got, answered := response.Statements[id]; answered && got == want {
+			right++
+		}
+	}
+	if thpt {
+		return points * thptScale[right]
+	}
+	return points * float64(right) / float64(len(key.Statements))
+}
+
+var numberPattern = regexp.MustCompile(`^[+-]?[0-9]{1,20}(\.[0-9]{1,10})?$`)
+
+func parseNumber(text string) (value *big.Rat, decimals int, ok bool) {
+	text = strings.NewReplacer(",", ".", "−", "-").Replace(strings.TrimSpace(text))
+	if !numberPattern.MatchString(text) {
+		return nil, 0, false
+	}
+	value, _ = new(big.Rat).SetString(text)
+	_, fraction, _ := strings.Cut(text, ".")
+	return value, len(fraction), true
+}
+
+func roundTo(value *big.Rat, decimals int) *big.Rat {
+	rounded, _ := new(big.Rat).SetString(value.FloatString(decimals)) // 5 được làm tròn ra xa số 0
+	return rounded
+}
+
+func scoreNumeric(content NumericContent, key NumericKey, response NumericResponse, points float64) float64 {
+	want, _, keyOK := parseNumber(key.Value)
+	got, decimals, ok := parseNumber(response.Text)
+	if !keyOK || !ok || (content.Exact && decimals != *content.Decimals) {
+		return 0
+	}
+	if content.Decimals != nil {
+		want, got = roundTo(want, *content.Decimals), roundTo(got, *content.Decimals)
+	}
+	if want.Cmp(got) != 0 {
+		return 0
+	}
+	return points
+}
+
+// Đấu trường: đúng ngay được trọn điểm, đúng ở giây cuối được một nửa.
+func arenaScore(earned, elapsedSeconds, questionSeconds float64) float64 {
+	return earned * (1 - 0.5*min(elapsedSeconds/questionSeconds, 1))
+}
+
 func totalScore(earned, possible, maxScore float64) float64 {
 	return math.Round(earned/possible*maxScore*100) / 100
 }
 ```
 
-- Câu nhiều đáp án: chọn đúng tất cả mới có điểm. Chọn thiếu hay thừa tính là sai.
-- Cách tính điểm từng câu, trừ điểm và thang điểm nằm ở phần [Tính điểm](#tính-điểm).
+Cách tính điểm từng câu, trừ điểm và thang điểm nằm ở phần [Tính điểm](#tính-điểm), đấu trường ở phần [Chế độ](#chế-độ).
 
 ## Luồng làm bài
 
 Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao giờ gọi thẳng database hay Supabase.
 
-1. **Bắt đầu.** Trong một transaction, server lần lượt:
+1. **Bắt đầu.** Sau khi học sinh bấm nút ở màn hình quy tắc, trong một transaction, server lần lượt:
    1. tìm bài bằng mã trong link, mã được nhập hoặc joinkey. Không tìm thấy, hoặc bài là riêng tư, thì trả ngay thông báo chung, trước khi hỏi tên hay đăng nhập. Chỉ người đang có lượt làm dở mới đi tiếp được với bài riêng tư;
    2. yêu cầu đăng nhập nếu cần, hoặc yêu cầu khách ghi danh;
    3. mở lại lượt đang làm dở nếu Learner có;
    4. từ chối nếu ngoài thời gian mở;
-   5. kiểm tra safekey, số lần làm còn lại và joinkey;
+   5. kiểm tra safekey, số lần làm còn lại (không đếm lượt luyện lại) và joinkey;
    6. bốc câu, trộn, rồi ghi `attempts` và `attempt_questions`.
 
    Bước nào lỗi thì cả transaction bị hủy, nên joinkey không bị mất oan.
 2. **Nhận ra người làm.** Learner chỉ mở được bài bằng phiên đăng nhập của đúng tài khoản. Khách được nhận ra bằng `id` của lượt làm trong cookie `httpOnly`, nên `id` này không đưa vào URL. Khách còn được cấp một mã làm tiếp (`resume_code`, 8 ký tự ngẫu nhiên) để mở bài trên trình duyệt khác.
-3. **Lấy đề.** Server đọc `attempt_questions` và `questions`, không đọc `question_keys`.
-4. **Lưu tự động.** Xem [Tự động sao lưu](#tự-động-sao-lưu).
-5. **Nộp.** Server chấm rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè.
-6. **Xem lại.** Server trả đáp án và lời giải tùy theo `show_answers`.
-7. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
+3. **Lấy đề.** Server đọc `attempt_questions` và `questions`, không đọc `question_keys`. Ở đấu trường, server chỉ gửi từng câu khi câu đó được mở (`open_question`).
+4. **Chốt câu,** chỉ ở luyện tập và đấu trường. Trong một transaction, server ghi `lock_answer`, đọc đáp án, chấm và ghi điểm câu, rồi mới gửi đáp án và lời giải.
+5. **Lưu tự động.** Xem [Tự động sao lưu](#tự-động-sao-lưu).
+6. **Nộp.** Server chấm các câu chưa chốt rồi ghi điểm và giờ nộp trong một transaction, với điều kiện `submitted_at is null`, nên bấm nộp hai lần không ghi đè.
+7. **Xem lại.** Server trả điểm theo `show_score`, đáp án và lời giải theo `show_answers`.
+8. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
 
 Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`, rồi cộng `extra_minutes`. Lecturer dùng `extra_minutes` để thêm giờ cho một người gặp sự cố. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
 
@@ -411,18 +571,18 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 
 | | Ngân hàng, gói, bài kiểm tra | Đáp án | Bài làm |
 |---|---|---|---|
-| Khách | thông tin bài công khai, bài hạn chế khi có link hoặc mã, và đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp khi bài chưa nộp; mã này không mở được kết quả hay đáp án |
-| Learner | như khách, với đề của các lượt mình làm | theo `show_answers`, sau khi nộp | mọi bài của mình |
+| Khách | thông tin bài công khai, bài hạn chế khi có link hoặc mã, và đề của lượt đang làm | theo `show_answers`, hoặc sau khi chốt câu | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp khi bài chưa nộp; mã này không mở được kết quả hay đáp án |
+| Learner | như khách, với đề của các lượt mình làm | theo `show_answers`, hoặc sau khi chốt câu | mọi bài của mình |
 | Lecturer | toàn quyền với những gì mình tạo | toàn quyền với câu hỏi của mình | xem, xóa, cộng giờ cho bài thuộc bài kiểm tra của mình |
 
 - **Server Go kiểm tra quyền.** Mọi truy vấn của giáo viên phải lọc theo `owner_id` của ngân hàng hoặc bài kiểm tra, lấy từ phiên đăng nhập, không lấy từ dữ liệu trình duyệt gửi lên. Mỗi đường dẫn cần một test thử truy cập đề của người khác.
-- **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Email và tên được cập nhật mỗi lần đăng nhập, Google không gửi tên thì dùng email. Ai có email trong biến môi trường `LECTURER_EMAILS` là Lecturer, còn lại là Learner. Chi tiết nằm ở `docs/auth-design.md`.
+- **Đăng nhập** bằng Google OAuth ngay trên server Go. Tài khoản được nhận ra bằng `google_sub`, không bằng email. Không lưu mật khẩu hay token của Google. Phiên là chuỗi ngẫu nhiên trong cookie `httpOnly`, `Secure`, `SameSite=Lax`, còn database chỉ giữ mã băm. Email và tên được cập nhật mỗi lần đăng nhập, Google không gửi tên thì dùng email. Lần đầu đăng nhập, người dùng tự chọn là Lecturer hay Learner. Chi tiết nằm ở `docs/auth-design.md`.
 - **Chặn Data API của Supabase.** Mọi bảng bật RLS và không có policy nào, nên khóa công khai của Supabase không đọc hay ghi được gì. Server Go phải kết nối bằng tài khoản đã tạo bảng (`postgres`). Tài khoản khác sẽ thấy các bảng trống.
 - `DATABASE_URL` có toàn quyền với dữ liệu, chỉ đặt trong biến môi trường của server Go.
 
 ## Sửa và xóa khi đã có bài làm
 
-- Sửa gói hoặc bài kiểm tra chỉ ảnh hưởng tới lượt làm mới. Riêng `access` chỉ chặn lượt mới, còn `closes_at`, `time_limit_minutes` và `show_answers` có tác dụng ngay với mọi lượt.
+- Sửa gói hoặc bài kiểm tra chỉ ảnh hưởng tới lượt làm mới. Riêng `access` chỉ chặn lượt mới, còn `closes_at`, `time_limit_minutes`, `show_score` và `show_answers` có tác dụng ngay với mọi lượt.
 - Xóa bài kiểm tra sẽ xóa luôn mọi lượt làm, nên giao diện cần hỏi xác nhận.
 - Không xóa được gói đang dùng trong bài kiểm tra, chương đang dùng trong gói, và ngân hàng có câu đã được làm.
 
@@ -438,6 +598,7 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 | Điểm tự do | đặt theo từng bài kiểm tra | đặt trên câu hỏi: một câu không thể có điểm khác nhau ở hai bài |
 | Bốc câu | mỗi lượt làm bốc một lần | bốc một lần khi tạo gói: mọi người chung một đề, và không làm được "lần sau không trùng" |
 | Sửa câu đã dùng | bản mới cùng mã | chép nội dung câu vào từng lượt làm: tốn nhiều dung lượng hơn |
+| Luyện lại câu sai | lượt làm mới trỏ về lượt cũ | ghi đè câu trả lời trong lượt cũ: mất kết quả lần đầu |
 | Chấm điểm | Go | hàm SQL: khó viết test hơn |
 | Lưu ảnh | file ở kho riêng | trong Postgres: chỉ có một nơi để quản lý, nhưng ảnh chiếm chung 500 MB miễn phí với dữ liệu |
 | Vị trí ảnh | trong văn bản Markdown | cột ảnh riêng cho câu hỏi: không đặt được ảnh vào phương án hay giữa đề bài |
@@ -463,6 +624,10 @@ Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đ
 - Khách có thể làm lại bằng tên khác hoặc mạo tên. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Khách mất cả cookie lẫn mã làm tiếp thì không mở lại được bài đang làm dở. Lecturer xem được mã này để đọc lại cho khách.
 - Mức trừ mặc định 1/4 với câu 4 phương án vẫn để người đoán mò có lợi một chút. Muốn đoán mò không có lợi thì đặt tỉ lệ 1/3.
+- Câu đúng sai không bị trừ điểm, nên đoán mò cả bốn ý vẫn được trung bình nửa số điểm khi tính bình thường.
+- Đấu trường không làm cùng lúc, nên người làm trước có thể chuyển đáp án cho người làm sau. Bốc ngẫu nhiên từ ngân hàng lớn giúp giảm việc này. Mạng chậm cũng làm mất một phần nhỏ điểm tốc độ.
+- Ai cũng tự chọn được quyền Lecturer. Lecturer chỉ thấy dữ liệu của mình, nhưng ai cũng có thể tạo bài công khai.
+- Ảnh lưu bằng JPEG nên hình vẽ nét mảnh hoặc chữ nhỏ có thể hơi nhòe, và mất nền trong suốt.
 - Với `after_submit`, học sinh nộp trước có thể chuyển đáp án cho bạn. Bài lấy điểm nên dùng `after_close`.
 - Khách ghi danh bằng một ô tên. Chưa có ô riêng cho lớp hay mã số học sinh.
 - Bài làm lúc là khách không tự chuyển vào tài khoản khi đăng nhập sau đó.
@@ -481,6 +646,9 @@ Chạy `data-model.sql` trên Postgres 16 tạm thời, một lần với Postgr
 - **Nhóm:** nhóm đi nguyên khi bốc, nhóm có câu soạn dở bị bỏ qua, sửa phần chung không làm đổi bài cũ.
 - **Data API:** `anon` và `authenticated` không đọc được bảng nào.
 - **Hiển thị:** công thức trong dòng, đứng riêng, hóa học, tiếng Việt và bảng có công thức, ảnh trong ô hiển thị đúng với KaTeX 0.16.47. HTML và liên kết `javascript:` trong đề bị vô hiệu hóa.
-- **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng, bỏ trống, trừ điểm và tổng điểm âm.
+- **Chấm điểm:** hàm chấm đúng với các trường hợp đúng, thiếu, thừa, sai, trùng, bỏ trống, trừ điểm và tổng điểm âm. Trả lời ngắn đúng với mọi ví dụ trong bảng ở trên, số âm, số 0 và chữ không phải số. Đúng sai đúng ở cả hai cách tính với 0 đến 4 ý đúng.
+- **Chế độ:** database từ chối mã sai tiền tố, đấu trường thiếu số giây hoặc cho khách làm không cần joinkey, và đổi chế độ khi đã có lượt làm. Câu đã chốt không chốt lại hay lưu đè được. Mở hai lượt luyện lại cùng lúc thì chỉ một lượt được tạo.
+- **Đấu trường:** không mở được câu sau khi câu trước còn giờ, mở lại câu không tính lại giờ, hết giờ không chốt được, không làm được lượt thứ hai, xếp hạng đúng khi bằng điểm.
+- **Công bố:** `exam_finished` chỉ đúng khi bài đã đóng và người được cộng giờ đã xong. Không tạo được bài công khai đáp án trước điểm.
 
 Chưa chạy trên một dự án Supabase hay Vercel thật, và chưa thử tải ảnh lên Storage.

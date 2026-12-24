@@ -21,11 +21,10 @@ create table public.sessions (
 );
 create index on public.sessions (user_id);
 
--- File ảnh nằm ở kho ngoài database, tên file là id. Đề nhắc tới ảnh bằng ![mô tả](/images/<id>).
+-- File ảnh nằm ở kho ngoài database, luôn là JPEG, tên file là id. Đề nhắc tới ảnh bằng ![mô tả](/images/<id>).
 create table public.images (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid references public.users (id) on delete set null, -- giữ dòng để còn dọn được file
-  content_type text not null check (content_type in ('image/png', 'image/jpeg', 'image/webp')),
   byte_size integer not null check (byte_size between 1 and 2097152), -- tối đa 2 MB
   created_at timestamptz not null default now()
 );
@@ -55,7 +54,7 @@ create table public.question_groups (
   id uuid primary key default gen_random_uuid(),
   bank_id uuid not null references public.banks (id) on delete cascade,
   chapter_id uuid,                              -- chương của cả nhóm
-  level smallint check (level between 1 and 4), -- mức độ của cả nhóm, dùng khi bốc
+  level smallint check (level between 1 and 5), -- mức độ của cả nhóm, dùng khi bốc
   prompt text not null,                         -- phần chung
   created_at timestamptz not null default now(),
   unique (bank_id, id), -- cho khóa ngoại ghép bên dưới
@@ -70,8 +69,8 @@ create table public.questions (
   group_id uuid,                                  -- null: câu đơn
   group_position integer,                         -- thứ tự trong nhóm, không bị trộn
   chapter_id uuid,                                -- null: chưa xếp chương, hoặc theo chương của nhóm
-  level smallint check (level between 1 and 4),   -- nhận biết, thông hiểu, vận dụng, vận dụng cao
-  type text not null check (type in ('multiple_choice')), -- thêm dạng mới: mở rộng danh sách này
+  level smallint check (level between 1 and 5),   -- cũng là hệ số điểm khi bài bật multiply_by_level
+  type text not null check (type in ('multiple_choice', 'true_false', 'numeric')), -- thêm dạng mới: mở rộng danh sách này
   prompt text not null,
   content jsonb not null check (jsonb_typeof(content) = 'object'),
   status text not null default 'draft' check (status in ('draft', 'active', 'archived')), -- chỉ bốc câu active
@@ -92,7 +91,7 @@ create unique index on public.questions (number) where status <> 'archived'; -- 
 create table public.question_keys (
   question_id uuid primary key references public.questions (id) on delete cascade,
   answer jsonb not null check (jsonb_typeof(answer) = 'object'),
-  explanation text not null default ''
+  explanation text not null default '' -- không bắt buộc, Markdown như đề bài
 );
 
 ---------- Gói câu hỏi ----------
@@ -110,7 +109,7 @@ create table public.package_parts (
   package_id uuid not null references public.packages (id) on delete cascade,
   position integer not null,
   chapter_id uuid references public.chapters (id) deferrable initially deferred, -- null: mọi chương
-  level smallint check (level between 1 and 4),                                  -- null: mọi mức độ
+  level smallint check (level between 1 and 5),                                  -- null: mọi mức độ
   type text,                                                                     -- null: mọi dạng câu hỏi
   draw text not null check (draw in ('all', 'random', 'split')),
   group_size integer check (group_size > 0), -- null: câu đơn; n: nhóm có đúng n câu
@@ -129,35 +128,56 @@ create table public.exams (
   owner_id uuid not null references public.users (id) on delete cascade,
   package_id uuid not null references public.packages (id) deferrable initially deferred,
   title text not null check (title <> ''),
-  description text not null default '',
+  mode text not null default 'exam' check (mode in ('exam', 'practice', 'arena')), -- kiểm tra, luyện tập, đấu trường
+  description text not null default '', -- Markdown, phần văn bản trong mục thông tin
+  rules text not null default '',       -- Markdown, quy tắc do Lecturer viết thêm
+  info_fields text[] not null           -- các dòng của mục thông tin, theo thứ tự hiển thị
+    default '{owner,opens_at,closes_at,max_attempts,time_limit,rules}'
+    check (info_fields <@ '{owner,opens_at,closes_at,max_attempts,time_limit,rules}'),
   access text not null default 'private' -- riêng tư, chỉ qua link hoặc mã, công khai trên trang chủ
     check (access in ('private', 'restricted', 'public')),
-  code text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{6}$'), -- mã bài kiểm tra, cũng nằm trong link
+  code text not null unique -- mã bài, cũng nằm trong link và mã QR
+    check (code ~ '^[A-Z]{2}-[A-HJ-NP-Z2-9]{12}$'
+      and left(code, 2) = case mode when 'exam' then 'EX' when 'practice' then 'PR' else 'CT' end),
   shuffle_questions boolean not null default false,
   shuffle_options boolean not null default false,
   opens_at timestamptz,                                      -- null: mở ngay
   closes_at timestamptz,                                     -- null: vô thời hạn
   time_limit_minutes integer check (time_limit_minutes > 0), -- null: không giới hạn
+  question_seconds integer check (question_seconds > 0),     -- số giây mỗi câu, chỉ ở đấu trường
   max_attempts integer check (max_attempts > 0),             -- null: không giới hạn
   allow_guests boolean not null default true,
   safekey text check (safekey <> ''),                        -- null: không khóa
   require_joinkey boolean not null default false,
   show_answers text not null default 'after_submit'
     check (show_answers in ('after_submit', 'after_close', 'never')),
+  show_score text not null default 'after_submit' check (show_score in ('after_submit', 'after_close')),
+  email_scores boolean not null default true, -- gửi email khi điểm được công bố
   display text not null default 'full' -- cả bài, từng trang, từng nhóm, giống đề giấy
     check (display in ('full', 'paged', 'grouped', 'paper')),
   questions_per_page integer check (questions_per_page > 0),
   scoring text not null default 'fair' check (scoring in ('fair', 'free')), -- free: dùng thêm exam_points
+  multiply_by_level boolean not null default false, -- nhân điểm mỗi câu với mức độ
+  true_false_scale text not null default 'even' check (true_false_scale in ('even', 'thpt_2025')),
   total_points numeric(6, 2) default 10 check (total_points > 0), -- quy về thang này; null: cộng điểm thô
   penalize_wrong boolean not null default false,
   penalty_rate numeric(5, 4) check (penalty_rate > 0 and penalty_rate <= 1), -- phần điểm của câu; null: 1 / số phương án
   created_at timestamptz not null default now(),
   check ((display = 'paged') = (questions_per_page is not null)),
   check (penalize_wrong or penalty_rate is null),
+  check (scoring = 'fair' or not multiply_by_level),
   check (closes_at > opens_at),
-  check (show_answers <> 'after_close' or closes_at is not null),
+  check (closes_at is not null or (show_answers <> 'after_close' and show_score <> 'after_close')),
+  check (show_score = 'after_submit' or show_answers <> 'after_submit'), -- đáp án làm lộ điểm
+  -- luyện tập và đấu trường: từng câu một, biết đáp án ngay
+  check (mode = 'exam' or (display = 'paged' and questions_per_page = 1
+    and show_answers = 'after_submit' and show_score = 'after_submit' and not penalize_wrong)),
+  check ((mode = 'arena') = (question_seconds is not null)),
+  check (mode <> 'arena' or (max_attempts is not distinct from 1
+    and time_limit_minutes is null)),
   -- không đếm được số lần làm của khách, trừ khi mỗi lượt tốn một joinkey
-  check (max_attempts is null or not allow_guests or require_joinkey)
+  check (max_attempts is null or not allow_guests or require_joinkey),
+  unique (id, mode) -- cho khóa ngoại của attempts
 );
 create index on public.exams (owner_id);
 create index on public.exams (package_id);
@@ -172,7 +192,9 @@ create table public.exam_points (
 
 create table public.attempts (
   id uuid primary key default gen_random_uuid(),
-  exam_id uuid not null references public.exams (id) on delete cascade,
+  exam_id uuid not null,
+  mode text not null,
+  retry_of uuid references public.attempts (id) on delete cascade, -- luyện lại các câu sai của lượt này
   learner_id uuid references public.users (id) on delete set null, -- null: khách
   learner_name text not null check (btrim(learner_name) <> ''),    -- khách ghi danh ở mỗi lượt
   started_at timestamptz not null default now(),
@@ -180,6 +202,7 @@ create table public.attempts (
   max_score numeric(8, 2) not null check (max_score > 0), -- chốt lúc bắt đầu
   score numeric(8, 2) check (score <= max_score), -- âm được nếu bài có trừ điểm
   duration_seconds integer check (duration_seconds >= 0), -- thời gian làm bài, ghi lúc nộp
+  question_seconds integer, -- chốt lúc bắt đầu, chỉ ở đấu trường
   result_emailed_at timestamptz, -- null: chưa gửi email kết quả
   extra_minutes integer not null default 0 check (extra_minutes >= 0), -- Lecturer cộng thêm giờ
   resume_code text unique,           -- mã làm tiếp của khách; null với Learner
@@ -190,12 +213,21 @@ create table public.attempts (
   revision bigint not null default 0, -- số thứ tự lần lưu gần nhất
   highlights jsonb not null default '[]' check (jsonb_typeof(highlights) = 'array'),
   check ((submitted_at is null) = (score is null)),
-  check ((submitted_at is null) = (duration_seconds is null))
+  check ((submitted_at is null) = (duration_seconds is null)),
+  check ((mode = 'arena') = (question_seconds is not null)),
+  check (retry_of is null or mode = 'practice'),
+  -- cũng chặn đổi chế độ của bài đã có lượt làm
+  foreign key (exam_id, mode) references public.exams (id, mode) on delete cascade
 );
 create index on public.attempts (exam_id, learner_id);
 create index on public.attempts (learner_id);
 -- Mỗi người chỉ có một lượt đang làm dở, nên bấm bắt đầu hai lần cùng lúc không lách được giới hạn.
 create unique index on public.attempts (exam_id, learner_id) where submitted_at is null;
+create unique index on public.attempts (exam_id, learner_id) where mode = 'arena'; -- không được làm lại
+create unique index on public.attempts (retry_of) where submitted_at is null;
+create index on public.attempts (retry_of);
+create index on public.attempts (exam_id, score desc, duration_seconds, submitted_at)
+  where mode = 'arena' and submitted_at is not null; -- bảng xếp hạng
 
 -- Đề riêng của từng lượt làm: câu nào, thứ tự nào, trả lời gì.
 create table public.attempt_questions (
@@ -203,10 +235,13 @@ create table public.attempt_questions (
   position integer not null, -- thứ tự sau khi trộn
   question_id uuid not null references public.questions (id) deferrable initially deferred,
   group_id uuid references public.question_groups (id) deferrable initially deferred, -- phần chung lúc bốc
-  option_order text[],       -- id các phương án sau khi trộn; null: giữ thứ tự gốc
+  option_order text[],       -- id các phương án hoặc ý sau khi trộn; null: giữ thứ tự gốc
   points numeric(6, 2) not null check (points > 0),               -- chốt lúc bốc
   penalty numeric(8, 4) not null default 0 check (penalty >= 0),  -- điểm bị trừ nếu sai, chốt lúc bốc
+  thpt_scale boolean not null default false,                      -- câu đúng sai tính theo thang THPT 2025
   answer jsonb check (jsonb_typeof(answer) = 'object'),
+  opened_at timestamptz,                 -- đấu trường: lúc câu được gửi tới học sinh
+  locked_at timestamptz,                 -- luyện tập, đấu trường: lúc chốt câu trả lời, sau đó mới hiện đáp án
   score numeric(8, 4),                   -- âm nếu bị trừ điểm
   marked boolean not null default false, -- học sinh đánh dấu để xem lại
   primary key (attempt_id, position),
@@ -251,6 +286,28 @@ create table public.invitations (
   unique (exam_id, email)
 );
 create index on public.invitations (email);
+
+-- Đếm email đã gửi để giới hạn mỗi ngày. Tác vụ gửi email xóa dòng cũ hơn 2 ngày.
+create table public.sent_emails (
+  id bigint generated always as identity primary key,
+  user_id uuid references public.users (id) on delete set null, -- Lecturer với thư mời, thư nhắc; Learner với email điểm
+  kind text not null check (kind in ('invite', 'remind', 'score')),
+  sent_at timestamptz not null default now()
+);
+create index on public.sent_emails (sent_at);
+
+---------- Công bố điểm và đáp án ----------
+
+-- Bài đã đóng và không còn ai đang làm, kể cả người được cộng giờ. Dùng cho mọi lựa chọn 'after_close'.
+create function public.exam_finished(exam uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select coalesce(now() >= e.closes_at, false) and not exists (
+    select 1 from public.attempts a
+    where a.exam_id = e.id and a.submitted_at is null
+      and now() < least(a.started_at + make_interval(mins => e.time_limit_minutes), e.closes_at)
+        + make_interval(mins => a.extra_minutes, secs => 10))
+  from public.exams e where e.id = exam
+$$;
 
 ---------- Bảo vệ dữ liệu ----------
 
@@ -308,3 +365,4 @@ alter table public.attempt_questions enable row level security;
 alter table public.feedback enable row level security;
 alter table public.joinkeys enable row level security;
 alter table public.invitations enable row level security;
+alter table public.sent_emails enable row level security;
