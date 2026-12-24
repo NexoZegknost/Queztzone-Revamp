@@ -69,7 +69,11 @@ func newAppWithGoogle(t *testing.T, google *googleAuth) app {
 			t.Fatal(err)
 		}
 	}
-	handler, err := routes(db, "http://localhost:3000", "images", google)
+	images := t.TempDir()
+	if err := os.CopyFS(images, os.DirFS("images")); err != nil {
+		t.Fatal(err)
+	}
+	handler, err := routes(db, "http://localhost:3000", imageStore{dir: images}, google)
 	if err != nil {
 		t.Fatal(err)
 	}

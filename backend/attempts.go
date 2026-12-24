@@ -239,7 +239,8 @@ with drawn as (
 select q.id::text, d.unit_id::text, q.group_id::text, coalesce(q.level, 1), q.type, q.content
 from drawn d
 join public.questions q on coalesce(q.group_id, q.id) = d.unit_id and q.status = 'active'
-order by d.first_number, d.unit_id, q.group_position`
+order by d.first_number, d.unit_id, q.group_position
+for key share of q -- so that a Lecturer cannot edit or delete the question before this attempt is stored`
 
 type newQuestion struct {
 	Position    int      `json:"position"`
@@ -432,7 +433,7 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 		code := newCode()
 		resumeCode = &code
 	}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.begin(ctx, func(tx pgx.Tx) error {
 		if learner != nil {
 			// Starts of one account run one after another, so two clicks cannot pass the attempt limit.
 			_, err := tx.Exec(ctx, `select from public.users where id = $1::uuid for no key update`, learner.ID)
