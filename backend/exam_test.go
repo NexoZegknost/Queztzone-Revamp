@@ -35,7 +35,9 @@ type app struct {
 }
 
 // newApp runs the server on a new database with the sample data.
-func newApp(t *testing.T) app {
+func newApp(t *testing.T) app { return newAppWithGoogle(t, nil) }
+
+func newAppWithGoogle(t *testing.T, google *googleAuth) app {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
 		t.Skip("DATABASE_URL is not set")
@@ -67,7 +69,7 @@ func newApp(t *testing.T) app {
 			t.Fatal(err)
 		}
 	}
-	handler, err := routes(db, "http://localhost:3000", "images")
+	handler, err := routes(db, "http://localhost:3000", "images", google)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -43,6 +43,7 @@ type examInfo struct {
 	HasMultipleAnswers bool            `json:"hasMultipleAnswers"`
 	ShowScore          string          `json:"showScore"`
 	ShowAnswers        string          `json:"showAnswers"`
+	AttemptsUsed       *int            `json:"attemptsUsed"`
 	Attempt            *attemptSummary `json:"attempt"`
 
 	id, packageID, bankID, access, scoring string
@@ -145,6 +146,16 @@ func (s *server) listExams(_ http.ResponseWriter, r *http.Request) (any, error) 
 func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 	exam, err := findExam(r.Context(), s.db, examCode(r))
 	if err != nil {
+		return nil, err
+	}
+	switch u, err := s.currentUser(r); {
+	case err == nil:
+		used, _, err := attemptsUsed(r.Context(), s.db, exam.id, u.ID)
+		if err != nil {
+			return nil, err
+		}
+		exam.AttemptsUsed = &used
+	case !errors.Is(err, errNotSignedIn):
 		return nil, err
 	}
 	err = s.withAttempt(r, func(tx pgx.Tx, a *attempt) error {

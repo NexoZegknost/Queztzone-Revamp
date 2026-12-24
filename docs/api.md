@@ -1,12 +1,13 @@
 # API làm bài
 
-Giao tiếp giữa giao diện Next.js và server Go cho bản v0.1.0: khách mở bài kiểm tra trắc nghiệm, làm, lưu, nộp và xem kết quả. Lý do của các quy tắc nằm trong [data-model.md](data-model.md).
+Giao tiếp giữa giao diện Next.js và server Go: đăng nhập, mở bài kiểm tra trắc nghiệm, làm, lưu, nộp và xem kết quả. Lý do của các quy tắc nằm trong [data-model.md](data-model.md) và [auth-design.md](auth-design.md).
 
 ## Quy ước chung
 
-- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*` và `/images/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
+- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
 - Dữ liệu gửi và nhận đều là JSON. Thời điểm là chuỗi ISO 8601, khoảng thời gian là số giây.
 - Lượt làm của khách nằm trong cookie `httpOnly`, chỉ được gửi kèm các đường dẫn `/api/exams/{code}/…` của đúng bài đó. Vì vậy phải gọi các API này từ trình duyệt, không gọi từ Server Component, và luôn dùng `code` đúng như server trả về (chữ hoa, có gạch).
+- Người đã đăng nhập được nhận ra bằng cookie phiên, nên mở được lượt làm của mình trên mọi thiết bị. Các đường dẫn `…/attempt` chọn lượt chưa nộp trước, rồi tới lượt mới nhất. Khách đăng nhập giữa chừng vẫn làm tiếp lượt của khách.
 - `prompt`, `text`, `description`, `rules`, `explanation` là Markdown có công thức, bảng và ảnh.
 
 Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiện được cho học sinh.
@@ -19,18 +20,42 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 |---|---|---|
 | 400 | `invalid_request` | dữ liệu gửi lên sai dạng |
 | 400 | `invalid_name` | tên trống hoặc dài quá 100 ký tự |
-| 401 | `no_attempt` | trình duyệt này không giữ lượt làm nào của bài |
-| 403 | `sign_in_required` | bài bắt buộc đăng nhập (chưa có trong v0.1.0) |
+| 401 | `not_signed_in` | chưa đăng nhập hoặc phiên đã hết hạn |
+| 401 | `no_attempt` | trình duyệt này, hoặc tài khoản này, không có lượt làm nào của bài |
+| 403 | `sign_in_required` | khách bắt đầu bài bắt buộc đăng nhập |
+| 403 | `lecturer_only` | Learner gọi API dành cho Lecturer |
 | 403 | `wrong_safekey`, `wrong_joinkey` | mã sai hoặc chưa nhập |
 | 404 | `not_found` | mã sai, link cũ hoặc bài riêng tư |
 | 409 | `not_open`, `closed` | ngoài thời gian mở bài |
 | 409 | `joinkey_used` | mã làm bài đã được dùng |
 | 409 | `not_ready` | bài không đủ câu hỏi để bốc |
+| 409 | `attempts_used` | tài khoản đã dùng hết số lần làm |
+| 409 | `no_new_questions` | bài bốc kiểu chia ra không còn đủ câu mà tài khoản chưa gặp |
 | 409 | `other_device` | nơi khác đang giữ quyền ghi |
 | 409 | `submitted` | bài đã nộp, kể cả do hết giờ hoặc do vi phạm hai thiết bị |
 | 409 | `not_submitted` | xem kết quả khi chưa nộp |
 | 429 | `too_many_tries` | nhập sai mã quá nhiều lần, chờ 10 phút |
 | 500 | `internal` | lỗi server |
+
+## Đăng nhập
+
+Hai đường dẫn đầu là trang để trình duyệt chuyển tới, không gọi bằng `fetch`.
+
+| Đường dẫn | Việc |
+|---|---|
+| `GET /auth/google?next=/…` | sang Google, xong thì về `next`, lần đầu tiên thì về `/welcome?next=…` |
+| `GET /auth/google/callback` | Google trả người dùng về đây |
+| `POST /auth/logout` | xóa phiên, trả `{}` |
+| `GET /api/me` | trả `Me`, hoặc lỗi `not_signed_in` nếu là khách |
+| `POST /api/me/lecturer` | đổi tài khoản của mình sang Lecturer, trả `Me` |
+
+```ts
+type Me = { name: string; email: string; role: "learner" | "lecturer" };
+```
+
+Đăng nhập không thành thì về `/login?error=…&next=…`, với `error` là `cancelled` (người dùng bấm hủy), `not_configured` (server chưa có `GOOGLE_CLIENT_ID`) hoặc `failed`. Server đã lọc `next` khi chuyển trang, nhưng ai cũng tự gõ được địa chỉ `/login` hay `/welcome`, nên giao diện phải tự kiểm tra `next` trước khi dùng.
+
+Handler khác trong server Go gọi `s.currentUser(r)` để lấy người đang đăng nhập, `s.lecturer(r)` để chỉ cho Lecturer đi tiếp.
 
 ## Trình tự
 
@@ -83,6 +108,7 @@ type Exam = ExamSummary & {
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
+  attemptsUsed: number | null; // số lượt tài khoản đã bắt đầu; null với khách
   attempt: null | {
     submitted: boolean;
     learnerName: string;
@@ -115,11 +141,13 @@ type Response = { kind: "exam" | "resume" | "joinkey"; examCode: string };
 Tạo lượt mới và đặt cookie. Đồng hồ chạy từ lúc này. Trả về `201`.
 
 ```ts
-type Request = { name: string; safekey?: string; joinkey?: string };
-type Response = { resumeCode: string }; // 8 ký tự
+type Request = { name?: string; safekey?: string; joinkey?: string }; // khách phải gửi name
+type Response = { resumeCode: string | null }; // 8 ký tự; null với người đã đăng nhập
 ```
 
-Nếu trình duyệt đang có lượt làm dở của bài này thì cookie chuyển sang lượt mới. Lượt cũ chỉ mở lại được bằng mã làm tiếp của nó.
+Người đã đăng nhập dùng tên trong tài khoản, `name` bị bỏ qua. Nếu họ đang có lượt làm dở của bài này thì server mở lại lượt đó, không hỏi mã và không tạo lượt mới.
+
+Nếu trình duyệt của khách đang có lượt làm dở của bài này thì cookie chuyển sang lượt mới. Lượt cũ chỉ mở lại được bằng mã làm tiếp của nó.
 
 ### `POST /api/exams/{code}/attempt/open`
 
@@ -134,7 +162,7 @@ type Response =
 
 type Attempt = {
   learnerName: string;
-  resumeCode: string;
+  resumeCode: string | null; // null với người đã đăng nhập
   secondsElapsed: number;
   secondsLeft: number | null;
   revision: number; // lần lưu kế tiếp gửi revision + 1
@@ -230,6 +258,6 @@ Với `after_close`, đáp án và điểm mở khi bài đã đóng **và** kh�
 | `EX-MAUTHU234567` | công khai, cả bài một trang, 45 phút, xem đáp án ngay |
 | `EX-MAUGAY234567` | hạn chế, đề giấy, 30 phút, mã khóa `1234`, trừ điểm câu sai, không công khai đáp án |
 
-## Chưa có trong v0.1.0
+## Chưa có
 
-Đăng nhập, danh sách bài đã làm, góp ý, câu đúng sai và trả lời ngắn, chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.
+Danh sách bài đã làm, góp ý, câu đúng sai và trả lời ngắn, chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.

@@ -28,6 +28,7 @@ Các API được mô tả ở [docs/api.md](../docs/api.md).
 | `DATABASE_URL` | Chuỗi kết nối Postgres, bắt buộc |
 | `PORT` | Cổng, mặc định `8080` |
 | `APP_URL` | Địa chỉ trang web, mặc định `http://localhost:3000`. Yêu cầu từ trang khác bị từ chối. Bắt đầu bằng `https://` thì cookie chỉ đi qua HTTPS |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập được |
 | `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
 
 Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã, nên khi chạy thật chỉ để Next.js gọi tới server này.

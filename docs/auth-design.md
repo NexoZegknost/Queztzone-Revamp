@@ -1,6 +1,6 @@
 # Thiết kế đăng nhập và phân quyền
 
-Trạng thái: **chờ duyệt**. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
+Trạng thái: phần server đã có trong `backend/auth.go`, chưa thử với Google thật. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
 
 ## Yêu cầu
 
@@ -57,7 +57,7 @@ Quy tắc:
 1. Dùng authorization code kèm `state`, `nonce` và PKCE. Ba giá trị này và `next` nằm trong cookie tạm `httpOnly`, sống 10 phút, bị xóa khi callback chạy xong.
 2. Chỉ xin `openid email profile`. Gửi `prompt=select_account` để người dùng chung máy chọn đúng tài khoản.
 3. Dùng `golang.org/x/oauth2` và `github.com/coreos/go-oidc/v3`. Thư viện kiểm tra chữ ký, `iss`, `aud` và `exp` của ID token; code của mình so thêm `nonce`.
-4. Nhận diện người dùng bằng `sub`, [không bằng email](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) vì email có thể đổi. Mỗi lần đăng nhập cập nhật lại email và tên. Google không trả tên thì dùng email làm tên.
+4. Nhận diện người dùng bằng `sub`, [không bằng email](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token) vì email có thể đổi. Mỗi lần đăng nhập cập nhật lại email và tên. Từ chối tài khoản có email chưa được Google xác minh, vì trang gửi thư tới địa chỉ đó. Google không trả tên thì dùng email làm tên.
 5. Không lưu access token hay refresh token của Google, vì không gọi API nào khác.
 6. `next` chỉ nhận đường dẫn trong trang, bắt đầu bằng một dấu `/`. Giá trị khác thì về trang chủ.
 7. Người dùng bấm hủy hoặc có lỗi thì về `/login` kèm thông báo và nút thử lại.
@@ -162,10 +162,12 @@ Làm một lần, khi bắt đầu viết code đăng nhập. Không tốn phí.
 
 ## Đã kiểm tra
 
-Chạy thử bằng code nháp, với Next.js của PR 2 chuyển tiếp tới một server Go và một máy chủ giả lập Google:
+Test tự động trong `backend/auth_test.go` chạy với một máy chủ giả lập Google và Postgres: đăng nhập, hủy, token sai, đăng xuất, chọn quyền, giới hạn số lần làm và bốc câu không trùng theo tài khoản.
+
+Trước đó đã chạy thử bằng code nháp, với Next.js của PR 2 chuyển tiếp tới một server Go và một máy chủ giả lập Google:
 
 - Đăng nhập trọn vòng có `state`, `nonce`, PKCE, quay về đúng trang ban đầu, cookie phiên đặt đúng qua lớp chuyển tiếp.
 - Callback không có cookie tạm bị từ chối. `next` trỏ ra trang ngoài bị đổi về trang chủ.
 - Đăng xuất từ trang khác bị chặn, từ chính trang thì được và phiên mất hiệu lực ngay.
 
-Chưa thử với Google thật vì chưa có client. Chưa thử việc chọn quyền, ghi danh và database.
+Chưa thử với Google thật vì chưa có client.

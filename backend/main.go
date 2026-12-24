@@ -38,7 +38,14 @@ func main() {
 		return
 	}
 
-	handler, err := routes(db, env("APP_URL", "http://localhost:3000"), env("IMAGES_DIR", "images"))
+	appURL := env("APP_URL", "http://localhost:3000")
+	var google *googleAuth
+	if id := os.Getenv("GOOGLE_CLIENT_ID"); id != "" {
+		google = newGoogleAuth(googleProvider, id, os.Getenv("GOOGLE_CLIENT_SECRET"), appURL)
+	} else {
+		log.Print("GOOGLE_CLIENT_ID is not set, sign-in is off")
+	}
+	handler, err := routes(db, appURL, env("IMAGES_DIR", "images"), google)
 	if err != nil {
 		log.Fatal(err)
 	}

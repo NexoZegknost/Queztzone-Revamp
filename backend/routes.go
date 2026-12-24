@@ -16,14 +16,20 @@ import (
 
 type server struct {
 	db            *pgxpool.Pool
+	google        *googleAuth // nil: sign-in is not configured
 	secureCookies bool
 }
 
-func routes(db *pgxpool.Pool, appURL, imagesDir string) (http.Handler, error) {
-	s := &server{db: db, secureCookies: strings.HasPrefix(appURL, "https://")}
+func routes(db *pgxpool.Pool, appURL, imagesDir string, google *googleAuth) (http.Handler, error) {
+	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://")}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
 	mux.HandleFunc("GET /images/{id}", image(imagesDir))
+	mux.HandleFunc("GET /auth/google", s.startSignIn)
+	mux.HandleFunc("GET /auth/google/callback", s.finishSignIn)
+	mux.HandleFunc("POST /auth/logout", api(s.signOut))
+	mux.HandleFunc("GET /api/me", api(s.getMe))
+	mux.HandleFunc("POST /api/me/lecturer", api(s.becomeLecturer))
 	mux.HandleFunc("GET /api/exams", api(s.listExams))
 	mux.HandleFunc("GET /api/exams/{code}", api(s.getExam))
 	mux.HandleFunc("POST /api/codes", api(s.enterCode))
@@ -52,14 +58,18 @@ func (e *apiError) Error() string { return e.Code }
 var (
 	errInvalidRequest = &apiError{400, "invalid_request", "Dữ liệu gửi lên không hợp lệ."}
 	errInvalidName    = &apiError{400, "invalid_name", "Hãy nhập họ tên, tối đa 100 ký tự."}
+	errNotSignedIn    = &apiError{401, "not_signed_in", "Bạn chưa đăng nhập."}
 	errNoAttempt      = &apiError{401, "no_attempt", "Trình duyệt này chưa có lượt làm nào của bài."}
 	errSignIn         = &apiError{403, "sign_in_required", "Bài này yêu cầu đăng nhập."}
+	errLecturerOnly   = &apiError{403, "lecturer_only", "Chỉ Lecturer dùng được phần này."}
 	errWrongSafekey   = &apiError{403, "wrong_safekey", "Mã khóa của đề không đúng."}
 	errWrongJoinkey   = &apiError{403, "wrong_joinkey", "Mã làm bài không đúng."}
 	errNotFound       = &apiError{404, "not_found", "Không tìm thấy bài với mã này. Kiểm tra lại mã giáo viên đã gửi."}
 	errNotOpen        = &apiError{409, "not_open", "Bài chưa đến giờ mở."}
 	errClosed         = &apiError{409, "closed", "Bài đã đóng."}
 	errJoinkeyUsed    = &apiError{409, "joinkey_used", "Mã làm bài này đã được dùng."}
+	errAttemptsUsed   = &apiError{409, "attempts_used", "Bạn đã dùng hết số lần làm của bài này."}
+	errNoNewQuestions = &apiError{409, "no_new_questions", "Bài không còn đủ câu hỏi mới cho lượt làm này."}
 	errNotReady       = &apiError{409, "not_ready", "Bài chưa có đủ câu hỏi. Hãy báo cho giáo viên."}
 	errOtherDevice    = &apiError{409, "other_device", "Bài đang được làm ở nơi khác."}
 	errSubmitted      = &apiError{409, "submitted", "Bài đã được nộp."}
