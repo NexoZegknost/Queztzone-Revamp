@@ -66,7 +66,7 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 | Màn hình | Nội dung | Đi tiếp |
 |---|---|---|
 | Trang chủ | Đề gợi ý hoặc bài đang làm dở, tìm đề, lọc theo môn | Trước khi làm |
-| Trước khi làm | Số câu, thời gian, quy định, bước ghi danh | Làm bài |
+| Trước khi làm | Số câu, thời gian, thời hạn, số lần làm, quy định, bước ghi danh, mã vào đề | Làm bài |
 | Làm bài | Mỗi lần một câu, đồng hồ, đánh dấu xem lại, ô số để nhảy đến câu bất kỳ | Kiểm tra trước khi nộp |
 | Kiểm tra trước khi nộp | Câu chưa trả lời hoặc đã đánh dấu, bấm để quay lại câu đó | Kết quả |
 | Kết quả | Điểm, số câu đúng, sai, bỏ trống, thời gian làm, đáp án và giải thích từng câu | Làm lại hoặc chọn đề khác |
@@ -79,6 +79,45 @@ Một đáp án là một thẻ cao tối thiểu 60px, bên trái là ô chữ 
 - Khách chỉ nhập họ và tên, ở mỗi lần làm bài, kể cả khi làm lại. Ô tên luôn bắt đầu trống vì nhiều học sinh có thể dùng chung máy.
 - Người đã đăng nhập bằng Google bắt đầu ngay với tên trong tài khoản.
 - Làm tiếp bài đang dở thì không phải ghi danh lại.
+
+### Mã vào đề
+
+| Loại | Tên trên trang | Cách dùng |
+|---|---|---|
+| safekey | Mã khóa của đề | Một mã chung cho mọi người làm đề đó |
+| joinkey | Mã làm bài | Mỗi mã dùng cho một lần làm bài |
+
+- Ô nhập mã nằm dưới ô họ tên và chỉ hiện khi đề có mã. Người đã đăng nhập cũng phải nhập.
+- Mỗi lần làm bài mới phải nhập mã, làm tiếp bài đang dở thì không.
+- Không phân biệt chữ hoa, chữ thường và bỏ khoảng trắng ở hai đầu.
+- Mã làm bài chỉ tính là đã dùng khi lượt làm được tạo. Thiếu tên hoặc đề đã đóng thì mã vẫn còn dùng được.
+- Backend kiểm tra mã. Trình duyệt chỉ biết đề cần loại mã nào, không nhận được mã đúng.
+
+### Thời hạn và số lần làm
+
+- Hai thông tin này luôn hiện dưới tên đề, kể cả khi không giới hạn: "Không thời hạn. Không giới hạn số lần làm."
+- Trên thẻ đề ở trang chủ chỉ ghi điều kiện đáng chú ý: cần mã, tối đa mấy lần, giờ mở hoặc giờ đóng.
+- Người đã đăng nhập thấy số lần còn lại, ví dụ "Còn 2 trên 3 lần làm".
+- Đề giới hạn số lần làm mà không dùng mã làm bài thì cần đăng nhập, vì không thể đếm chắc chắn số lần của khách chỉ bằng họ tên.
+
+Khi không vào được đề, trang nói rõ lý do:
+
+| Trường hợp | Nội dung |
+|---|---|
+| Chưa nhập mã | Nhập mã để bắt đầu làm bài. |
+| Sai mã | Mã chưa đúng. Kiểm tra lại mã giáo viên đã gửi. |
+| Mã làm bài đã dùng | Mã này đã được dùng. Xin giáo viên mã khác để làm bài. |
+| Chưa đến giờ mở | Đề chưa mở, kèm giờ mở |
+| Quá hạn | Đề đã đóng, kèm giờ đóng |
+| Hết lượt | Bạn đã hết lượt làm bài, kèm nút "Xem bài đã làm" |
+
+Lỗi về mã hiện ngay dưới ô nhập. Các trường hợp còn lại thay cho form ghi danh.
+
+### Trộn câu hỏi và đáp án
+
+- Thứ tự được chốt khi bắt đầu làm bài, giữ nguyên khi làm tiếp và khi xem lại kết quả.
+- Số câu và chữ cái A, B, C, D theo thứ tự đang hiển thị, không theo thứ tự giáo viên đã soạn.
+- Lời giải không nên nhắc đáp án bằng chữ cái, vì chữ cái thay đổi khi trộn.
 
 ### Quy tắc
 
@@ -116,7 +155,7 @@ Câu hỏi và giải thích có thể chứa chữ, công thức, hình và b�
 ## Giả định cần xác nhận
 
 - Học sinh xem được đáp án ngay sau khi nộp.
-- Học sinh được làm lại đề nhiều lần.
+- Đề giới hạn số lần làm cần đăng nhập, trừ khi dùng mã làm bài.
 
 ## Khi dựng bằng shadcn/ui
 
