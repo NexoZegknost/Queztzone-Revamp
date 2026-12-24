@@ -51,13 +51,13 @@ Danh sách lọc theo trạng thái Đang mở, Sắp mở, Đã đóng, Nháp, 
 - **Công bằng** lấy điểm ở từng phần của gói. **Tự do** hiện mọi câu trong gói kèm ô điểm, điền sẵn điểm của gói.
 - **Thang điểm** mặc định là 10. Chọn "Cộng điểm các câu" thì trang hiện điểm thấp nhất và cao nhất mà một đề có thể có.
 - **Trừ điểm khi sai** bật được với cả hai cách tính. Mặc định trừ điểm của câu chia cho số đáp án, hoặc tự đặt theo phần trăm điểm của câu. Bỏ trống không bị trừ. Tổng điểm có thể âm.
-- **Đồng hồ:** có giới hạn phút thì đếm ngược, không thì tính giờ đã làm.
+- **Đồng hồ:** bài có số phút hoặc có giờ đóng thì đếm ngược tới mốc sớm hơn, rồi tự nộp. Bài không có cả hai thì tính giờ đã làm.
 - Lựa chọn không dùng được sẽ khóa và ghi lý do: khách không làm được bài chia ra, hoặc bài giới hạn số lần mà không có joinkey; "đáp án sau khi bài đóng" cần có giờ đóng.
 - Bài đã có lượt làm thì trang nói rõ thay đổi nào có tác dụng ngay và thay đổi nào chỉ áp dụng cho lượt mới.
 
 ### Lượt làm
 
-Người làm, điểm, thời gian đã làm, trạng thái. Với người đang làm có nút **Thêm giờ**, dùng khi gặp sự cố.
+Người làm, điểm, thời gian đã làm, trạng thái. Với người đang làm có nút **Thêm giờ**, dùng khi gặp sự cố. Nút này là đề xuất đi cùng phần tự động lưu bài. Nó cần chỗ lưu số phút thêm và quy tắc cho bài đã tới giờ đóng, hai điều chưa có trong PR 1, nên chỉ dựng sau khi PR 1 bổ sung.
 
 ### Mã làm bài
 
@@ -85,7 +85,7 @@ Server kiểm tra lại mọi quy tắc. Các con số trên trang (câu phù h�
 
 ## Chưa làm
 
-Xem bài làm chi tiết của một người, thống kê từng câu, nhân đôi bài kiểm tra, xuất mã ra file. Thêm khi cần.
+Xem bài làm chi tiết của một người, xóa lượt làm, thống kê từng câu, ô mô tả bài kiểm tra, nhân đôi bài kiểm tra, xuất mã ra file. Thêm khi cần.
 
 ## Đã kiểm tra
 
