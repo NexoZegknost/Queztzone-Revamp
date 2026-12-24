@@ -26,7 +26,7 @@ Chọn ở đầu thẻ câu hỏi. Đổi loại giữ nguyên đề bài và g
 
 - **Đúng sai:** cách tính điểm THPT 2025 cần đúng 4 ý. Khi số ý khác 4, trình soạn nhắc điều đó nhưng vẫn cho lưu. Cách tính điểm chọn ở bài kiểm tra.
 - **Trả lời ngắn, chấm tự do:** chỉ so giá trị. Đáp án 4 thì `4`, `4,0`, `4.00` đều đúng. Có thể chọn làm tròn trước khi so (0 đến 6 chữ số): đáp án 2,4565 làm tròn đến 2 chữ số thì `2,46` và `2,457` cũng đúng. Mặc định không làm tròn.
-- **Trả lời ngắn, chấm chính xác:** giáo viên chọn số chữ số sau dấu phẩy (0 đến 6), học sinh phải gõ đủ. Với 3 chữ số, đáp án 4 thì phải gõ `4,000`; 1,5 thì `1,500`; 2,4565 thì `2,457`. Chữ số bỏ đi từ 5 trở lên thì làm tròn lên. Học sinh thấy sẵn dòng "Làm tròn đến 3 chữ số sau dấu phẩy và ghi đủ, ví dụ 4,000. Dùng dấu phẩy hoặc dấu chấm đều được."
+- **Trả lời ngắn, chấm chính xác:** giáo viên chọn số chữ số sau dấu phẩy (0 đến 6), học sinh phải gõ đủ. Với 3 chữ số, đáp án 4 thì phải gõ `4,000`; 1,5 thì `1,500`; 2,4565 thì `2,457`. Chữ số bỏ đi từ 5 trở lên thì làm tròn lên. Học sinh thấy sẵn dòng "Làm tròn đến 3 chữ số sau dấu phẩy và ghi đủ, ví dụ 98,000. Dùng dấu phẩy hoặc dấu chấm đều được." Ví dụ luôn là số 98 kèm đủ số 0, giống nhau ở mọi câu có cùng số chữ số, và không bao giờ lấy từ đáp án.
 - Cả hai cách nhận dấu phẩy và dấu chấm như nhau. Không nhận phân số hay dấu ngăn cách hàng nghìn.
 - So trên chuỗi chữ số, không đổi sang số thực, để `2,4565` không bị làm tròn sai.
 - Cạnh ô trả lời có nút "+/−", vì bàn phím số của iPhone không có dấu trừ.
