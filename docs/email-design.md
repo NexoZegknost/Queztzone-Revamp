@@ -17,12 +17,26 @@ Khách chỉ nhập họ tên nên không có địa chỉ để gửi, trừ kh
 |---|---|---|
 | Thư mời | người được Lecturer mời, không cần có tài khoản | trong khoảng 30 phút sau khi mời, nếu bài không ở chế độ riêng tư |
 | Nhắc sắp hết hạn | người được mời mà chưa nộp bài | trong 24 giờ cuối trước hạn, một lần |
-| Kết quả bài làm | Learner đã đăng nhập | trong khoảng 30 phút sau khi nộp |
+| Báo điểm | Learner đã đăng nhập | trong khoảng 30 phút sau khi điểm được công bố, nếu bài bật email báo điểm |
 | Tổng kết bài nộp | Lecturer | sau 7 giờ sáng, chỉ khi hôm trước có bài nộp |
 
 Lecturer nhận một email tổng kết mỗi ngày, không phải mỗi bài một email. Một lớp 40 người nộp cùng lúc sẽ làm đầy hộp thư và tốn hạn mức gửi.
 
-Để lại bản sau: báo đã có đáp án sau khi bài kiểm tra đóng.
+Để lại bản sau: báo đã có đáp án khi đáp án được công bố sau điểm.
+
+### Tùy chỉnh email báo điểm
+
+Khi tạo hoặc sửa bài kiểm tra, cạnh phần công bố điểm có công tắc **Gửi email báo điểm cho Learner**, mặc định bật (`exams.email_scores`).
+
+| Công bố điểm (`exams.show_score`) | Email báo điểm |
+|---|---|
+| ngay sau khi nộp | sau khi nộp |
+| ẩn cho tới khi hết hạn | sau giờ đóng bài, không gửi và không nhắc gì tới điểm trước đó |
+
+- Giờ đóng được đọc lúc gửi, nên Lecturer dời hạn thì email cũng dời theo.
+- Nhiều lượt chưa báo của một Learner ở cùng một bài được gộp vào một email. Nhờ vậy, bài cho làm nhiều lần không gửi hàng loạt email lúc hết hạn.
+- Learner đã tắt email trong tài khoản thì không nhận, dù bài có bật.
+- Lecturer vẫn thấy điểm và nhận email tổng kết như thường.
 
 ### Nội dung
 
@@ -63,6 +77,15 @@ Xem lại bài làm: https://…
 Tắt email thông báo: https://…/settings
 ```
 
+Có nhiều lượt thì mỗi lượt một dòng:
+
+```text
+Bạn đã làm bài "Kiểm tra chương 1" 2 lượt:
+
+- 20:15 ngày 25/12/2026: 8,5/10 điểm
+- 20:40 ngày 25/12/2026: 9/10 điểm
+```
+
 ```text
 Tiêu đề: 25 bài nộp mới ngày 25/12/2026
 
@@ -81,7 +104,7 @@ Tắt email thông báo: https://…/settings
 - Dòng "Mở lúc" chỉ có khi bài chưa mở, dòng "Hạn nộp" chỉ có khi bài có hạn.
 - Điểm viết theo kiểu Việt Nam và có thể âm, ví dụ `-1,5/10`.
 - Dòng joinkey chỉ có khi bài bật joinkey. Bài có safekey thì thư ghi "cần mã khóa do giảng viên cung cấp".
-- Liên kết không tự đăng nhập. Người nhận email kết quả chuyển tiếp không mở được bài làm. Joinkey thì khác: ai có mã trước cũng dùng được, nên thư nhắc đừng chia sẻ.
+- Liên kết không tự đăng nhập. Người nhận email báo điểm chuyển tiếp không mở được bài làm. Joinkey thì khác: ai có mã trước cũng dùng được, nên thư nhắc đừng chia sẻ.
 
 ## Mời làm bài
 
@@ -100,7 +123,7 @@ Quy tắc:
 4. "Đã nộp" được nhận ra bằng joinkey đã dùng, hoặc bằng tài khoản Google trùng email được mời. Khách làm bài không có joinkey thì không nhận ra được, nên thư nhắc có dòng bỏ qua.
 5. Tối đa 200 người cho mỗi bài. Lecturer chỉ mời được cho bài của mình.
 6. Thư mời không cấp quyền: ai có link vẫn làm được bài theo các tùy chọn của bài.
-7. Link làm bài chứa mã bài kiểm tra (`exams.code`) tại lúc gửi. Nếu Lecturer đổi mã, link trong thư đã gửi hết tác dụng. Thư nhắc hoặc thư gửi lại sẽ mang mã mới. Email kết quả dẫn tới lượt làm nên không bị ảnh hưởng.
+7. Link làm bài chứa mã bài kiểm tra (`exams.code`) tại lúc gửi. Nếu Lecturer đổi mã, link trong thư đã gửi hết tác dụng. Thư nhắc hoặc thư gửi lại sẽ mang mã mới. Email báo điểm dẫn tới lượt làm nên không bị ảnh hưởng.
 
 "Đã mời" nghĩa là Gmail đã nhận thư để gửi. Địa chỉ không tồn tại thì thư báo lỗi về hộp thư Gmail của trang, chưa hiện trên danh sách.
 
@@ -134,10 +157,10 @@ flowchart LR
   M --> N[Learner, Lecturer, người được mời]
 ```
 
-1. **Chốt bài quá giờ.** Nộp những bài đã hết giờ mà học sinh đã đóng trang, bằng đúng hàm nộp bài của server. Không có bước này thì các bài đó không bao giờ có email kết quả.
-2. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng. Thứ tự ưu tiên: thư nhắc, thư mời, tổng kết, kết quả.
+1. **Chốt bài quá giờ.** Nộp những bài đã hết giờ mà học sinh đã đóng trang, bằng đúng hàm nộp bài của server. Không có bước này thì các bài đó không bao giờ có email báo điểm.
+2. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng. Thứ tự ưu tiên: thư nhắc, thư mời, tổng kết, báo điểm.
 3. **Gửi.** Mỗi email tối đa 10 giây.
-4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận thì ghi log và gửi email tiếp theo, không thử lại, để một địa chỉ sai không chặn cả hàng. Email kết quả quá 2 ngày chưa gửi được thì bỏ.
+4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận thì ghi log và gửi email tiếp theo, không thử lại, để một địa chỉ sai không chặn cả hàng. Email báo điểm quá 2 ngày kể từ lúc công bố mà chưa gửi được thì bỏ.
 5. Lặp lại bước 2 đến 4 cho tới khi hết việc hoặc đã chạy 1 phút.
 
 Nếu server tắt đúng lúc đang gửi, email đó có thể mất. Chấp nhận được: kết quả luôn có trên trang, thư mời thì Lecturer gửi lại được.
@@ -146,26 +169,27 @@ Email tổng kết đếm các bài nộp từ lần tổng kết trước tới
 
 ### Hạn mức
 
-- Tối đa 400 thư mời, thư nhắc và email kết quả cộng lại trong 24 giờ, chừa phần còn lại của 500 cho email tổng kết. Phần vượt chờ lượt sau.
+- Tối đa 400 thư mời, thư nhắc và email báo điểm cộng lại trong 24 giờ, chừa phần còn lại của 500 cho email tổng kết. Phần vượt chờ lượt sau.
 - Mời 200 người tốn 200 email, và nhắc cả 200 người tốn thêm 200. Mời nhiều lớp cùng ngày thì một phần thư sẽ tới hôm sau.
 - Thư mời gửi tới người chưa từng liên lạc dễ bị coi là thư rác hơn các loại khác. Nên dặn học sinh kiểm tra mục thư rác, và gửi thử một lớp trước.
-- Tối đa 10 email kết quả trong 24 giờ cho mỗi Learner, để một người làm lại nhiều lần không dùng hết hạn mức chung.
+- Bài ẩn điểm tới khi hết hạn thì cả lớp có email cùng lúc. Lớp đông hơn phần hạn mức còn lại sẽ nhận dần trong hôm sau.
+- Tối đa 10 email báo điểm trong 24 giờ cho mỗi Learner, để một người làm lại nhiều lần không dùng hết hạn mức chung.
 
 ### Lịch chạy
 
-Dùng [Vercel Schedules](https://vercel.com/docs/schedules/limits). Gói Hobby cho chạy mỗi 15 phút và 5.000 lượt mỗi tháng, ở đây dùng khoảng 3.000. Tính năng này còn beta. Vercel Cron Jobs loại cũ trên Hobby [chỉ chạy một lần mỗi ngày](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), nên nếu phải quay về cách đó thì email kết quả sẽ tới vào sáng hôm sau.
+Dùng [Vercel Schedules](https://vercel.com/docs/schedules/limits). Gói Hobby cho chạy mỗi 15 phút và 5.000 lượt mỗi tháng, ở đây dùng khoảng 3.000. Tính năng này còn beta. Vercel Cron Jobs loại cũ trên Hobby [chỉ chạy một lần mỗi ngày](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing), nên nếu phải quay về cách đó thì email báo điểm sẽ tới vào sáng hôm sau.
 
 `POST /api/jobs/emails` kiểm tra `Authorization: Bearer <CRON_SECRET>`, thiếu hoặc sai thì trả `401`. Nếu server Go chạy ở nơi khác, dịch vụ hẹn giờ nào gọi được địa chỉ này cũng dùng được. Vercel chặn cổng SMTP 25 nhưng [cho dùng 465](https://vercel.com/kb/guide/serverless-functions-and-smtp).
 
 ## Tắt thông báo
 
-Trong menu tài khoản có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email kết quả và tổng kết có liên kết tới công tắc đó.
+Trong menu tài khoản có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email báo điểm và tổng kết có liên kết tới công tắc đó.
 
 Người được mời có thể chưa có tài khoản, nên thư mời và thư nhắc có liên kết riêng `/invitations/<id>/decline`. Trang này có một nút xác nhận, vì phần mềm quét thư hay tự mở liên kết. Xác nhận xong thì người đó không nhận thư mời và thư nhắc nào nữa từ Lecturer này.
 
 ## Dữ liệu cần thêm
 
-Tất cả đã có trong PR 1. Ba cột: `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất) và `attempts.result_emailed_at`.
+Các bảng nằm ở PR 1. Phần email dùng `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất), `attempts.result_emailed_at`, `exams.show_score` và `exams.email_scores`.
 
 Bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối. Các câu lệnh tìm email cần gửi nằm ở [email-design.sql](email-design.sql).
 
@@ -199,15 +223,15 @@ Làm một lần, khi bắt đầu viết code gửi email.
 | Lúc gửi | việc chạy mỗi 15 phút | gửi ngay khi nộp: nhanh hơn, nhưng người nộp phải chờ Gmail, và cả lớp nộp cùng lúc sẽ mở hàng chục kết nối |
 | Ghi nhận đã gửi | cột giờ gửi ngay trên lời mời, bài làm và tài khoản | bảng hàng đợi email riêng: thêm một nơi phải giữ khớp với dữ liệu thật |
 | Người nhận thư mời | danh sách email cho từng bài | lớp học có danh sách cố định: tiện hơn khi mời lặp lại, nhưng cần thêm bảng và màn hình quản lý lớp |
-| Tắt email | một công tắc chung | công tắc cho từng loại: chưa cần khi mới có bốn loại email |
+| Tắt email | một công tắc chung | công tắc cho từng loại: chưa cần khi mới có bốn loại email, và Lecturer đã tắt được email báo điểm theo từng bài |
 
 ## Đã kiểm tra
 
-Chạy bằng code nháp:
+Chạy bằng code nháp, các câu lệnh SQL trên Postgres 16 tạm thời:
 
-- **Postgres 16 tạm thời với bản đầu của PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại.
-- **Thư mời và thư nhắc, trên bản mới của PR 1:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
-- **Tổng kết, trên bản mới của PR 1:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
+- **Thư mời và thư nhắc:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
+- **Báo điểm:** điểm còn ẩn thì không gửi, bài đóng rồi mới gửi. Ba lượt của một người gộp vào một email, kể cả khi bốn lượt chạy cùng lúc. Bài tắt email báo điểm, bài làm của khách và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng.
+- **Tổng kết:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
 
 Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. Bước chốt bài quá giờ cũng chưa chạy thử, vì hàm nộp bài chưa được viết.

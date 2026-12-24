@@ -2,28 +2,40 @@
 
 ---------- Số email đã gửi trong 24 giờ, từ 400 thì dừng lượt chạy ----------
 
-select (select count(*) from public.attempts where result_emailed_at > now() - interval '1 day')
+select (select count(distinct (learner_id, exam_id, result_emailed_at)) from public.attempts
+        where result_emailed_at > now() - interval '1 day')
      + (select count(*) from public.invitations where invited_at > now() - interval '1 day')
      + (select count(*) from public.invitations where reminded_at > now() - interval '1 day');
 
----------- Nhận một email kết quả để gửi ----------
+---------- Nhận một email điểm để gửi ----------
 
-with next as (
-  select a.id
+-- Chọn một Learner có điểm đã công bố ở một bài, rồi gộp mọi lượt chưa báo của người đó ở bài đó
+-- vào một email. Khóa dòng của Learner để hai lượt chạy không tách thành hai email.
+with released as (
+  select a.id, a.learner_id, a.exam_id,
+         case e.show_score when 'after_close' then greatest(a.submitted_at, e.closes_at)
+                           else a.submitted_at end as released_at
   from public.attempts a
-  join public.users u on u.id = a.learner_id
-  where a.submitted_at > now() - interval '2 days'
-    and a.result_emailed_at is null
+  join public.exams e on e.id = a.exam_id
+  where a.submitted_at is not null and a.result_emailed_at is null and e.email_scores
+), next as (
+  select r.learner_id, r.exam_id
+  from released r
+  join public.users u on u.id = r.learner_id
+  where r.released_at <= now() and r.released_at > now() - interval '2 days'
     and u.email_notifications
-    and (select count(*) from public.attempts
+    and (select count(distinct (exam_id, result_emailed_at)) from public.attempts
          where learner_id = u.id and result_emailed_at > now() - interval '1 day') < 10
-  order by a.submitted_at
+  order by r.released_at
   limit 1
-  for update of a skip locked
+  for update of u skip locked
 )
 update public.attempts a set result_emailed_at = now()
-from next where a.id = next.id
-returning a.id;
+from next, released r
+where r.id = a.id and r.learner_id = next.learner_id and r.exam_id = next.exam_id
+  and r.released_at <= now() and r.released_at > now() - interval '2 days'
+  and a.result_emailed_at is null
+returning a.id, a.exam_id, a.learner_id, a.submitted_at, a.score, a.max_score;
 
 ---------- Nhận một thư mời để gửi ----------
 
