@@ -1,11 +1,11 @@
 -- Bản thiết kế, chưa phải migration. Giải thích ở docs/email-design.md, các bảng ở docs/data-model.sql (PR 1).
 
----------- Số email đã gửi trong 24 giờ, từ 400 thì dừng lượt chạy ----------
+---------- Số email đã gửi trong 24 giờ, từ 400 thì chỉ còn gửi email tổng kết ----------
 
-select (select count(distinct (learner_id, exam_id, result_emailed_at)) from public.attempts
-        where result_emailed_at > now() - interval '1 day')
-     + (select count(*) from public.invitations where invited_at > now() - interval '1 day')
-     + (select count(*) from public.invitations where reminded_at > now() - interval '1 day');
+select count(*) from public.sent_emails where sent_at > now() - interval '1 day';
+
+-- Dọn sổ, chạy đầu mỗi lượt.
+delete from public.sent_emails where sent_at < now() - interval '2 days';
 
 ---------- Nhận một email điểm để gửi ----------
 
@@ -24,11 +24,13 @@ with released as (
   join public.users u on u.id = r.learner_id
   where r.released_at <= now() and r.released_at > now() - interval '2 days'
     and u.email_notifications
-    and (select count(distinct (exam_id, result_emailed_at)) from public.attempts
-         where learner_id = u.id and result_emailed_at > now() - interval '1 day') < 10
+    and (select count(*) from public.sent_emails
+         where user_id = u.id and kind = 'score' and sent_at > now() - interval '1 day') < 10
   order by r.released_at
   limit 1
   for update of u skip locked
+), logged as (
+  insert into public.sent_emails (user_id, kind) select learner_id, 'score' from next
 )
 update public.attempts a set result_emailed_at = now()
 from next, released r
@@ -40,7 +42,7 @@ returning a.id, a.exam_id, a.learner_id, a.submitted_at, a.score, a.max_score;
 ---------- Nhận một thư mời để gửi ----------
 
 with next as (
-  select i.id
+  select i.id, e.owner_id
   from public.invitations i
   join public.exams e on e.id = i.exam_id
   where i.invited_at is null
@@ -49,9 +51,13 @@ with next as (
                     where lower(u.email) = i.email and not u.email_notifications)
     and not exists (select 1 from public.invitations d join public.exams de on de.id = d.exam_id
                     where d.email = i.email and d.declined_at is not null and de.owner_id = e.owner_id)
+    and (select count(*) from public.sent_emails
+         where user_id = e.owner_id and kind = 'invite' and sent_at > now() - interval '1 day') < 100
   order by i.created_at
   limit 1
   for update of i skip locked
+), logged as (
+  insert into public.sent_emails (user_id, kind) select owner_id, 'invite' from next
 )
 update public.invitations i set invited_at = now()
 from next where i.id = next.id
@@ -60,7 +66,7 @@ returning i.id, i.email;
 ---------- Nhận một thư nhắc để gửi ----------
 
 with next as (
-  select i.id
+  select i.id, e.owner_id
   from public.invitations i
   join public.exams e on e.id = i.exam_id
   where i.reminded_at is null
@@ -81,6 +87,8 @@ with next as (
   order by e.closes_at
   limit 1
   for update of i skip locked
+), logged as (
+  insert into public.sent_emails (user_id, kind) select owner_id, 'remind' from next
 )
 update public.invitations i set reminded_at = now()
 from next where i.id = next.id

@@ -121,7 +121,7 @@ Quy tắc:
 2. Nếu bài bật joinkey, mỗi người được tạo một mã khi thư được gửi. Muốn cho thêm lượt thì Lecturer phát thêm mã như bình thường.
 3. Thư nhắc không gửi nếu thư mời mới đi chưa đủ 12 giờ, hoặc bài không có hạn.
 4. "Đã nộp" được nhận ra bằng joinkey đã dùng, hoặc bằng tài khoản Google trùng email được mời. Khách làm bài không có joinkey thì không nhận ra được, nên thư nhắc có dòng bỏ qua.
-5. Tối đa 200 người cho mỗi bài. Lecturer chỉ mời được cho bài của mình.
+5. Tối đa 200 người cho mỗi bài, và 100 thư mời trong 24 giờ cho mỗi Lecturer. Phần vượt chờ hôm sau, trang báo trước cho Lecturer. Lecturer chỉ mời được cho bài của mình.
 6. Thư mời không cấp quyền: ai có link vẫn làm được bài theo các tùy chọn của bài.
 7. Link làm bài chứa mã bài kiểm tra (`exams.code`) tại lúc gửi. Nếu Lecturer đổi mã, link trong thư đã gửi hết tác dụng. Thư nhắc hoặc thư gửi lại sẽ mang mã mới. Email báo điểm dẫn tới lượt làm nên không bị ảnh hưởng.
 
@@ -170,7 +170,9 @@ Email tổng kết đếm các bài nộp từ lần tổng kết trước tới
 ### Hạn mức
 
 - Tối đa 400 thư mời, thư nhắc và email báo điểm cộng lại trong 24 giờ, chừa phần còn lại của 500 cho email tổng kết. Phần vượt chờ lượt sau.
-- Mời 200 người tốn 200 email, và nhắc cả 200 người tốn thêm 200. Mời nhiều lớp cùng ngày thì một phần thư sẽ tới hôm sau.
+- Hiện ai cũng tự đăng ký làm Lecturer được, nên mỗi Lecturer chỉ gửi được 100 thư mời trong 24 giờ. Không có giới hạn này thì một người có thể dùng trang để gửi thư rác, làm hết hạn mức chung hoặc khiến Google khóa tài khoản.
+- Mỗi email được ghi một dòng vào `sent_emails` khi bắt đầu gửi, và mọi hạn mức đếm theo sổ này. Xóa lời mời, xóa bài hay bấm gửi lại không làm mới hạn mức. Sổ không chứa địa chỉ hay nội dung, dòng cũ hơn 2 ngày bị xóa.
+- Tên Lecturer và tên bài trong thư bị cắt còn 100 ký tự và bỏ xuống dòng, để khó chèn nội dung quảng cáo vào thư mời.
 - Thư mời gửi tới người chưa từng liên lạc dễ bị coi là thư rác hơn các loại khác. Nên dặn học sinh kiểm tra mục thư rác, và gửi thử một lớp trước.
 - Bài ẩn điểm tới khi hết hạn thì cả lớp có email cùng lúc. Lớp đông hơn phần hạn mức còn lại sẽ nhận dần trong hôm sau.
 - Tối đa 10 email báo điểm trong 24 giờ cho mỗi Learner, để một người làm lại nhiều lần không dùng hết hạn mức chung.
@@ -189,7 +191,7 @@ Người được mời có thể chưa có tài khoản, nên thư mời và th
 
 ## Dữ liệu cần thêm
 
-Các bảng nằm ở PR 1. Phần email dùng `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất), `attempts.result_emailed_at`, `exams.show_score` và `exams.email_scores`.
+Các bảng nằm ở PR 1. Phần email dùng `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất), `attempts.result_emailed_at`, `exams.show_score`, `exams.email_scores` và bảng `sent_emails`.
 
 Bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối. Các câu lệnh tìm email cần gửi nằm ở [email-design.sql](email-design.sql).
 
@@ -230,6 +232,7 @@ Làm một lần, khi bắt đầu viết code gửi email.
 Chạy bằng code nháp, các câu lệnh SQL trên Postgres 16 tạm thời:
 
 - **Thư mời và thư nhắc:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
+- **Hạn mức:** Lecturer thứ nhất dừng ở 100 thư mời, xóa lời mời rồi mời lại không gửi thêm được, còn Lecturer khác vẫn gửi được.
 - **Báo điểm:** điểm còn ẩn thì không gửi, bài đóng rồi mới gửi. Ba lượt của một người gộp vào một email, kể cả khi bốn lượt chạy cùng lúc. Bài tắt email báo điểm, bài làm của khách và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng.
 - **Tổng kết:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
