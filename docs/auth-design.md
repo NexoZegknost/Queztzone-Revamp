@@ -6,12 +6,11 @@ Trạng thái: **chờ duyệt**. Các bảng nằm ở `docs/data-model.sql` (P
 
 - Đăng nhập bằng Google, không có mật khẩu riêng.
 - Hai quyền: Lecturer và Learner.
-- Learner có thể là khách, không cần đăng nhập, nhưng phải ghi danh ở mỗi lần làm bài.
+- Learner có thể là khách, không cần đăng nhập, nhưng phải ghi danh bằng họ tên ở mỗi lần làm bài.
 
 ### Giả định cần xác nhận
 
 - Tài khoản mới là Learner. Lecturer là những email bạn liệt kê sẵn.
-- Khách ghi danh bằng họ tên.
 - Learner đã đăng nhập không phải ghi danh lại, bài làm lấy tên từ tài khoản.
 
 ## Ai làm được gì
