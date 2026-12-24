@@ -91,10 +91,11 @@ flowchart LR
   M --> N[Learner, Lecturer]
 ```
 
-1. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng.
-2. **Gửi.** Mỗi email tối đa 10 giây.
-3. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Email kết quả quá 2 ngày chưa gửi được thì bỏ.
-4. Lặp lại cho tới khi hết việc hoặc đã chạy 1 phút.
+1. **Chốt bài quá giờ.** Nộp những bài đã hết giờ mà học sinh đã đóng trang, bằng đúng hàm nộp bài của server. Không có bước này thì các bài đó không bao giờ có email kết quả.
+2. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng.
+3. **Gửi.** Mỗi email tối đa 10 giây.
+4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Email kết quả quá 2 ngày chưa gửi được thì bỏ.
+5. Lặp lại bước 2 đến 4 cho tới khi hết việc hoặc đã chạy 1 phút.
 
 Nếu server tắt đúng lúc đang gửi, email đó có thể mất. Chấp nhận được, vì kết quả luôn có trên trang và mất một email tốt hơn gửi hai lần.
 
@@ -117,7 +118,7 @@ Trong menu tài khoản có một công tắc "Nhận email thông báo", mặc 
 
 ## Dữ liệu cần thêm
 
-Ba cột, không có bảng mới:
+Ba cột, không có bảng mới. PR 1 đã có sẵn ba cột này:
 
 ```sql
 alter table public.users
@@ -186,7 +187,7 @@ Làm một lần, khi bắt đầu viết code gửi email.
 
 Chạy bằng code nháp:
 
-- **Postgres 16 tạm thời với cấu trúc bảng ở PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại.
+- **Postgres 16 tạm thời với bản đầu của PR 1:** tám lượt chạy cùng lúc nhận tám bài khác nhau. Bài của khách, bài chưa nộp và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng. Tổng kết đếm đúng và lần thứ hai không gửi lại. Với bản mới của PR 1 (có ngân hàng câu hỏi), các câu lệnh vẫn chạy được, mới thử trên bảng trống.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
 
-Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. PR 1 đang được làm lại cho ngân hàng câu hỏi, nên câu lệnh trên có thể phải chỉnh theo tên bảng mới.
+Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. Bước chốt bài quá giờ cũng chưa chạy thử, vì hàm nộp bài chưa được viết.
