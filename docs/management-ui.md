@@ -57,7 +57,12 @@ Danh sách lọc theo trạng thái Đang mở, Sắp mở, Đã đóng, Nháp, 
 
 ### Lượt làm
 
-Người làm, điểm, thời gian đã làm, trạng thái. Với người đang làm có nút **Thêm giờ**, dùng khi gặp sự cố. Nút này là đề xuất đi cùng phần tự động lưu bài. Nó cần chỗ lưu số phút thêm và quy tắc cho bài đã tới giờ đóng, hai điều chưa có trong PR 1, nên chỉ dựng sau khi PR 1 bổ sung.
+Người làm, điểm, thời gian đã làm, trạng thái. Với người đang làm:
+
+- **Thêm giờ:** thêm số phút cho riêng người đó khi gặp sự cố, kể cả khi vượt giờ đóng bài (`extra_minutes`).
+- **Mã làm tiếp** của khách, để đọc lại cho người bị mất mã khi đổi trình duyệt.
+
+Lượt nào từng bị mở trên thiết bị thứ hai trong lúc thiết bị kia đang làm thì hiện số lần (`device_conflicts`).
 
 ### Mã làm bài
 
