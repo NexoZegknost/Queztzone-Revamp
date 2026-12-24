@@ -1,0 +1,13 @@
+﻿Loại,Chương,Mức độ,Nhóm,Đề bài,Hình ảnh,A,B,C,D,E,F,G,H,I,J,Đáp án,Cách chấm,Số chữ số,Giải thích,Không trộn
+TN,Hàm số,1,,Hàm số $y = x^2$ đồng biến trên khoảng nào?,,$(-\infty; 0)$,$(0; +\infty)$,$(-1; 1)$,$(-\infty; +\infty)$,,,,,,,B,,,"Ta có $y' = 2x$, dương khi $x > 0$.",
+TN,Hàm số,2,,Những số nào là nghiệm của $x^2 - 5x + 6 = 0$?,,$1$,$2$,$3$,$6$,,,,,,,"B, C",,,$x^2 - 5x + 6 = (x - 2)(x - 3)$.,
+ĐS,Hàm số,3,,Cho hàm số $y = x^3 - 3x$. Xét các khẳng định sau.,,Hàm số có hai điểm cực trị.,Hàm số đồng biến trên $(-1; 1)$.,Đồ thị đi qua gốc tọa độ.,Giá trị cực đại bằng $2$.,,,,,,,ĐSĐĐ,,,$y' = 3x^2 - 3$ bằng $0$ khi $x = \pm 1$.,
+TLN,Hàm số,2,,Tính $\sqrt{2}$. Làm tròn đến 3 chữ số sau dấu phẩy.,,,,,,,,,,,,"1,41421356",Chính xác,3,,
+TLN,Hàm số,1,,"Tìm $x$, biết $2x = 8$.",,,,,,,,,,,,4,Tự do,,,
+Nhóm,Thống kê,2,Bảng điểm,"Bảng dưới đây ghi điểm kiểm tra của một lớp.
+
+| Điểm | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- |
+| Số học sinh | 5 | 12 | 15 | 8 |",,,,,,,,,,,,,,,,
+TLN,,,Bảng điểm,Lớp có bao nhiêu học sinh?,,,,,,,,,,,,40,Tự do,,$5 + 12 + 15 + 8 = 40$.,
+TN,,,Bảng điểm,Điểm nào xuất hiện nhiều nhất?,,$6$,$7$,$8$,$9$,,,,,,,C,,,,
