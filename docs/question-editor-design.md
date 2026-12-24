@@ -2,12 +2,14 @@
 
 Trạng thái: chờ duyệt. Bản mẫu bấm thử: <https://claude.ai/artifact/6tsEe5VxogrpTo545y2SWF>
 
-Phạm vi: giáo viên soạn các câu trắc nghiệm của một đề. Danh sách đề, đăng nhập, cài đặt đề (thời gian, hạn nộp) và phát hành không nằm ở đây. Định dạng nội dung và cách lưu ảnh theo thiết kế dữ liệu, màu, chữ và kiểu đáp án theo `docs/ui-design.md` (PR 3).
+Phạm vi: giáo viên soạn từng câu trắc nghiệm trong ngân hàng câu hỏi. Danh sách ngân hàng, gói câu hỏi, bài kiểm tra và đăng nhập không nằm ở đây. Định dạng nội dung và cách lưu ảnh theo thiết kế dữ liệu, màu, chữ và kiểu đáp án theo `docs/ui-design.md` (PR 3).
 
 ## Màn hình
 
-- **Khung trang** rút gọn như màn hình làm bài, không có menu trái: logo, tên đề, nút đổi nền, nút "Lưu đề".
-- **Dải số câu** ở trên: chuyển câu, thêm câu. Viền nét đứt là câu chưa soạn xong.
+- **Khung trang** rút gọn như màn hình làm bài, không có menu trái: logo, nút đổi nền, nút "Lưu câu hỏi".
+- **Chuyển câu:** nút câu trước, câu sau và thêm câu. Muốn tìm hoặc lọc thì dùng danh sách ngân hàng.
+- **ID** của câu hiện cạnh tiêu đề. Câu mới có ID sau lần lưu đầu tiên, bản nhân đôi có ID riêng.
+- **Chương** chọn từ danh sách của giáo viên, thêm chương mới ngay tại chỗ; gõ trùng tên thì dùng lại chương cũ. **Mức độ** gồm Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao. Cả hai không bắt buộc, và câu mới lấy theo câu đang mở.
 - **Cột soạn:** đề bài, các phương án (2 đến 6), lời giải, điểm. Bấm vào chữ cái của phương án để chọn đáp án đúng.
 - **Cột xem trước:** cập nhật ngay khi gõ, đúng như học sinh sẽ thấy. Trên điện thoại, cột này nằm dưới cột soạn.
 - Mỗi ô (đề bài, từng phương án, lời giải) có ba nút: **Công thức**, **Bảng**, **Hình ảnh**. Khung soạn mở ngay dưới ô đó.
@@ -36,9 +38,9 @@ Phạm vi: giáo viên soạn các câu trắc nghiệm của một đề. Danh 
 
 ## Quy tắc
 
-- Đề còn thiếu vẫn lưu được dưới dạng nháp. Một câu soạn xong khi có đề bài, không còn phương án trống, đã chọn đáp án đúng, điểm lớn hơn 0 và không có công thức lỗi. Phát hành cần mọi câu đã soạn xong.
+- Câu còn thiếu vẫn lưu được dưới dạng nháp nhưng không được bốc vào bài kiểm tra. Một câu soạn xong khi có đề bài, không còn phương án trống, đã chọn đáp án đúng, điểm lớn hơn 0 và không có công thức lỗi.
+- Bài kiểm tra có thể trộn đáp án, nên chữ cái A, B, C, D không cố định. Phương án hay lời giải nhắc tới chữ cái ("cả A và B", "đáp án C") hoặc vị trí ("các đáp án trên") thì có cảnh báo, nhưng vẫn lưu được.
 - Xóa câu có nút hoàn tác, không hỏi lại.
-- Khi đề đã có bài làm, chỉ đáp án đúng và lời giải còn sửa được. Các ô khác bị khóa, kèm nút nhân bản đề.
 
 ## Khi dựng
 
@@ -48,7 +50,11 @@ Phạm vi: giáo viên soạn các câu trắc nghiệm của một đề. Danh 
 
 ## Chưa làm
 
-Bàn phím công thức kiểu gõ trực tiếp (WYSIWYG), gộp ô, căn lề từng cột, kéo thả đổi thứ tự câu, nhập đề từ Word. Thêm khi cần.
+Bàn phím công thức kiểu gõ trực tiếp (WYSIWYG), gộp ô, căn lề từng cột, nhập đề từ Word. Thêm khi cần.
+
+## Chờ thiết kế dữ liệu
+
+Dạng của ID, điểm đặt ở câu hỏi hay ở bài kiểm tra, và cách sửa hoặc xóa câu đã có người làm. Bản mẫu đang để ID là số và điểm ở câu hỏi. Tên bốn mức độ là giả định, cần bạn xác nhận.
 
 ## Đã kiểm tra
 
