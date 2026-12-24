@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-be-vietnam-pro);
+  --font-paper: var(--font-tinos), "Times New Roman", serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -22,7 +22,13 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-notice: var(--notice);
+  --color-notice-border: var(--notice-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -50,78 +56,184 @@
 
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --background: #f5f6fc;
+  --foreground: #17183b;
+  --card: #ffffff;
+  --card-foreground: #17183b;
+  --popover: #ffffff;
+  --popover-foreground: #17183b;
+  --primary: #4648e0;
+  --primary-foreground: #ffffff;
+  --secondary: #e6e8f7;
+  --secondary-foreground: #17183b;
+  --muted: #e6e8f7;
+  --muted-foreground: #5a5f7d;
+  --accent: #e7e8ff;
+  --accent-foreground: #17183b;
+  --destructive: #b3243a;
+  --border: #d9dcee;
+  --input: #8287a8;
+  --ring: #4144d6;
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: #f5f6fc;
+  --sidebar-foreground: #17183b;
+  --sidebar-primary: #4648e0;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e6e8f7;
+  --sidebar-accent-foreground: #4144d6;
+  --sidebar-border: #d9dcee;
+  --sidebar-ring: #4144d6;
+  --success: #0b6b4e;
+  --success-muted: #dcf5ea;
+  --destructive-muted: #fde8ea;
+  --highlight: #ffe27a;
+  --highlight-foreground: #17183b;
+  --notice: #fff1cc;
+  --notice-border: #c98a12;
+  color-scheme: light;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --background: #0b0a26;
+  --foreground: #f3f4ff;
+  --card: #1d1e3e;
+  --card-foreground: #f3f4ff;
+  --popover: #1d1e3e;
+  --popover-foreground: #f3f4ff;
+  --primary: #5257f5;
+  --primary-foreground: #ffffff;
+  --secondary: #34365b;
+  --secondary-foreground: #f3f4ff;
+  --muted: #34365b;
+  --muted-foreground: #b2b6d6;
+  --accent: #2d2f68;
+  --accent-foreground: #f3f4ff;
+  --destructive: #ffa3ad;
+  --border: #444772;
+  --input: #7d82a8;
+  --ring: #b0b5ff;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: #0b0a26;
+  --sidebar-foreground: #f3f4ff;
+  --sidebar-primary: #5257f5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #34365b;
+  --sidebar-accent-foreground: #b0b5ff;
+  --sidebar-border: #444772;
+  --sidebar-ring: #b0b5ff;
+  --success: #6fe0b0;
+  --success-muted: #12382f;
+  --destructive-muted: #47202f;
+  --highlight: #6b5710;
+  --highlight-foreground: #fff7d6;
+  --notice: #3a2f12;
+  --notice-border: #c2922f;
+  color-scheme: dark;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background font-sans text-foreground;
   }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+::highlight(marked) {
+  background-color: var(--highlight);
+  color: var(--highlight-foreground);
+}
+
+/* Đề giấy luôn là giấy trắng chữ đen, ở cả hai giao diện. */
+.paper {
+  --card: #ffffff;
+  --foreground: #141414;
+  --muted-foreground: #4a4a4a;
+  --border: #6b6b6b;
+  --secondary: #efefef;
+  --ring: #141414;
+  --destructive: #b3243a;
+  --highlight: #ffe27a;
+  --highlight-foreground: #141414;
+  color-scheme: light;
+  background: #ffffff;
+  color: #141414;
+}
+
+.content {
+  overflow-wrap: break-word;
+}
+.content > * + * {
+  margin-top: 0.75rem;
+}
+.content :is(ul, ol) {
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+.content ol {
+  list-style: decimal;
+}
+.content a {
+  text-decoration: underline;
+}
+.content .katex {
+  font-size: 1.1em;
+}
+.content .katex-display {
+  overflow: auto hidden;
+  margin: 0.75rem 0;
+  padding: 0.25rem 0;
+}
+.content table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.95em;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.content :is(th, td) {
+  padding: 0.6rem 0.75rem;
+}
+.content th {
+  background: var(--secondary);
+  font-weight: 600;
+}
+.content td {
+  border-top: 1px solid var(--border);
+}
+.content tr > :first-child {
+  position: sticky;
+  left: 0;
+}
+.content td:first-child {
+  background: var(--card);
+  font-weight: 600;
+}
+.paper .content :is(th, td) + :is(th, td) {
+  border-left: 1px solid var(--border);
+}
+
+/* Đo độ rộng tự nhiên của các đáp án, xem choices.tsx. */
+.measuring > * {
+  width: max-content;
+  max-width: none;
+}
+.measuring .content,
+.measuring .content * {
+  white-space: nowrap;
 }

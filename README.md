@@ -2,18 +2,20 @@
 
 Trang web làm bài tập trực tuyến với nhiều dạng câu hỏi, bắt đầu từ trắc nghiệm.
 
-Công nghệ: Next.js, TypeScript, Tailwind CSS, shadcn/ui.
+Công nghệ: Next.js, TypeScript, Tailwind CSS, shadcn/ui, Go, Postgres.
 
 ## Chạy ở máy
 
-Cần Node.js 22.
+Chạy backend trước theo [backend/README.md](backend/README.md), rồi chạy giao diện. Cần Node.js 22.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Mở http://localhost:3000.
+Mở http://localhost:3000. Hai bài mẫu có mã `EX-MAUTHU234567` và `EX-MAUGAY234567` (mã khóa `1234`).
+
+Backend không nằm ở `http://localhost:8080` thì đặt biến môi trường `BACKEND_URL` khi build và khi chạy.
 
 ## Kiểm tra
 
