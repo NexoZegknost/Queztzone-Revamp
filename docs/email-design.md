@@ -31,9 +31,10 @@ Khi tạo hoặc sửa bài kiểm tra, cạnh phần công bố điểm có cô
 | Công bố điểm (`exams.show_score`) | Email báo điểm |
 |---|---|
 | ngay sau khi nộp | sau khi nộp |
-| ẩn cho tới khi hết hạn | sau giờ đóng bài, không gửi và không nhắc gì tới điểm trước đó |
+| ẩn cho tới khi hết hạn | sau khi bài đóng và không còn ai đang làm, kể cả người được cộng giờ |
 
-- Giờ đóng được đọc lúc gửi, nên Lecturer dời hạn thì email cũng dời theo.
+- Việc bài đã kết thúc hay chưa do hàm `exam_finished` ở PR 1 trả lời ngay lúc gửi, nên Lecturer dời hạn thì email cũng dời theo.
+- Lượt luyện lại câu sai không gửi email và không tính vào tổng kết.
 - Nhiều lượt chưa báo của một Learner ở cùng một bài được gộp vào một email. Nhờ vậy, bài cho làm nhiều lần không gửi hàng loạt email lúc hết hạn.
 - Learner đã tắt email trong tài khoản thì không nhận, dù bài có bật.
 - Lecturer vẫn thấy điểm và nhận email tổng kết như thường.
@@ -160,7 +161,7 @@ flowchart LR
 1. **Chốt bài quá giờ.** Nộp những bài đã hết giờ mà học sinh đã đóng trang, bằng đúng hàm nộp bài của server. Không có bước này thì các bài đó không bao giờ có email báo điểm.
 2. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng. Thứ tự ưu tiên: thư nhắc, thư mời, tổng kết, báo điểm.
 3. **Gửi.** Mỗi email tối đa 10 giây.
-4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận thì ghi log và gửi email tiếp theo, không thử lại, để một địa chỉ sai không chặn cả hàng. Email báo điểm quá 2 ngày kể từ lúc công bố mà chưa gửi được thì bỏ.
+4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận thì ghi log và gửi email tiếp theo, không thử lại, để một địa chỉ sai không chặn cả hàng. Email báo điểm quá 2 ngày kể từ lúc công bố (giờ nộp, hoặc giờ đóng bài nếu điểm bị ẩn) mà chưa gửi được thì bỏ.
 5. Lặp lại bước 2 đến 4 cho tới khi hết việc hoặc đã chạy 1 phút.
 
 Nếu server tắt đúng lúc đang gửi, email đó có thể mất. Chấp nhận được: kết quả luôn có trên trang, thư mời thì Lecturer gửi lại được.
@@ -233,8 +234,8 @@ Chạy bằng code nháp, các câu lệnh SQL trên Postgres 16 tạm thời:
 
 - **Thư mời và thư nhắc:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
 - **Hạn mức:** Lecturer thứ nhất dừng ở 100 thư mời, xóa lời mời rồi mời lại không gửi thêm được, còn Lecturer khác vẫn gửi được.
-- **Báo điểm:** điểm còn ẩn thì không gửi, bài đóng rồi mới gửi. Ba lượt của một người gộp vào một email, kể cả khi bốn lượt chạy cùng lúc. Bài tắt email báo điểm, bài làm của khách và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng.
-- **Tổng kết:** trước 7 giờ sáng không gửi, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
+- **Báo điểm:** điểm còn ẩn thì không gửi. Bài đã đóng mà còn người được cộng giờ đang làm thì vẫn chờ, xong mới gửi. Lượt luyện lại câu sai không gửi. Ba lượt của một người gộp vào một email, kể cả khi bốn lượt chạy cùng lúc. Bài tắt email báo điểm, bài làm của khách và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng.
+- **Tổng kết:** trước 7 giờ sáng không gửi, lượt luyện lại không được đếm, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
 - **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
 
 Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. Bước chốt bài quá giờ cũng chưa chạy thử, vì hàm nộp bài chưa được viết.

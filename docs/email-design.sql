@@ -17,12 +17,15 @@ with released as (
                            else a.submitted_at end as released_at
   from public.attempts a
   join public.exams e on e.id = a.exam_id
-  where a.submitted_at is not null and a.result_emailed_at is null and e.email_scores
+  where a.submitted_at is not null and a.result_emailed_at is null
+    and a.retry_of is null -- lượt luyện lại câu sai không gửi email
+    and e.email_scores
+    and (e.show_score = 'after_submit' or public.exam_finished(e.id))
 ), next as (
   select r.learner_id, r.exam_id
   from released r
   join public.users u on u.id = r.learner_id
-  where r.released_at <= now() and r.released_at > now() - interval '2 days'
+  where r.released_at > now() - interval '2 days'
     and u.email_notifications
     and (select count(*) from public.sent_emails
          where user_id = u.id and kind = 'score' and sent_at > now() - interval '1 day') < 10
@@ -35,7 +38,7 @@ with released as (
 update public.attempts a set result_emailed_at = now()
 from next, released r
 where r.id = a.id and r.learner_id = next.learner_id and r.exam_id = next.exam_id
-  and r.released_at <= now() and r.released_at > now() - interval '2 days'
+  and r.released_at > now() - interval '2 days'
   and a.result_emailed_at is null
 returning a.id, a.exam_id, a.learner_id, a.submitted_at, a.score, a.max_score;
 
@@ -118,6 +121,6 @@ prepare digest_exams (uuid, timestamptz, timestamptz) as -- id, since, until ở
 select e.title, count(*)
 from public.exams e
 join public.attempts a on a.exam_id = e.id
-where e.owner_id = $1 and a.submitted_at >= $2 and a.submitted_at < $3
+where e.owner_id = $1 and a.submitted_at >= $2 and a.submitted_at < $3 and a.retry_of is null
 group by e.id
 order by e.title;
