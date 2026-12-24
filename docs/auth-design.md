@@ -101,7 +101,7 @@ Quyền mở một bài làm:
 - Bài của khách (`learner_id` trống): cần cookie của lượt làm đó. Trình duyệt chưa có cookie thì nhập mã làm tiếp để nhận cookie.
 - Bài của người đã đăng nhập: cần đúng phiên của người đó. Chỉ có cookie lượt làm thì không đủ.
 
-**Mã làm tiếp** (`resume_code`) là 8 ký tự ngẫu nhiên, cấp cho khách khi bắt đầu lượt làm và hiện trên màn hình làm bài để khách ghi lại. Mã chỉ mở bài chưa nộp, vì vậy lộ mã không làm lộ kết quả hay đáp án. Server giới hạn số lần nhập sai theo địa chỉ IP, giống safekey và joinkey. Lecturer xem được mã để đọc lại cho khách. Người đã đăng nhập không có mã này vì chỉ cần đăng nhập ở máy khác.
+**Mã làm tiếp** (`resume_code`) là 8 ký tự ngẫu nhiên, cấp cho khách khi bắt đầu lượt làm và hiện trên màn hình làm bài để khách ghi lại. Mã chỉ dùng được khi bài chưa nộp. Sau khi nộp, mã không mở được kết quả hay đáp án. Server giới hạn số lần nhập sai theo địa chỉ IP, giống safekey và joinkey. Lecturer xem được mã để đọc lại cho khách. Người đã đăng nhập không có mã này vì chỉ cần đăng nhập ở máy khác.
 
 Khách đăng nhập giữa chừng thì bài đang làm vẫn là bài của khách. Trong danh sách kết quả, Lecturer thấy nhãn "Khách" cạnh tên tự nhập và email cạnh tên của người có tài khoản.
 
