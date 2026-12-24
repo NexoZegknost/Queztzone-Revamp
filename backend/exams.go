@@ -204,7 +204,8 @@ func (s *server) enterCode(w http.ResponseWriter, r *http.Request) (any, error) 
 	var attemptID string
 	err := s.db.QueryRow(ctx, `
 		select 'resume', e.code, a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where a.resume_code = $1 and a.submitted_at is null and a.learner_id is null and e.mode = 'exam'`,
+		where a.resume_code = $1 and a.submitted_at is null and a.learner_id is null and e.mode = 'exam'
+		  and not `+expiredSQL, // opening an expired attempt submits it, which would show the answers
 		code).Scan(&kind, &exam, &attemptID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = s.db.QueryRow(ctx, `
