@@ -393,7 +393,7 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 
 | | Ngân hàng, gói, bài kiểm tra | Đáp án | Bài làm |
 |---|---|---|---|
-| Khách | chỉ thấy đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp |
+| Khách | chỉ thấy đề của lượt đang làm | theo `show_answers`, sau khi nộp | lượt đang giữ trong cookie, hoặc mở bằng mã làm tiếp khi bài chưa nộp; mã này không mở được kết quả hay đáp án |
 | Learner | chỉ thấy đề của các lượt mình làm | theo `show_answers`, sau khi nộp | mọi bài của mình |
 | Lecturer | toàn quyền với những gì mình tạo | toàn quyền với câu hỏi của mình | xem, xóa, cộng giờ cho bài thuộc bài kiểm tra của mình |
 
