@@ -66,7 +66,7 @@ erDiagram
 | `exam_points` | điểm đặt riêng cho một câu trong một bài | mã câu hỏi, điểm |
 | `joinkeys` | mã dùng một lần | mã, bài kiểm tra, đã dùng cho lượt nào |
 | `invitations` | một người được mời vào một bài qua email | email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối |
-| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, điểm, highlight |
+| `attempts` | lượt làm bài | tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight |
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, điểm, đánh dấu |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
@@ -143,9 +143,9 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `full` | một trang dài có mọi câu |
 | `paged` | mỗi trang `questions_per_page` câu |
 | `grouped` | mỗi trang một nhóm, câu đơn đứng riêng một trang |
-| `paper` | đề giống trên giấy, phiếu trả lời 120 ô ở bên phải |
+| `paper` | đề giống trên giấy, phiếu trả lời ở bên phải |
 
-Kiểu `paper` chỉ dùng được khi đề có tối đa 120 câu và toàn trắc nghiệm. Server kiểm tra khi công bố. Nếu sau đó đề vượt 120 câu do gói bốc toàn bộ ngân hàng, lượt mới hiển thị kiểu `full`. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
+Phiếu trả lời của kiểu `paper` có số ô bằng số câu làm tròn lên bội số của 10: đề 16 câu có 20 ô, đề 32 câu có 40 ô, đề 40 câu có đúng 40 ô. Giao diện tự tính, không cần lưu. Kiểu này chỉ dùng cho đề toàn trắc nghiệm, server kiểm tra khi công bố. Với kiểu `paged`, nhóm nằm ở hai trang thì phần chung hiện lại ở trang sau.
 
 ### Tính điểm
 
@@ -158,7 +158,7 @@ Kiểu `paper` chỉ dùng được khi đề có tối đa 120 câu và toàn t
 
 **3. Quy về thang điểm:** `điểm = tổng điểm đạt được / tổng điểm các câu × total_points`, làm tròn hai chữ số. Nhờ vậy đề bốc ngẫu nhiên có tổng điểm từng câu khác nhau vẫn cùng thang 10. Để trống `total_points` thì cộng điểm thô.
 
-Tổng điểm thấp nhất là 0, dù bị trừ nhiều hơn. Bạn chưa xác nhận mức sàn này.
+Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt được.
 
 Điểm, mức trừ và thang điểm được chốt lúc bắt đầu lượt làm, nên đổi cài đặt sau đó không làm đổi điểm bài cũ.
 
@@ -295,7 +295,7 @@ func scoreMultipleChoice(key MultipleChoiceKey, response MultipleChoiceResponse,
 }
 
 func totalScore(earned, possible, maxScore float64) float64 {
-	return math.Round(max(0, earned)/possible*maxScore*100) / 100
+	return math.Round(earned/possible*maxScore*100) / 100
 }
 ```
 
@@ -322,6 +322,12 @@ Trình duyệt của học sinh chỉ nói chuyện với server Go, không bao 
 7. **Góp ý.** Sau khi nộp, người làm gửi được góp ý tối đa 2.000 ký tự, về cả bài hoặc về một câu. Lecturer thấy góp ý kèm tên người làm và lượt làm, và đánh dấu đã đọc. Server giới hạn 20 góp ý mỗi lượt làm.
 
 Giờ hết bài là thời điểm sớm hơn giữa `started_at` cộng số phút và `closes_at`. Bài đang làm khi đến giờ đóng thì được nộp lúc đó, nên màn hình bắt đầu cần báo nếu thời gian còn lại ngắn hơn số phút làm bài.
+
+**Đồng hồ.** Server gửi kèm số giây đã làm và số giây còn lại, để đồng hồ không phụ thuộc giờ của máy học sinh.
+
+- Bài có giờ hết thì đếm ngược, về 0 thì tự nộp. Bài không có giờ hết thì đếm thời gian đã làm.
+- Đồng hồ vẫn chạy khi học sinh thoát ra.
+- Khi nộp, server ghi `duration_seconds`, tính từ lúc bắt đầu tới lúc nộp hoặc tới giờ hết bài, lấy mốc sớm hơn. Bài bỏ dở được chốt muộn nhờ vậy vẫn có thời gian đúng. Học sinh và Lecturer đều thấy số này.
 
 Giờ được tính trên server, không theo đồng hồ của trình duyệt. Quá giờ thì server không nhận câu trả lời mới và chấm phần đã lưu. Nếu học sinh đóng trang, bài được chốt vào lần kế tiếp học sinh hoặc giáo viên mở nó. Tác vụ gửi email định kỳ cũng chốt các bài này. `submitted_at` là lúc bài được chốt.
 

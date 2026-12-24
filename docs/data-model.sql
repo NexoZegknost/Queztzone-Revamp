@@ -176,10 +176,12 @@ create table public.attempts (
   started_at timestamptz not null default now(),
   submitted_at timestamptz,
   max_score numeric(8, 2) not null check (max_score > 0), -- chốt lúc bắt đầu
-  score numeric(8, 2) check (score between 0 and max_score),
+  score numeric(8, 2) check (score <= max_score), -- âm được nếu bài có trừ điểm
+  duration_seconds integer check (duration_seconds >= 0), -- thời gian làm bài, ghi lúc nộp
   result_emailed_at timestamptz, -- null: chưa gửi email kết quả
   highlights jsonb not null default '[]' check (jsonb_typeof(highlights) = 'array'),
-  check ((submitted_at is null) = (score is null))
+  check ((submitted_at is null) = (score is null)),
+  check ((submitted_at is null) = (duration_seconds is null))
 );
 create index on public.attempts (exam_id, learner_id);
 create index on public.attempts (learner_id);
