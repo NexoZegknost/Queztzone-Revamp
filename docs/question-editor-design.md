@@ -10,9 +10,19 @@ Phạm vi: giáo viên soạn từng câu trắc nghiệm trong một ngân hàn
 - **Chuyển câu:** nút câu trước, câu sau và thêm câu. Muốn tìm hoặc lọc thì dùng danh sách ngân hàng.
 - **ID** dạng `#123` hiện cạnh tiêu đề, kèm trạng thái. Câu mới có ID sau lần lưu đầu tiên, bản nhân đôi có ID riêng.
 - **Chương** chọn từ danh sách của ngân hàng, thêm chương mới ngay tại chỗ; gõ trùng tên thì dùng lại chương cũ. **Mức độ** gồm Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao. Cả hai không bắt buộc, và câu mới lấy theo câu đang mở.
-- **Cột soạn:** đề bài, các phương án (2 đến 6), lời giải. Bấm vào chữ cái của phương án để chọn đáp án đúng.
+- **Cột soạn:** đề bài, các phương án (2 đến 10, chữ cái A đến J), lời giải. Bấm vào chữ cái của phương án để chọn đáp án đúng.
 - **Cột xem trước:** cập nhật ngay khi gõ, đúng như học sinh sẽ thấy. Trên điện thoại, cột này nằm dưới cột soạn.
 - Mỗi ô (đề bài, từng phương án, lời giải) có ba nút: **Công thức**, **Bảng**, **Hình ảnh**. Khung soạn mở ngay dưới ô đó.
+
+## Nhóm câu hỏi
+
+Dùng khi nhiều câu hỏi chung một đoạn văn, hình hoặc bảng số liệu.
+
+- "Thêm nhóm câu" tạo nhóm với một câu trống. Thẻ **Nhóm câu hỏi** nằm trên thẻ câu hỏi, gồm phần dùng chung và các ô số để chuyển giữa các câu trong nhóm. Ô viền nét đứt là câu chưa soạn xong.
+- Phần dùng chung có đủ công thức, bảng và hình ảnh. Sửa một lần, mọi câu trong nhóm đều đổi theo.
+- Mỗi câu trong nhóm có ID, trạng thái, phương án và lời giải riêng, và soạn như câu đơn. Phần dùng chung còn trống thì chưa câu nào trong nhóm dùng được.
+- Xem trước hiện phần dùng chung ở trên câu đang soạn. Xóa câu cuối cùng thì nhóm cũng mất.
+- Sửa phần dùng chung của nhóm đã có người làm thì tạo phiên bản mới, như khi sửa đề bài.
 
 ## Trình soạn LaTeX
 
@@ -52,7 +62,7 @@ Phạm vi: giáo viên soạn từng câu trắc nghiệm trong một ngân hàn
 
 ## Chưa làm
 
-Bàn phím công thức kiểu gõ trực tiếp (WYSIWYG), gộp ô, căn lề từng cột, nhập đề từ Word. Thêm khi cần.
+Bàn phím công thức kiểu gõ trực tiếp (WYSIWYG), gộp ô, căn lề từng cột, nhập đề từ Word, đưa một câu có sẵn vào nhóm hoặc tách câu khỏi nhóm. Thêm khi cần.
 
 ## Giả định cần xác nhận
 
@@ -60,5 +70,5 @@ Tên bốn mức độ. ID, phiên bản và trạng thái theo thiết kế d�
 
 ## Đã kiểm tra
 
-- Bản mẫu trong Chromium: chèn và sửa công thức, sửa bảng, dán bảng dạng tab, thêm ảnh, xóa phương án, hoàn tác xóa câu, đổi nền, khung rộng 360 px. Chưa thử dán từ Excel hay Word thật, và chưa thử Safari, Firefox.
+- Bản mẫu trong Chromium: chèn và sửa công thức, sửa bảng, dán bảng dạng tab, thêm ảnh, tạo nhóm và thêm câu vào nhóm, 10 phương án, xóa phương án, hoàn tác xóa câu, đổi nền, khung rộng 360 px. Chưa thử dán từ Excel hay Word thật, và chưa thử Safari, Firefox.
 - Mọi nút ký hiệu, câu mẫu và bảng do trình soạn ghi ra hiển thị đúng với `react-markdown`, `remark-gfm`, `remark-math`, `rehype-katex` và KaTeX 0.16.
