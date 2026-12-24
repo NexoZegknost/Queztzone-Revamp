@@ -21,7 +21,7 @@ func TestHealthz(t *testing.T) {
 		{errors.New("dial tcp: secret-host"), 503},
 	} {
 		w := httptest.NewRecorder()
-		routes(fakeDB{tc.err}).ServeHTTP(w, httptest.NewRequest("GET", "/healthz", nil))
+		healthz(fakeDB{tc.err})(w, httptest.NewRequest("GET", "/healthz", nil))
 		if w.Code != tc.code {
 			t.Errorf("err %v: got %d, want %d", tc.err, w.Code, tc.code)
 		}
