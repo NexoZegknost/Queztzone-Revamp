@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { redirect, usePathname } from "next/navigation";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -14,12 +14,14 @@ import {
 import { useApi } from "@/hooks/use-api";
 import { errorCode, type Me, signOut } from "@/lib/api";
 
+const accountPages = ["/login", "/register", "/forgot-password", "/reset-password", "/confirm-email", "/welcome"];
+
 /** Nút "Đăng nhập" của khách, hoặc menu của người đã đăng nhập. */
 export function AccountMenu() {
   const { data: me, error } = useApi<Me>("/me");
   const [failed, setFailed] = useState(false);
   const pathname = usePathname();
-  const next = encodeURIComponent(["/login", "/welcome"].includes(pathname) ? "/" : pathname);
+  const next = encodeURIComponent(accountPages.includes(pathname) ? "/" : pathname);
 
   if (!me)
     return error && errorCode(error) === "not_signed_in" ? (
@@ -27,6 +29,9 @@ export function AccountMenu() {
         Đăng nhập
       </Link>
     ) : null;
+
+  // Đóng trang khai thông tin giữa chừng thì lần sau khai tiếp.
+  if (!me.onboarded && pathname !== "/welcome") redirect(`/welcome?next=${next}`);
 
   return (
     <DropdownMenu>
@@ -37,7 +42,7 @@ export function AccountMenu() {
       <DropdownMenuContent align="end" className="w-64 p-2">
         <div className="px-2.5 py-2 text-sm wrap-anywhere">
           <p className="text-base font-semibold">{me.name}</p>
-          <p className="text-muted-foreground">{me.email}</p>
+          <p className="text-muted-foreground">{me.email ?? me.username}</p>
           <p className="text-muted-foreground">{me.role === "lecturer" ? "Lecturer" : "Learner"}</p>
         </div>
         <DropdownMenuSeparator />
@@ -50,7 +55,7 @@ export function AccountMenu() {
           </DropdownMenuItem>
         )}
         <DropdownMenuItem render={<Link href="/settings" />} className="min-h-11 px-2.5 text-base">
-          Cài đặt
+          Thông tin cá nhân
         </DropdownMenuItem>
         <DropdownMenuItem
           className="min-h-11 px-2.5 text-base"

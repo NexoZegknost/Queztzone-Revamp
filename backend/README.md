@@ -28,8 +28,8 @@ Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, là
 | `DATABASE_URL` | Chuỗi kết nối Postgres, bắt buộc |
 | `PORT` | Cổng, mặc định `8080` |
 | `APP_URL` | Địa chỉ trang web, mặc định `http://localhost:3000`. Yêu cầu từ trang khác bị từ chối. Bắt đầu bằng `https://` thì cookie chỉ đi qua HTTPS |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập được |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Máy chủ gửi email (cổng 465, TLS), ví dụ `smtp.gmail.com`, cách tạo tài khoản ở [docs/email-design.md](../docs/email-design.md#việc-bạn-cần-làm-trên-google). Thiếu `SMTP_HOST` thì server chỉ in email ra log, còn khi `APP_URL` là `https://` thì từ chối chạy việc gửi email |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập bằng Google được |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Máy chủ gửi email (cổng 465, TLS), ví dụ `smtp.gmail.com`, cách tạo tài khoản ở [docs/email-design.md](../docs/email-design.md#việc-bạn-cần-làm-trên-google). Thiếu `SMTP_HOST` thì server chỉ in email ra log, còn khi `APP_URL` là `https://` thì từ chối gửi email, kể cả thư đặt lại mật khẩu |
 | `CRON_SECRET` | Chuỗi ngẫu nhiên từ 16 ký tự, để dịch vụ hẹn giờ gọi được việc gửi email. Thiếu thì không ai gọi được |
 | `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |

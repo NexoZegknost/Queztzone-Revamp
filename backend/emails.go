@@ -240,7 +240,7 @@ func (s *server) nextSummary(ctx context.Context, tx pgx.Tx) (*outgoing, error) 
 		), next as (
 		  select u.id, u.digest_sent_at as since, day.today as until
 		  from public.users u, day
-		  where u.role = 'lecturer' and u.email_notifications and now() >= day.today + interval '7 hours'
+		  where u.role = 'lecturer' and u.email is not null and u.email_notifications and now() >= day.today + interval '7 hours'
 		    and exists (select 1 from public.attempts a join public.exams e on e.id = a.exam_id
 		                where e.owner_id = u.id and a.retry_of is null
 		                  and a.submitted_at >= u.digest_sent_at and a.submitted_at < day.today)
@@ -292,7 +292,7 @@ func (s *server) nextScore(ctx context.Context, tx pgx.Tx) (*outgoing, error) {
 		), next as (
 		  select r.learner_id, r.exam_id
 		  from released r join public.users u on u.id = r.learner_id
-		  where r.released_at > now() - interval '2 days' and u.email_notifications
+		  where r.released_at > now() - interval '2 days' and u.email is not null and u.email_notifications
 		    and (select count(*) from public.sent_emails
 		         where user_id = u.id and kind = 'score' and sent_at > now() - interval '1 day') < 10
 		  order by r.released_at, r.id limit 1

@@ -18,7 +18,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-const sessionDays = 7
+const sessionDays = 30
 
 type googleAuth struct {
 	oauth    oauth2.Config
@@ -118,7 +118,7 @@ func (s *server) finishSignIn(w http.ResponseWriter, r *http.Request) {
 		redirectToLogin(w, r, "failed", next)
 		return
 	}
-	s.setCookie(w, "session", token, "/", sessionDays*24*3600)
+	s.setSession(w, token)
 	if created {
 		next = "/welcome?" + url.Values{"next": {next}}.Encode()
 	}
@@ -159,24 +159,18 @@ func (g *googleAuth) exchange(ctx context.Context, code, verifier, nonce string)
 }
 
 // createSession finds the account by its Google id, because the email can change.
+// Google's name and email only fill in a new account: the user can edit them here.
 func (s *server) createSession(ctx context.Context, account googleAccount) (token string, created bool, err error) {
-	token = rand.Text()
-	hash := sha256.Sum256([]byte(token))
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var userID string
 		// xmax is 0 only on a row that was just inserted.
 		err := tx.QueryRow(ctx, `
-			insert into public.users (google_sub, email, name) values ($1, $2, $3)
-			on conflict (google_sub) do update set email = excluded.email, name = excluded.name
+			insert into public.users (google_sub, email, name, onboarded) values ($1, $2, $3, false)
+			on conflict (google_sub) do update set google_sub = excluded.google_sub
 			returning id::text, xmax = 0`, account.Sub, account.Email, account.Name).Scan(&userID, &created)
-		if err != nil {
-			return err
+		if err == nil {
+			token, err = newSession(ctx, tx, userID)
 		}
-		if _, err := tx.Exec(ctx, `delete from public.sessions where expires_at <= now()`); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `insert into public.sessions (token_hash, user_id, expires_at)
-			values ($1, $2::uuid, now() + make_interval(days => $3))`, hash[:], userID, sessionDays)
 		return err
 	})
 	return token, created, err
@@ -193,10 +187,14 @@ func (s *server) signOut(w http.ResponseWriter, r *http.Request) (any, error) {
 ///////// Who is asking /////////
 
 type user struct {
-	ID    string `json:"-"`
-	Name  string `json:"name"`
-	Email string `json:"email"`
-	Role  string `json:"role"`
+	ID   string `json:"-"`
+	Name string `json:"name"`
+	Role string `json:"role"`
+
+	Username     *string `json:"username"`     // null: signs in with Google and has no password
+	Email        *string `json:"email"`        // always confirmed
+	PendingEmail *string `json:"pendingEmail"` // typed, not confirmed yet
+	Onboarded    bool    `json:"onboarded"`    // false until the profile is filled in after registering
 
 	EmailNotifications bool `json:"emailNotifications"`
 }
@@ -218,10 +216,11 @@ func (s *server) currentUser(r *http.Request) (*user, error) {
 		return nil, errNotSignedIn
 	}
 	var u user
-	err := s.db.QueryRow(r.Context(), `select u.id::text, u.name, u.email, u.role, u.email_notifications
+	err := s.db.QueryRow(r.Context(), `select u.id::text, u.name, u.role, u.username, u.email, u.pending_email, u.onboarded,
+		u.email_notifications
 		from public.sessions s join public.users u on u.id = s.user_id
 		where s.token_hash = $1 and s.expires_at > now()`, hash).
-		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.EmailNotifications)
+		Scan(&u.ID, &u.Name, &u.Role, &u.Username, &u.Email, &u.PendingEmail, &u.Onboarded, &u.EmailNotifications)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotSignedIn
 	}
@@ -243,17 +242,6 @@ func (s *server) lecturer(r *http.Request) (*user, error) {
 
 func (s *server) getMe(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.currentUser(r)
-}
-
-// becomeLecturer is open to everyone for now, see docs/auth-design.md.
-func (s *server) becomeLecturer(_ http.ResponseWriter, r *http.Request) (any, error) {
-	u, err := s.currentUser(r)
-	if err != nil {
-		return nil, err
-	}
-	u.Role = "lecturer"
-	_, err = s.db.Exec(r.Context(), `update public.users set role = $2 where id = $1::uuid`, u.ID, u.Role)
-	return u, err
 }
 
 // setNotifications starts a new summary period, so that turning emails on again does not report the time in between.

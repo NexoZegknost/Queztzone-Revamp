@@ -11,7 +11,6 @@ import { useApi } from "@/hooks/use-api";
 import { api, errorCode, errorText, type Exam, examPath, type Me } from "@/lib/api";
 import { dateTime, duration, modeNames } from "@/lib/format";
 import { forgetAttempt, rememberUnfinished } from "@/lib/storage";
-import { googleUrl } from "@/lib/sign-in";
 import { TYPE } from "@/lib/answer";
 import { Rules } from "./rules";
 
@@ -70,7 +69,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
   const attempt = exam.attempt;
   const running = attempt && !attempt.submitted ? attempt : null;
   const signedIn = exam.attemptsUsed !== null;
-  const signInUrl = googleUrl(`/bai/${exam.code}${joinkey && `?joinkey=${encodeURIComponent(joinkey)}`}`);
+  const signInUrl = `/login?next=${encodeURIComponent(`/bai/${exam.code}${joinkey && `?joinkey=${encodeURIComponent(joinkey)}`}`)}`;
 
   function next(event: FormEvent) {
     event.preventDefault();
@@ -230,9 +229,9 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
             {!signedIn && (
               <p className="mt-4 text-center text-muted-foreground">
                 Có tài khoản?{" "}
-                <a href={signInUrl} className="font-semibold text-ring underline underline-offset-4">
-                  Đăng nhập với Google
-                </a>
+                <Link href={signInUrl} className="font-semibold text-ring underline underline-offset-4">
+                  Đăng nhập
+                </Link>
               </p>
             )}
           </form>
@@ -269,9 +268,9 @@ function blocked(exam: Exam, signInUrl: string): ReactNode {
         : exam.maxAttempts
         ? "Đề giới hạn số lần làm, nên cần tài khoản để đếm số lần."
         : "Đề này chỉ dành cho người có tài khoản.",
-      <a href={signInUrl} className={buttonVariants({ className: "mt-4" })}>
-        Đăng nhập với Google
-      </a>,
+      <Link href={signInUrl} className={buttonVariants({ className: "mt-4" })}>
+        Đăng nhập
+      </Link>,
     );
   if (exam.maxAttempts && exam.attemptsUsed !== null && exam.attemptsUsed >= exam.maxAttempts)
     return card(

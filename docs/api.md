@@ -20,9 +20,12 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 |---|---|---|
 | 400 | `invalid_request` | dữ liệu gửi lên sai dạng |
 | 400 | `invalid_name` | tên trống hoặc dài quá 100 ký tự |
+| 400 | `invalid_username`, `weak_password`, `invalid_email` | sai quy tắc ở phần [Đăng nhập](#đăng-nhập) |
+| 401 | `wrong_password` | sai tên đăng nhập hoặc mật khẩu, không nói rõ sai cái nào |
 | 401 | `not_signed_in` | chưa đăng nhập hoặc phiên đã hết hạn |
 | 401 | `no_attempt` | trình duyệt này, hoặc tài khoản này, không có lượt làm nào của bài |
 | 403 | `sign_in_required` | khách bắt đầu bài bắt buộc đăng nhập |
+| 403 | `wrong_current_password` | mật khẩu hiện tại sai khi đổi mật khẩu hoặc đổi email |
 | 403 | `lecturer_only` | Learner gọi API dành cho Lecturer |
 | 403 | `wrong_safekey`, `wrong_joinkey` | mã sai hoặc chưa nhập |
 | 404 | `not_found` | mã sai, link cũ hoặc bài riêng tư |
@@ -34,6 +37,9 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 | 409 | `other_device` | nơi khác đang giữ quyền ghi |
 | 409 | `submitted` | bài đã nộp, kể cả do hết giờ hoặc do vi phạm hai thiết bị |
 | 409 | `not_submitted` | xem kết quả khi chưa nộp |
+| 409 | `username_taken` | tên đăng nhập đã có người dùng |
+| 410 | `link_expired` | liên kết trong email đã dùng, hết hạn hoặc không còn đúng địa chỉ |
+| 429 | `slow_down` | thử đăng nhập, đăng ký hoặc xin gửi thư quá nhiều lần |
 | 429 | `too_many_tries` | nhập sai mã quá nhiều lần, chờ 10 phút |
 | 429 | `too_many_starts` | một địa chỉ mạng đã bắt đầu 2.000 lượt trong 24 giờ |
 | 500 | `internal` | lỗi server |
@@ -46,14 +52,29 @@ Hai đường dẫn đầu là trang để trình duyệt chuyển tới, không
 |---|---|
 | `GET /auth/google?next=/…` | sang Google, xong thì về `next`, lần đầu tiên thì về `/welcome?next=…` |
 | `GET /auth/google/callback` | Google trả người dùng về đây |
+| `POST /api/register` | gửi `{ username, password }` để tạo tài khoản và đăng nhập luôn, trả `{}`. Sau đó mở `/welcome?next=…` |
+| `POST /api/login` | gửi `{ username, password }`, trả `{}` |
 | `POST /auth/logout` | xóa phiên, trả `{}` |
 | `GET /api/me` | trả `Me`, hoặc lỗi `not_signed_in` nếu là khách |
-| `POST /api/me/lecturer` | đổi tài khoản của mình sang Lecturer, trả `Me` |
+| `PUT /api/me` | gửi `{ name, role, email, password }`, trả `Me` kèm `mailSent`. `role` chỉ đổi được từ Learner sang Lecturer. `email` mới nằm ở `pendingEmail` cho tới khi được xác nhận. `password` là mật khẩu hiện tại, chỉ cần khi tài khoản có mật khẩu đổi email sau lần khai đầu tiên |
+| `POST /api/me/email` | gửi lại thư xác nhận tới `pendingEmail`, trả `{ mailSent }` |
+| `PUT /api/me/password` | gửi `{ current, password }`, đăng xuất mọi thiết bị khác, trả `{}` |
+| `POST /api/password/forgot` | gửi `{ email }`. Luôn trả `{}` sau ít nhất 4 giây, dù có tài khoản hay không |
+| `POST /api/password/reset` | gửi `{ token, password }` với mã sau dấu `#` của liên kết, đăng nhập luôn, trả `{ username }` |
+| `POST /api/email/confirm` | gửi `{ token }`, không cần đăng nhập, trả `{}` |
 | `PUT /api/me/notifications` | gửi `{ enabled }` để bật hoặc tắt mọi email thông báo, trả `Me` |
 | `POST /api/invitations/{id}/decline` | người được mời không nhận thư của Lecturer đó nữa, không cần đăng nhập. Sai id thì `404 invitation_not_found` |
 
 ```ts
-type Me = { name: string; email: string; role: "learner" | "lecturer"; emailNotifications: boolean };
+type Me = {
+  name: string;
+  username: string | null; // null: đăng nhập bằng Google, không có mật khẩu
+  email: string | null; // luôn là địa chỉ đã xác nhận
+  pendingEmail: string | null; // đã khai, chưa xác nhận
+  role: "learner" | "lecturer";
+  emailNotifications: boolean;
+  onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký, giao diện chuyển tới /welcome
+};
 ```
 
 Đăng nhập không thành thì về `/login?error=…&next=…`, với `error` là `cancelled` (người dùng bấm hủy), `not_configured` (server chưa có `GOOGLE_CLIENT_ID`) hoặc `failed`. Server đã lọc `next` khi chuyển trang, nhưng ai cũng tự gõ được địa chỉ `/login` hay `/welcome`, nên giao diện phải tự kiểm tra `next` trước khi dùng.

@@ -309,7 +309,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 type listedAttempt struct {
 	ID              string     `json:"id"`
 	LearnerName     string     `json:"learnerName"`
-	Email           *string    `json:"email"` // null for a guest
+	Email           *string    `json:"email"` // the username if there is no email, null for a guest
 	Retry           bool       `json:"retry"` // practice on the wrong answers of an earlier attempt
 	StartedAt       time.Time  `json:"startedAt"`
 	SubmittedAt     *time.Time `json:"submittedAt"`
@@ -390,7 +390,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, `
-		select a.id::text, a.learner_name, u.email, a.retry_of is not null, a.started_at, a.submitted_at, a.duration_seconds,
+		select a.id::text, a.learner_name, coalesce(u.email, u.username), a.retry_of is not null, a.started_at, a.submitted_at, a.duration_seconds,
 		       a.score::float8, a.max_score::float8,
 		       (select count(answer) from public.attempt_questions where attempt_id = a.id),
 		       (select count(*) from public.attempt_questions where attempt_id = a.id),
@@ -401,7 +401,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 		join public.exams e on e.id = a.exam_id
 		left join public.users u on u.id = a.learner_id
 		where a.exam_id = $1::uuid
-		  and ($2 = '' or strpos(lower(a.learner_name), lower($2)) > 0 or strpos(lower(u.email), lower($2)) > 0)
+		  and ($2 = '' or strpos(lower(a.learner_name), lower($2)) > 0 or strpos(lower(coalesce(u.email, u.username)), lower($2)) > 0)
 		order by a.started_at desc, a.id limit $3::int offset $4::bigint`, id, search, pageSize, offset)
 	total := 0
 	attempts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (a listedAttempt, err error) {
