@@ -129,14 +129,14 @@ export function MentionWarning({ text, fixedOrder, onFix }: { text: string; fixe
       <TriangleAlertIcon aria-hidden className="mr-1.5 inline size-4.5 align-text-bottom" />
       Nhắc đến “{mention}” sẽ sai khi bài kiểm tra trộn đáp án. Hãy viết rõ nội dung, hoặc{" "}
       <button type="button" onClick={onFix} className="underline underline-offset-4">
-        không trộn phương án
+        giữ nguyên thứ tự
       </button>{" "}
       của câu này.
     </p>
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+export function Check({ checked, onChange, children }: { checked: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-2">
       <input
