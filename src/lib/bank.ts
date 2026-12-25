@@ -62,6 +62,8 @@ export type SavedQuestion = BankQuestion & {
   total: number;
 };
 export type Saved = { number: number; groupId: string | null; newVersion: boolean; regraded: number };
+/** Câu do AI gợi ý. id phương án chỉ khác nhau trong một câu nên phải qua copyQuestion trước khi lưu. */
+export type Suggestion = Pick<BankQuestion & MultipleChoice, "prompt" | "content" | "answer" | "explanation">;
 
 export const STATUS: Record<Status, string> = { draft: "Nháp", active: "Đang dùng", archived: "Đã lưu trữ" };
 export const LEVELS = [

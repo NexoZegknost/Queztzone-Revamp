@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { Notice } from "@/components/notice";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useApi } from "@/hooks/use-api";
 import { api, errorText, type QuestionType } from "@/lib/api";
 import { isNumber } from "@/lib/answer";
 import {
@@ -22,6 +23,7 @@ import {
   type SavedQuestion,
 } from "@/lib/bank";
 import { cn } from "@/lib/utils";
+import { SimilarQuestions, SuggestExplanation } from "./ai-help";
 import { ChapterSelect, LevelSelect } from "./chapter-select";
 import { EXPLANATION, Field, panelForFormula, PROMPT, SHARED, type OpenPanel } from "./field";
 import { MentionWarning, MultipleChoiceFields } from "./multiple-choice";
@@ -56,6 +58,8 @@ export function Editor({
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [bodies, setBodies] = useState<Partial<Record<QuestionType, Body>>>({});
+
+  const ai = useApi<{ enabled: boolean }>("/ai").data?.enabled && value.type === "multiple_choice";
 
   const number = saved?.number;
   const missing = missingParts(value);
@@ -428,8 +432,26 @@ export function Editor({
                     )
                   }
                 />
+                {ai && (
+                  <SuggestExplanation
+                    value={value}
+                    onUse={(explanation) => {
+                      if (panel?.field === EXPLANATION) setPanel(null);
+                      change({ explanation });
+                    }}
+                  />
+                )}
               </div>
             </section>
+            {/* Câu mới thuộc nhóm đã lưu, nên nhóm chưa lưu thì chưa có chỗ để thêm. */}
+            {ai && (!value.group || saved) && (
+              <SimilarQuestions
+                className={card}
+                bankId={bank.id}
+                value={value}
+                like={value.group ? baseline : value}
+              />
+            )}
           </div>
 
           <div className="min-w-0 min-[1000px]:sticky min-[1000px]:top-24 min-[1000px]:max-h-[calc(100dvh-7rem)] min-[1000px]:overflow-y-auto">

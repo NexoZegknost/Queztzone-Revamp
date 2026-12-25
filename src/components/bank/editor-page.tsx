@@ -1,17 +1,11 @@
 "use client";
 
-import { use, useLayoutEffect, useState, type ReactNode } from "react";
+import { use } from "react";
+import { Fresh } from "@/components/fresh";
 import { useApi } from "@/hooks/use-api";
 import { blankBody, blankQuestion, copyQuestion, type Bank, type SavedQuestion } from "@/lib/bank";
 import { Editor } from "./editor";
 import { LoadError } from "./load-error";
-
-/** Next.js giữ lại trang đã rời đi. Trang soạn thì mở lại từ đầu, để không hiện nội dung cũ. */
-function Fresh({ children }: { children: ReactNode }) {
-  const [visit, setVisit] = useState(0);
-  useLayoutEffect(() => () => setVisit((n) => n + 1), []);
-  return <div key={visit}>{children}</div>;
-}
 
 const Loading = () => <p className="p-5 text-muted-foreground">Đang tải câu hỏi…</p>;
 const Failed = (props: { error: unknown; reload: () => void }) => (

@@ -1,0 +1,40 @@
+import { expect, test } from "vitest";
+import { findErrors, fromInputTime, newSettings, normalize, toInputTime } from "./manage";
+
+const base = { ...newSettings("p"), title: "Giữa kỳ" };
+const closesAt = "2026-12-25T10:00:00.000Z";
+
+test("thiết lập mặc định gửi được ngay", () => {
+  expect(normalize(base)).toEqual(base);
+  expect(findErrors(base)).toEqual({});
+});
+
+test("bỏ giờ đóng thì đáp án đang ẩn không bị lộ", () => {
+  const hidden = { ...base, showScore: "after_close", showAnswers: "after_close" } as const;
+  expect(normalize({ ...hidden, closesAt })).toEqual({ ...hidden, closesAt });
+  expect(normalize(hidden)).toMatchObject({ showScore: "after_submit", showAnswers: "never" });
+});
+
+test("ẩn điểm thì không công khai đáp án sớm hơn", () => {
+  expect(normalize({ ...base, closesAt, showScore: "after_close" }).showAnswers).toBe("after_close");
+  expect(normalize({ ...base, closesAt, showScore: "after_close", showAnswers: "never" }).showAnswers).toBe("never");
+});
+
+test("giới hạn số lần thì khách cần joinkey", () => {
+  expect(normalize({ ...base, maxAttempts: 1 }).allowGuests).toBe(false);
+  expect(normalize({ ...base, maxAttempts: 1, requireJoinkey: true }).allowGuests).toBe(true);
+});
+
+test("báo lỗi ở đúng phần", () => {
+  expect(findErrors({ ...base, title: " ", opensAt: closesAt, closesAt })).toEqual({
+    content: "Nhập tên bài.",
+    time: "Giờ đóng phải sau giờ mở.",
+  });
+  expect(Object.keys(findErrors({ ...base, totalPoints: 0, maxAttempts: 1.5 }))).toEqual(["scoring", "time"]);
+});
+
+test("ô chọn giờ theo giờ Việt Nam", () => {
+  expect(toInputTime(closesAt)).toBe("2026-12-25T17:00");
+  expect(fromInputTime("2026-12-25T17:00")).toBe(closesAt);
+  expect(fromInputTime("")).toBe(null);
+});

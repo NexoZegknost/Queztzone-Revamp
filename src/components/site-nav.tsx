@@ -1,6 +1,6 @@
 "use client";
 
-import { DatabaseIcon, HouseIcon, LogInIcon, MenuIcon } from "lucide-react";
+import { ClipboardListIcon, DatabaseIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -13,7 +13,11 @@ const links = [
   { href: "/", label: "Trang chủ", icon: HouseIcon },
   { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon },
 ];
-const teaching = [{ href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon }];
+const teaching = [
+  { href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon },
+  { href: "/goi-cau-hoi", label: "Gói câu hỏi", icon: PackageIcon },
+  { href: "/bai-kiem-tra", label: "Bài kiểm tra", icon: ClipboardListIcon },
+];
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -45,7 +49,8 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
 
 /** Các trang giảng dạy có ô tìm riêng nên ẩn ô tìm đề. */
 export function HideWhenTeaching({ children }: { children: ReactNode }) {
-  return usePathname().startsWith("/ngan-hang") ? <div className="flex-1" /> : children;
+  const pathname = usePathname();
+  return teaching.some(({ href }) => pathname.startsWith(href)) ? <div className="flex-1" /> : children;
 }
 
 /** Menu trên màn hình hẹp. */
