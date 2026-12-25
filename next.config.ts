@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
       source,
       destination: BACKEND_URL + source,
     })),
+  // Mặc định là 30 giây, còn backend chờ AI tối đa 60 giây.
+  experimental: { proxyTimeout: 65_000 },
   turbopack: {
     rules: {
       "*.css": {

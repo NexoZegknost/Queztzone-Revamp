@@ -20,10 +20,11 @@ type server struct {
 	google        *googleAuth // nil: sign-in is not configured
 	secureCookies bool
 	images        imageStore
+	ai            *aiClient // nil: AI is not configured
 }
 
-func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth) (http.Handler, error) {
-	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://"), images: images}
+func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient) (http.Handler, error) {
+	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://"), images: images, ai: ai}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
 	mux.HandleFunc("GET /images/{id}", images.serve)
@@ -52,6 +53,10 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/questions/{number}", api(s.updateQuestion))
 	mux.HandleFunc("DELETE /api/questions/{number}", api(s.deleteQuestion))
 	mux.HandleFunc("POST /api/images", api(s.uploadImage))
+
+	mux.HandleFunc("GET /api/ai", api(s.getAI))
+	mux.HandleFunc("POST /api/ai/explanation", api(s.suggestExplanation))
+	mux.HandleFunc("POST /api/ai/similar", api(s.suggestSimilar))
 
 	mux.HandleFunc("POST /api/banks/{bank}/packages/try", api(s.tryParts))
 	mux.HandleFunc("POST /api/banks/{bank}/packages", api(s.createPackage))

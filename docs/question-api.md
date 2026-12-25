@@ -131,3 +131,31 @@ Thêm loại câu mới trên server: thêm trường vào `questionContent`, `a
 ## Ảnh
 
 `POST /api/images`: nội dung request là chính file JPEG, trả `{ path: "/images/<id>" }` để chèn vào Markdown. Trình duyệt thu nhỏ và đổi sang JPEG trước khi gửi.
+
+## Gợi ý bằng AI
+
+Lecturer xem và sửa gợi ý trong trang soạn câu hỏi. Server không lưu gợi ý nào.
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/ai` | | `{ enabled: boolean }`, `false` thì ẩn các nút AI |
+| `POST /api/ai/explanation` | `Question` | `{ explanation: string }` |
+| `POST /api/ai/similar` | `Question` | `{ questions: Suggestion[] }`, 1 đến 3 câu |
+
+```ts
+type Suggestion = Pick<Question, "prompt" | "content" | "answer" | "explanation">;
+```
+
+`id` của phương án trong gợi ý chỉ khác nhau trong một câu, nên giao diện phải thay bằng `id` ngẫu nhiên trước khi lưu.
+
+| HTTP | `error` | Khi nào |
+|---|---|---|
+| 400 | `incomplete_question` | câu chưa đủ đề bài, phương án hoặc đáp án |
+| 400 | `ai_too_long` | câu dài quá 20.000 ký tự |
+| 429 | `ai_limit` | quá 50 lần trong 24 giờ với một Lecturer, hoặc 500 lần với cả trang |
+| 502 | `ai_failed` | máy chủ AI lỗi, quá 60 giây hoặc trả lời không dùng được |
+| 503 | `ai_off` | chưa đặt đủ `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` |
+
+- Chỉ nội dung câu hỏi được gửi cho AI: phần dùng chung, đề bài, phương án và đáp án. Không gửi tên, email hay bài làm.
+- AI không xem được ảnh trong câu hỏi.
+- Loại câu mới cần thêm vào `describe` và `parseSuggestions` trong `backend/ai.go`.
