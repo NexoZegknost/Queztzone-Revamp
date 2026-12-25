@@ -35,9 +35,19 @@ Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, là
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Máy chủ AI có API kiểu OpenAI, ví dụ `https://api.howtofix.si/v1` với model `deepseek-v4.1-flash`. Thiếu một trong ba thì các nút AI không hiện. Khóa này chỉ đặt ở server |
 
-Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã, nên khi chạy thật chỉ để Next.js gọi tới server này. Next.js chuyển nguyên header này từ người gọi, nên trước Next.js phải có một lớp ghi đè nó, như Vercel [vẫn làm](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
+Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã và số lượt làm mới. Next.js chuyển nguyên header này từ người gọi, nên dù chạy ở đâu, lớp đứng trước Next.js và server Go phải ghi đè nó, nếu không ai cũng giả được địa chỉ. Vercel [làm sẵn việc này](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
 
-Khi chạy thật với Supabase, đổi `DATABASE_URL` và đặt hai biến ảnh ở trên. Để lấy chuỗi kết nối: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
+## Chạy thật trên Vercel và Supabase
+
+[vercel.json](../vercel.json) chạy cả trang trong một dự án Vercel, bằng [Vercel Services](https://vercel.com/docs/services) (còn beta):
+
+- `/api`, `/auth` và `/images` đi thẳng tới server Go, các đường dẫn khác tới Next.js. Ở đây không cần Next.js đứng giữa, vì Vercel [ghi đè `X-Forwarded-For`](https://vercel.com/docs/headers/request-headers#x-forwarded-for) bằng địa chỉ thật của người gọi.
+- Next.js gọi server Go qua `BACKEND_URL` do Vercel tự đặt. Không tự thêm biến này trên Vercel.
+- Mỗi lần gộp vào `main`, Vercel chạy `migrate` rồi mới build và thay bản đang chạy. Bản cũ còn chạy trong lúc đó, nên migration mới phải để bản cũ dùng được. `migrate` lỗi thì bản cũ được giữ nguyên.
+- Các nhánh khác không được dựng bản xem trước, vì chúng sẽ dùng chung cơ sở dữ liệu thật và không đăng nhập Google được.
+- Cả hai chạy ở Singapore (`sin1`), nên tạo dự án Supabase cũng ở Singapore.
+
+Để lấy `DATABASE_URL`: vào **Connect** trong Supabase, chọn **Transaction pooler** (cổng 6543) và thêm vào cuối chuỗi:
 
 ```
 ?sslmode=require&default_query_exec_mode=exec&pool_max_conns=1
@@ -45,12 +55,13 @@ Khi chạy thật với Supabase, đổi `DATABASE_URL` và đặt hai biến �
 
 - `default_query_exec_mode=exec`: pooler này không hỗ trợ prepared statement mà pgx dùng mặc định. Ở chế độ này, truyền JSON dưới dạng `string` thay vì `[]byte`, và không dùng `SendBatch`.
 - `pool_max_conns=1`: trên Vercel, nhiều bản chạy cùng lúc, nên mỗi bản chỉ giữ một kết nối.
+- `migrate` chạy trọn trong một transaction nên dùng được cùng chuỗi này.
 
-Khi chạy migration, dùng **Session pooler** (cổng 5432). Không commit các chuỗi kết nối này lên GitHub.
+Không commit chuỗi kết nối lên GitHub. Chạy thử cấu hình Vercel ở máy, sau khi đặt `DATABASE_URL`: `npx vercel dev --local`.
 
 ## Gửi email
 
-Việc gửi email chạy mỗi khi có yêu cầu này, khi chạy thật thì đặt lịch 15 phút một lần:
+Việc gửi email chạy mỗi khi có yêu cầu này, khi chạy thật thì lịch trong `vercel.json` gọi 15 phút một lần. Gói Hobby có thể gọi trễ tới 15 phút, nên một email có thể mất khoảng 30 phút mới được gửi:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:8080/api/jobs/emails

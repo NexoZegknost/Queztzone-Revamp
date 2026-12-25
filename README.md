@@ -17,6 +17,10 @@ Mở http://localhost:3000. Năm bài mẫu có mã `EX-MAUTHU234567`, `EX-MAUBA
 
 Backend không nằm ở `http://localhost:8080` thì đặt biến môi trường `BACKEND_URL` khi build và khi chạy.
 
+## Đưa lên mạng
+
+Trang chạy trên Vercel và Supabase theo [vercel.json](vercel.json), xem [backend/README.md](backend/README.md#chạy-thật-trên-vercel-và-supabase).
+
 ## Kiểm tra
 
 ```bash

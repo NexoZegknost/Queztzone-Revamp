@@ -293,7 +293,7 @@ func recordStart(ctx context.Context, tx pgx.Tx, r *http.Request) error {
 	return err
 }
 
-// clientIP trusts X-Forwarded-For, so only the Next.js proxy may reach this server.
+// clientIP trusts X-Forwarded-For, so whatever stands in front of this server must overwrite the header, as Vercel does.
 // One IPv6 customer gets at least a /64 network, so all of its addresses count as one.
 func clientIP(r *http.Request) string {
 	hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
