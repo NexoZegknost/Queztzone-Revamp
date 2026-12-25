@@ -1,6 +1,6 @@
 # Thiết kế đăng nhập và phân quyền
 
-Trạng thái: đã có server (`backend/auth.go`) và màn hình đăng nhập, chưa thử với Google thật. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
+Trạng thái: đã có server (`backend/auth.go`, `backend/accounts.go`) và màn hình đăng nhập, chưa thử với Google thật. Các bảng nằm ở `backend/migrations/0001_init.sql` (PR 1), màn hình làm bài ở `docs/ui-design.md` (PR 3).
 
 ## Yêu cầu
 
@@ -111,7 +111,7 @@ Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút 
 
 Khi bấm "Bắt đầu làm bài":
 
-- **Khách:** phải nhập họ tên. Server bỏ khoảng trắng hai đầu và từ chối tên trống hoặc dài quá 100 ký tự. Có nút đăng nhập Google bên cạnh, đăng nhập xong quay lại đúng bài kiểm tra này.
+- **Khách:** phải nhập họ tên. Server bỏ khoảng trắng hai đầu và từ chối tên trống hoặc dài quá 100 ký tự. Có nút đăng nhập bên cạnh, đăng nhập xong quay lại đúng bài kiểm tra này.
 - **Đã đăng nhập:** hiện "Làm bài với tên …", không phải nhập tên.
 
 Bài kiểm tra có safekey hoặc joinkey thì cả khách lẫn người đã đăng nhập đều phải nhập mã trước khi bắt đầu lượt mới. Bài bật cả hai thì cần cả hai mã. Cách hoạt động của mã nằm trong `docs/data-model.md`.
@@ -122,7 +122,7 @@ Khách phải đăng nhập, không ghi danh được, khi bài kiểm tra:
 - bốc câu kiểu chia ra (`split`);
 - giới hạn số lần làm mà không dùng joinkey.
 
-Khi đó phần ghi danh được thay bằng nút đăng nhập Google và một câu nói rõ lý do. Server cũng kiểm tra các điều kiện này, không chỉ giao diện.
+Khi đó phần ghi danh được thay bằng nút đăng nhập và một câu nói rõ lý do. Server cũng kiểm tra các điều kiện này, không chỉ giao diện.
 
 Mỗi lượt làm mới hỏi lại từ đầu và ô tên để trống, vì nhiều học sinh có thể dùng chung một máy. Tải lại trang hay làm tiếp bài dang dở thì không hỏi lại tên hay mã.
 
@@ -156,7 +156,7 @@ Repository công khai, nên các giá trị thật chỉ nằm trong `.env` ở 
 | `GOOGLE_CLIENT_ID` | `….apps.googleusercontent.com` |
 | `GOOGLE_CLIENT_SECRET` | bí mật |
 
-Thiếu `GOOGLE_CLIENT_ID` thì server vẫn chạy và khách vẫn làm bài được, chỉ nút đăng nhập báo chưa cấu hình.
+Thiếu `GOOGLE_CLIENT_ID` thì server vẫn chạy và khách vẫn làm bài được, chỉ nút đăng nhập Google báo chưa cấu hình.
 
 ## Việc bạn cần làm trên Google
 
