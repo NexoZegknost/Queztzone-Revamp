@@ -153,11 +153,13 @@ Khi `inUseElsewhere` là `true`, gọi `open` sẽ bị tính là vi phạm hai 
 
 ### `POST /api/codes`
 
-Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
+Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã lớp, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
 
 ```ts
 type Request = { code: string };
-type Response = { kind: "exam" | "resume" | "joinkey"; examCode: string };
+type Response =
+  | { kind: "exam" | "resume" | "joinkey"; examCode: string }
+  | { kind: "class"; classCode: string }; // mở trang /lop/{classCode}
 ```
 
 - `resume`: cookie của lượt làm đã được đặt, mở thẳng trang làm bài.
