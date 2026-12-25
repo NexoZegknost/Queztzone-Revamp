@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { LoadError } from "@/components/bank/load-error";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api, errorText } from "@/lib/api";
 import { dateTime, duration, points } from "@/lib/format";
 import type { ListedAttempt, OwnExam } from "@/lib/manage";
+import { ExportScores } from "./export-scores";
 import { card, NumberField } from "./fields";
 
 const PAGE = 100;
@@ -92,6 +94,7 @@ export function Attempts({ id, exam }: { id: string; exam: OwnExam }) {
         <Button variant="secondary" className="min-h-12" onClick={reload}>
           Tải lại
         </Button>
+        {exam.attemptCount > 0 && <ExportScores id={id} title={exam.title} />}
       </div>
       {!list.attempts.length && (
         <p className="text-muted-foreground">{query ? "Không tìm thấy người làm nào." : "Chưa có lượt làm nào."}</p>
@@ -135,14 +138,23 @@ export function Attempts({ id, exam }: { id: string; exam: OwnExam }) {
               )}
             </div>
             {a.submittedAt ? (
-              <Button
-                variant="ghost"
-                className="text-destructive"
-                aria-label={`Xóa lượt làm của ${a.learnerName}`}
-                onClick={() => remove(a)}
-              >
-                Xóa
-              </Button>
+              <div className="flex gap-2">
+                <Link
+                  href={`/bai-kiem-tra/${id}?muc=luot-lam&luot=${a.id}`}
+                  aria-label={`Xem bài làm của ${a.learnerName}`}
+                  className={buttonVariants({ variant: "secondary" })}
+                >
+                  Xem bài làm
+                </Link>
+                <Button
+                  variant="ghost"
+                  className="text-destructive"
+                  aria-label={`Xóa lượt làm của ${a.learnerName}`}
+                  onClick={() => remove(a)}
+                >
+                  Xóa
+                </Button>
+              </div>
             ) : (
               a.secondsLeft !== null && (
                 <Button variant="outline" aria-label={`Thêm giờ cho ${a.learnerName}`} onClick={() => setExtending(a)}>

@@ -17,7 +17,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <div className="flex-[1_1_17rem]">
           <CodeForm
             label="Nhập mã bài"
-            hint="Dùng mã giáo viên gửi, hoặc mã làm tiếp nếu bạn đang làm dở trên máy khác."
+            hint="Dùng mã bài hoặc mã lớp giáo viên gửi, hoặc mã làm tiếp nếu bạn đang làm dở trên máy khác."
           />
           <p className="text-sm text-muted-foreground">Có mã QR? Quét bằng camera của điện thoại để vào thẳng bài.</p>
         </div>
