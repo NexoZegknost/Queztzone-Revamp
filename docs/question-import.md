@@ -174,7 +174,7 @@ Server coi JSON gửi lên là không đáng tin, vì ai cũng gọi được đ
 - người gửi phải là Lecturer và là chủ ngân hàng;
 - mỗi câu qua đúng hàm kiểm tra của trang soạn từng câu, không viết hàm thứ hai;
 - ảnh trong nội dung chỉ được là `/images/<id>` và thuộc về người gửi;
-- giới hạn 500 câu và 4 MB, `id` của phương án do server tạo.
+- giới hạn 500 câu và 4 MB, `id` của phương án do trình duyệt tạo ngẫu nhiên như trang soạn, vì chúng chỉ có nghĩa trong một câu.
 
 ## Khi dựng
 
