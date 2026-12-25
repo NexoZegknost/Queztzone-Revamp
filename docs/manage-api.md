@@ -145,6 +145,51 @@ type ListedAttempt = {
 };
 ```
 
+`GET /api/manage/attempts/{id}/result` trả về bài làm của một lượt đã nộp, dạng `Result` như ở [api.md](api.md). Lecturer luôn thấy điểm và đáp án, kể cả khi người làm chưa thấy. Lượt chưa nộp thì trả `409 not_submitted`.
+
+## Thống kê
+
+`GET /api/manage/exams/{id}/statistics` trả về `ExamStats`, tính trên các lượt đã nộp, không kể lượt luyện lại câu sai. Mọi tỉ lệ đi từ 0 đến 1, riêng điểm có thể âm nếu bài có trừ điểm.
+
+```ts
+type ExamStats = {
+  attempts: number;
+  ungraded: number; // số lượt còn chờ chấm, không tính vào các số về điểm
+  average: number | null; // phần của điểm tối đa, null: chưa có lượt nào có điểm; ba số sau cũng vậy
+  median: number | null;
+  lowest: number | null;
+  highest: number | null;
+  averageSeconds: number | null;
+  maxScore: number | null; // null: các lượt không cùng thang điểm
+  histogram: number[]; // 10 số lượt: dưới 10%, từ 10% đến dưới 20%, ..., từ 90%
+  questions: QuestionStat[]; // theo mã câu
+};
+type QuestionStat = {
+  number: number;
+  old: boolean; // đã có phiên bản mới hơn cùng mã, mỗi phiên bản được tính riêng
+  type: string;
+  prompt: string;
+  chapter: string | null;
+  level: number | null;
+  count: number; // số lượt gặp câu này, kể cả bỏ trống
+  right: number;
+  partial: number;
+  wrong: number;
+  blank: number;
+  credit: number; // phần làm đúng trung bình, không kể điểm trừ và tốc độ ở đấu trường
+  correlation: number | null; // tương quan giữa câu này và điểm cả bài
+  tally: { text: string; correct: boolean; count: number }[];
+};
+```
+
+`tally` tùy dạng câu, dạng không đếm được thì là `[]`:
+
+- Trắc nghiệm: số lượt chọn từng phương án, theo thứ tự trong ngân hàng.
+- Đúng sai: số lượt trả lời đúng từng ý, `correct` là đáp án của ý đó.
+- Trả lời ngắn: đáp án đứng đầu, rồi các đáp số khác hay được ghi, tối đa 6 dòng.
+
+Dạng câu mới thì thêm vào `talliedTypes` và hàm `tally` trong `backend/statistics.go`, rồi vào `TALLY` trong `statistics.tsx`. File Excel do trình duyệt tạo từ danh sách lượt làm và thống kê này.
+
 ## Mã làm bài
 
 | Đường dẫn | Gửi | Trả về |

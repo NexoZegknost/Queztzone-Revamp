@@ -14,10 +14,13 @@ import { Feedback } from "./feedback";
 import { textLink } from "./fields";
 import { Invitations } from "./invitations";
 import { Joinkeys } from "./joinkeys";
+import { Statistics } from "./statistics";
+import { Submission } from "./submission";
 
 const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
+  ["thong-ke", "Thống kê"],
   ["ma-lam-bai", "Mã làm bài"],
   ["xep-hang", "Bảng xếp hạng"],
   ["nguoi-duoc-moi", "Người được mời"],
@@ -28,17 +31,17 @@ const Loading = () => <p className="loading text-muted-foreground">Đang tải b
 
 export function ExamPage({ params, searchParams }: Pick<PageProps<"/bai-kiem-tra/[id]">, "params" | "searchParams">) {
   const { id } = use(params);
-  const { muc, package: packageId } = use(searchParams);
+  const { muc, luot, package: packageId } = use(searchParams);
   return (
-    <Fresh key={`${id} ${muc}`}>
-      {id === "moi" ? <Settings wanted={String(packageId)} /> : <LoadExam id={id} tab={String(muc ?? "")} />}
+    <Fresh key={`${id} ${muc} ${luot}`}>
+      {id === "moi" ? <Settings wanted={String(packageId)} /> : <LoadExam id={id} tab={String(muc ?? "")} attempt={luot && String(luot)} />}
     </Fresh>
   );
 }
 
 export type TabLinks = (guard?: Pick<Parameters<typeof Link>[0], "onNavigate">) => React.ReactNode;
 
-function LoadExam({ id, tab }: { id: string; tab: string }) {
+function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: string }) {
   const { data: exam, error, reload } = useApi<OwnExam>(`/manage/exams/${encodeURIComponent(id)}`);
   if (error) return <LoadError error={error} reload={reload} />;
   if (!exam) return <Loading />;
@@ -65,7 +68,11 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
       </Link>
       <h1 className="mt-1 mb-3 text-[28px]/tight font-extrabold wrap-anywhere">{exam.title}</h1>
       {tabs()}
-      {tab === "ma-lam-bai" ? (
+      {attempt ? (
+        <Submission examId={id} attemptId={attempt} />
+      ) : tab === "thong-ke" ? (
+        <Statistics id={id} title={exam.title} />
+      ) : tab === "ma-lam-bai" ? (
         <Joinkeys id={id} exam={exam} />
       ) : tab === "xep-hang" ? (
         <Leaderboard code={exam.code} />
