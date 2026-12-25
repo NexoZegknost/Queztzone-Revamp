@@ -12,6 +12,7 @@ import { api, errorCode, errorText, type Exam, examPath, type Me } from "@/lib/a
 import { dateTime, duration } from "@/lib/format";
 import { forgetAttempt, rememberUnfinished } from "@/lib/storage";
 import { googleUrl } from "@/lib/sign-in";
+import { typeNames } from "@/lib/answer";
 import { Rules } from "./rules";
 
 type Fields = "name" | "safekey" | "joinkey";
@@ -167,7 +168,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
     <div className="mx-auto max-w-160">
       <h1 className="mb-1 text-[28px] font-bold text-balance">{exam.title}</h1>
       <p className="mb-5 text-muted-foreground">
-        {exam.questionCount} câu trắc nghiệm,{" "}
+        {exam.questionCount} câu{exam.questionTypes.length === 1 && ` ${typeNames[exam.questionTypes[0]]}`},{" "}
         {exam.timeLimitMinutes ? `${exam.timeLimitMinutes} phút` : "không giới hạn thời gian"}
         <br />
         Mã bài: <span className="font-medium whitespace-nowrap">{exam.code}</span>

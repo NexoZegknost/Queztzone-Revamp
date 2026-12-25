@@ -41,6 +41,8 @@ type examInfo struct {
 	PenalizeWrong      bool            `json:"penalizeWrong"`
 	PenaltyRate        *float64        `json:"penaltyRate"`
 	HasMultipleAnswers bool            `json:"hasMultipleAnswers"`
+	QuestionTypes      []string        `json:"questionTypes"`
+	TrueFalseScale     string          `json:"trueFalseScale"`
 	ShowScore          string          `json:"showScore"`
 	ShowAnswers        string          `json:"showAnswers"`
 	AttemptsUsed       *int            `json:"attemptsUsed"`
@@ -71,6 +73,7 @@ select e.code, e.title, e.mode, u.name, parts.question_count,
        case when now() < e.opens_at then 'not_open' when now() >= e.closes_at then 'closed' else 'open' end,
        e.description, e.rules, e.info_fields, e.max_attempts, e.display, e.questions_per_page,
        e.total_points::float8, e.penalize_wrong, e.penalty_rate::float8, parts.has_multiple,
+       array(select distinct unnest(string_to_array(parts.types, ',')) order by 1), e.true_false_scale,
        e.show_score, e.show_answers,
        e.id::text, e.package_id::text, p.bank_id::text, e.access, e.scoring, e.safekey,
        e.shuffle_questions, e.shuffle_options, e.multiply_by_level
@@ -81,12 +84,15 @@ cross join lateral (
   select coalesce(sum(case when pp.draw = 'all' then pool.size
                            else pp.draw_count * coalesce(pp.group_size, 1) end), 0)::int as question_count,
          coalesce(bool_or(pp.draw = 'split'), false) as has_split,
-         coalesce(bool_or(pool.has_multiple), false) as has_multiple
+         coalesce(bool_or(pool.has_multiple), false) as has_multiple,
+         string_agg(pool.types, ',') as types
   from public.package_parts pp
   cross join lateral (
-    select coalesce(sum(unit.size), 0) as size, bool_or(unit.has_multiple) as has_multiple
+    select coalesce(sum(unit.size), 0) as size, bool_or(unit.has_multiple) as has_multiple,
+           string_agg(distinct unit.types, ',') as types
     from (
-      select count(*) as size, bool_or((q.content ->> 'multiple')::boolean) as has_multiple
+      select count(*) as size, bool_or((q.content ->> 'multiple')::boolean) as has_multiple,
+             string_agg(distinct q.type, ',') as types
       from public.questions q
       left join public.question_groups g on g.id = q.group_id
       where q.bank_id = p.bank_id and q.status <> 'archived'
@@ -110,6 +116,7 @@ func scanExam(row pgx.CollectableRow) (examInfo, error) {
 		&e.NeedsSignIn, &e.NeedsSafekey, &e.NeedsJoinkey,
 		&e.State, &e.Description, &e.Rules, &e.InfoFields, &e.MaxAttempts, &e.Display, &e.QuestionsPerPage,
 		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.HasMultipleAnswers,
+		&e.QuestionTypes, &e.TrueFalseScale,
 		&e.ShowScore, &e.ShowAnswers,
 		&e.id, &e.packageID, &e.bankID, &e.access, &e.scoring, &e.safekey,
 		&e.shuffleQuestions, &e.shuffleOptions, &e.multiplyByLevel)
@@ -167,8 +174,12 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 			SecondsLeft:    a.secondsLeft,
 			InUseElsewhere: a.usedByOther(r.URL.Query().Get("deviceId")),
 		}
-		return tx.QueryRow(r.Context(), `select count(answer), count(*) from public.attempt_questions
-			where attempt_id = $1::uuid`, a.id).Scan(&exam.Attempt.Answered, &exam.Attempt.QuestionCount)
+		return tx.QueryRow(r.Context(), `
+			select count(*) filter (where aq.answer is not null and (q.type <> 'true_false'
+			         or (select count(*) from jsonb_object_keys(aq.answer -> 'statements'))
+			            = jsonb_array_length(q.content -> 'statements'))), count(*)
+			from public.attempt_questions aq join public.questions q on q.id = aq.question_id
+			where aq.attempt_id = $1::uuid`, a.id).Scan(&exam.Attempt.Answered, &exam.Attempt.QuestionCount)
 	})
 	if errors.Is(err, errNoAttempt) {
 		err = nil

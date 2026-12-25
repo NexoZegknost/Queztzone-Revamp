@@ -36,10 +36,10 @@ func TestPackageParts(t *testing.T) {
 		return got
 	}
 
-	// The sample bank has 9 single questions and a group of 3.
+	// The sample bank has 15 single questions and a group of 3.
 	got := try(`{"draw":"split","drawCount":4,"points":1}`, `{"draw":"random","groupSize":3,"drawCount":1,"points":1}`)
-	if !slices.Equal(got.PartUnits, []int{9, 1}) || got.QuestionCount != 7 || *got.SplitAttempts != 2 || got.Problem != "" ||
-		!slices.Equal(got.BankTypes, []string{"multiple_choice"}) {
+	if !slices.Equal(got.PartUnits, []int{15, 1}) || got.QuestionCount != 7 || *got.SplitAttempts != 3 || got.Problem != "" ||
+		!slices.Equal(got.BankTypes, questionTypes) {
 		t.Errorf("two parts: %+v", got)
 	}
 	first, second := got.Papers[0], got.Papers[1]
@@ -54,17 +54,17 @@ func TestPackageParts(t *testing.T) {
 	if !slices.Equal(first[4:], second[4:]) || !slices.IsSorted(first[4:]) {
 		t.Errorf("the only group should be whole and in order: %v", got.Papers)
 	}
-	if got := try(`{"draw":"all","points":1}`); got.QuestionCount != 12 || got.PartUnits[0] != 10 || !got.HasMultiple || got.SplitAttempts != nil {
+	if got := try(`{"draw":"all","points":1}`); got.QuestionCount != 18 || got.PartUnits[0] != 16 || !got.HasMultiple || got.SplitAttempts != nil {
 		t.Errorf("all: %+v", got)
 	}
-	if got := try(`{"draw":"random","drawCount":10,"points":1}`); got.Problem == "" || got.Papers != nil {
+	if got := try(`{"draw":"random","drawCount":16,"points":1}`); got.Problem == "" || got.Papers != nil {
 		t.Errorf("not enough questions: %+v", got)
 	}
-	if got := try(`{"draw":"split","drawCount":5,"points":1}`); got.Problem != "" || *got.SplitAttempts != 1 || len(got.Papers[1]) != 4 {
+	if got := try(`{"draw":"split","drawCount":8,"points":1}`); got.Problem != "" || *got.SplitAttempts != 1 || len(got.Papers[1]) != 7 {
 		t.Errorf("one split attempt only: %+v", got)
 	}
-	if got := try(part(`,"type":"numeric"`)); got.PartUnits[0] != 0 || got.Problem == "" {
-		t.Errorf("no such type: %+v", got)
+	if got := try(part(`,"type":"numeric","level":5`)); got.PartUnits[0] != 0 || got.Problem == "" {
+		t.Errorf("no such question: %+v", got)
 	}
 
 	overlapError := &apiError{status: 400, Code: "parts_overlap"}
@@ -113,14 +113,14 @@ func TestPackages(t *testing.T) {
 
 	var list struct{ Packages []listedPackage }
 	b.call("GET", "/api/packages", "", 200, &list)
-	if len(list.Packages) != 2 || list.Packages[0].Title != "B" || len(list.Packages[0].Parts) != 1 ||
-		list.Packages[0].Parts[0].Points != 0.5 || list.Packages[0].QuestionCount != 2 || list.Packages[0].PartUnits[0] != 3 ||
+	if len(list.Packages) != 3 || list.Packages[0].Title != "B" || len(list.Packages[0].Parts) != 1 ||
+		list.Packages[0].Parts[0].Points != 0.5 || list.Packages[0].QuestionCount != 2 || list.Packages[0].PartUnits[0] != 5 ||
 		list.Packages[1].ExamCount != 2 || list.Packages[1].QuestionCount != 11 {
 		t.Fatalf("list: %+v", list.Packages)
 	}
 	var questions struct{ Questions []pricedQuestion }
 	b.call("GET", "/api/packages/"+saved.ID+"/questions", "", 200, &questions)
-	if len(questions.Questions) != 3 || questions.Questions[0].Points != 0.5 || questions.Questions[0].Prompt == "" {
+	if len(questions.Questions) != 5 || questions.Questions[0].Points != 0.5 || questions.Questions[0].Prompt == "" {
 		t.Errorf("questions: %+v", questions)
 	}
 
@@ -259,7 +259,7 @@ func TestManageAttempts(t *testing.T) {
 	}) bool {
 		return e.Code == sampleCode
 	})
-	if len(exams.Exams) != 2 || i < 0 || exams.Exams[i].AttemptCount != 2 {
+	if len(exams.Exams) != 3 || i < 0 || exams.Exams[i].AttemptCount != 2 {
 		t.Fatalf("exams: %+v", exams)
 	}
 	id := exams.Exams[i].ID

@@ -52,3 +52,6 @@ export function groupLabel(positions: number[]) {
 
 /** Chữ cái theo thứ tự đang hiển thị, từ A đến J. */
 export const letter = (index: number) => String.fromCharCode(65 + index);
+
+/** Chữ của các ý trong câu đúng sai, từ a đến j. */
+export const statementLetter = (index: number) => letter(index).toLowerCase();

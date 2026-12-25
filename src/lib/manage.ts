@@ -1,7 +1,6 @@
-import type { Exam, ExamSummary } from "./api";
+import type { Exam, ExamSummary, QuestionType } from "./api";
 
 // Kiểu dữ liệu theo docs/manage-api.md.
-export type QuestionType = "multiple_choice" | "true_false" | "numeric";
 export type Part = {
   chapterId: string | null;
   level: number | null;
@@ -39,6 +38,7 @@ export type Settings = Pick<
   | "totalPoints"
   | "penalizeWrong"
   | "penaltyRate"
+  | "trueFalseScale"
 > & {
   packageId: string;
   access: "private" | "restricted" | "public";
@@ -49,7 +49,6 @@ export type Settings = Pick<
   requireJoinkey: boolean;
   scoring: "fair" | "free";
   multiplyByLevel: boolean;
-  trueFalseScale: "even" | "thpt_2025";
   points: { number: number; points: number }[];
 };
 export type OwnExam = Settings & { code: string; attemptCount: number };

@@ -76,13 +76,15 @@ export function ExamForm({
   const [baseline, setBaseline] = useState(value);
   const [newCode, setNewCode] = useState(false);
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  const [shownErrors, setShownErrors] = useState<Partial<Record<Section, string>>>({});
+  const [tried, setTried] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLDivElement>(null);
   const guard = useUnsaved(newCode || JSON.stringify(value) !== JSON.stringify(baseline));
 
   const s = normalize(value);
+  const errors = findErrors(s);
+  const shownErrors = tried ? errors : {}; // chỉ báo lỗi sau lần bấm lưu đầu tiên
   const pack = packages.find((p) => p.id === s.packageId);
   const split = !!pack && pack.splitAttempts !== null;
   const change = (next: Partial<Settings>) => {
@@ -92,8 +94,7 @@ export function ExamForm({
 
   async function save(access: Settings["access"]) {
     if (panel) return setMessage({ text: "Bấm Chèn hoặc Hủy ở khung đang mở rồi lưu lại.", bad: true });
-    const errors = findErrors(s);
-    setShownErrors(errors);
+    setTried(true);
     const [first] = Object.entries(errors);
     if (first) {
       setMessage({ text: first[1], bad: true });
@@ -700,6 +701,7 @@ function Preview({ settings, pack, owner, split }: { settings: Settings; pack?: 
     code: "",
     owner,
     questionCount: pack?.questionCount ?? 0,
+    questionTypes: pack?.types ?? [],
     hasMultipleAnswers: pack?.hasMultipleAnswers ?? false,
     needsSignIn: !settings.allowGuests || split,
     needsSafekey: !!settings.safekey,

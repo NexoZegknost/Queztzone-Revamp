@@ -8,6 +8,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
 import { dateTime } from "@/lib/format";
 import { status, type ListedExam } from "@/lib/manage";
+import { cn } from "@/lib/utils";
 import { card } from "./fields";
 import { Share } from "./share";
 
@@ -69,7 +70,7 @@ export function ExamsPage() {
               {e.closesAt && ` Đóng lúc ${dateTime(e.closesAt)}.`}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2.5">
-              <Link href={`/bai-kiem-tra/${e.id}?muc=luot-lam`} className={buttonVariants({ variant: "outline" })}>
+              <Link href={`/bai-kiem-tra/${e.id}?muc=luot-lam`} className={cn(buttonVariants({ variant: "outline" }))}>
                 {e.attemptCount} lượt làm
               </Link>
               {e.access !== "private" && <Share title={e.title} code={e.code} />}

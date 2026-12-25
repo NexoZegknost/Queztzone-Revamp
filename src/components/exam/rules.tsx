@@ -1,23 +1,33 @@
 import { ScrollTextIcon } from "lucide-react";
 import { Content } from "@/components/content";
-import type { Exam } from "@/lib/api";
+import type { Exam, QuestionType } from "@/lib/api";
 import { dateTime, points } from "@/lib/format";
 
 export function examRules(exam: Exam) {
+  const has = (type: QuestionType) => exam.questionTypes.includes(type);
+  const mixed = exam.questionTypes.length > 1;
   const rules = [
-    exam.hasMultipleAnswers
-      ? "Câu có dòng “Chọn tất cả đáp án đúng” chỉ được điểm khi chọn đúng và đủ. Các câu khác có một đáp án đúng."
-      : "Mỗi câu có một đáp án đúng.",
+    has("multiple_choice") &&
+      (exam.hasMultipleAnswers
+        ? `Câu có dòng “Chọn tất cả đáp án đúng” chỉ được điểm khi chọn đúng và đủ. Các câu ${mixed ? "trắc nghiệm " : ""}khác có một đáp án đúng.`
+        : `Mỗi câu ${mixed ? "trắc nghiệm " : ""}có một đáp án đúng.`),
+    has("true_false") &&
+      (exam.trueFalseScale === "thpt_2025"
+        ? "Câu đúng sai có 4 ý tính theo đề THPT 2025: đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100% số điểm của câu. Câu có số ý khác thì chia đều điểm cho các ý."
+        : "Câu đúng sai: mỗi ý đúng được một phần điểm bằng nhau.") + " Ý bỏ trống không có điểm.",
+    has("numeric") &&
+      "Câu trả lời ngắn: ghi một số, dùng dấu phẩy hoặc dấu chấm đều được. Câu có yêu cầu làm tròn thì phải ghi đủ số chữ số.",
     exam.totalPoints === null
       ? "Điểm của bài là tổng điểm các câu."
       : `Điểm của bài tính theo thang ${points(exam.totalPoints)}.`,
-  ];
-  if (exam.penalizeWrong) {
+  ].filter((rule) => rule !== false);
+  if (exam.penalizeWrong && has("multiple_choice")) {
+    const wrong = mixed ? "Câu trắc nghiệm sai" : "Câu sai";
     rules.push(
       (exam.penaltyRate === null
-        ? "Câu sai bị trừ điểm: lấy điểm của câu chia cho số đáp án. Ví dụ câu 1 điểm có 4 đáp án thì trừ 0,25 điểm."
-        : `Câu sai bị trừ ${points(exam.penaltyRate * 100)}% số điểm của câu.`) +
-        " Câu bỏ trống không bị trừ. Tổng điểm có thể âm.",
+        ? `${wrong} bị trừ điểm: lấy điểm của câu chia cho số đáp án. Ví dụ câu 1 điểm có 4 đáp án thì trừ 0,25 điểm.`
+        : `${wrong} bị trừ ${points(exam.penaltyRate * 100)}% số điểm của câu.`) +
+        ` Câu bỏ trống${mixed ? " và các dạng câu khác" : ""} không bị trừ. Tổng điểm có thể âm.`,
     );
   } else rules.push("Câu sai không bị trừ điểm.");
   if (exam.timeLimitMinutes)
@@ -28,7 +38,7 @@ export function examRules(exam: Exam) {
     rules.push(`Đề đóng lúc ${dateTime(exam.closesAt)}. Bài đang làm lúc đó sẽ tự nộp.`);
   rules.push(
     "Chỉ làm trên một thiết bị. Mở bài ở thiết bị thứ hai thì được nhắc một lần, lần sau bài bị nộp ngay.",
-    "Bạn đổi được đáp án cho đến khi nộp bài.",
+    "Bạn đổi được câu trả lời cho đến khi nộp bài.",
     exam.showScore === "after_submit" ? "Có điểm ngay sau khi nộp." : "Điểm được công bố sau khi đề đóng.",
     {
       after_submit: "Xem được đáp án và lời giải ngay sau khi nộp.",

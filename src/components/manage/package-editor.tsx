@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
-import { api, errorText } from "@/lib/api";
+import { api, errorText, type QuestionType } from "@/lib/api";
 import { LEVELS, type Bank } from "@/lib/bank";
-import { QUESTION_TYPE, type Package, type Part, type QuestionType, type Tried } from "@/lib/manage";
+import { QUESTION_TYPE, type Package, type Part, type Tried } from "@/lib/manage";
 import { cn } from "@/lib/utils";
 import { card, Cards, NumberField, SaveBar, textLink, useUnsaved } from "./fields";
 

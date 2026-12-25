@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	mathrand "math/rand/v2"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -149,7 +151,7 @@ func (s *server) withAttempt(r *http.Request, handle func(pgx.Tx, *attempt) erro
 // finish scores the saved answers and submits the attempt.
 func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 	rows, _ := tx.Query(ctx, `
-		select aq.position, aq.points::float8, aq.penalty::float8, aq.answer, q.type, k.answer
+		select aq.position, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale
 		from public.attempt_questions aq
 		join public.questions q on q.id = aq.question_id
 		left join public.question_keys k on k.question_id = q.id
@@ -161,16 +163,14 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 	var earned, possible float64
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (scored, error) {
 		var position int
-		var points, penalty float64
-		var answer *multipleChoiceResponse
-		var kind string
-		var key multipleChoiceKey
-		if err := row.Scan(&position, &points, &penalty, &answer, &kind, &key); err != nil {
+		var q answeredQuestion
+		err := row.Scan(&position, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale)
+		if err != nil {
 			return scored{}, err
 		}
-		score, err := scoreQuestion(kind, key, answer, points, penalty)
+		score, err := q.score()
 		earned += score
-		possible += points
+		possible += q.points
 		return scored{position, score}, err
 	})
 	if err != nil {
@@ -207,7 +207,7 @@ type drawnQuestion struct {
 	id, unitID, kind string
 	groupID          *string
 	level            int
-	content          multipleChoiceContent
+	content          questionContent
 }
 
 // drawSQL draws one part of a package. The pool follows the same rules as in examSQL.
@@ -249,6 +249,7 @@ type newQuestion struct {
 	OptionOrder []string `json:"option_order"`
 	Points      float64  `json:"points"`
 	Penalty     float64  `json:"penalty"`
+	ThptScale   bool     `json:"thpt_scale"`
 }
 
 func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string) ([]newQuestion, error) {
@@ -281,24 +282,29 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 		}
 		count, lastUnit := 0, ""
 		for _, q := range drawn {
-			if q.kind != "multiple_choice" || len(q.content.Options) == 0 {
+			items := q.content.Options
+			if q.kind == "true_false" {
+				items = q.content.Statements
+			}
+			if len(items) == 0 && q.kind != "numeric" {
 				return nil, fmt.Errorf("question %s cannot be used: type %q", q.id, q.kind)
 			}
 			points := p.points
 			if exam.multiplyByLevel {
 				points *= float64(q.level)
 			}
-			question := newQuestion{QuestionID: q.id, GroupID: q.groupID, Points: points}
+			question := newQuestion{QuestionID: q.id, GroupID: q.groupID, Points: points,
+				ThptScale: q.kind == "true_false" && exam.TrueFalseScale == "thpt_2025" && len(items) == 4}
 			if exam.shuffleOptions && !q.content.FixedOrder {
-				for _, o := range q.content.Options {
+				for _, o := range items {
 					question.OptionOrder = append(question.OptionOrder, o.ID)
 				}
 				mathrand.Shuffle(len(question.OptionOrder), func(i, j int) {
 					question.OptionOrder[i], question.OptionOrder[j] = question.OptionOrder[j], question.OptionOrder[i]
 				})
 			}
-			if exam.PenalizeWrong {
-				question.Penalty = 1 / float64(len(q.content.Options)) // a share of the points, see insertPaper
+			if exam.PenalizeWrong && q.kind == "multiple_choice" {
+				question.Penalty = 1 / float64(len(items)) // a share of the points, see insertPaper
 				if exam.PenaltyRate != nil {
 					question.Penalty = *exam.PenaltyRate
 				}
@@ -339,10 +345,10 @@ func insertPaper(ctx context.Context, tx pgx.Tx, exam examInfo, attemptID string
 	}
 	_, err = tx.Exec(ctx, `
 		insert into public.attempt_questions
-		  (attempt_id, position, question_id, group_id, option_order, points, penalty)
-		select $1::uuid, n.position, n.question_id, n.group_id, n.option_order, p.points, p.points * n.penalty
+		  (attempt_id, position, question_id, group_id, option_order, points, penalty, thpt_scale)
+		select $1::uuid, n.position, n.question_id, n.group_id, n.option_order, p.points, p.points * n.penalty, n.thpt_scale
 		from jsonb_to_recordset($2::jsonb) as n (position integer, question_id uuid, group_id uuid,
-		  option_order text[], points numeric, penalty numeric)
+		  option_order text[], points numeric, penalty numeric, thpt_scale boolean)
 		join public.questions q on q.id = n.question_id
 		left join public.exam_points ep on ep.exam_id = $3::uuid and ep.question_number = q.number and $4::boolean
 		cross join lateral (select coalesce(ep.points, n.points) as points) p`,
@@ -539,31 +545,26 @@ type group struct {
 	Prompt string `json:"prompt"`
 }
 
-type shownContent struct {
-	Options  []option `json:"options"`
-	Multiple bool     `json:"multiple"`
-}
-
 type question struct {
-	Position int                     `json:"position"`
-	GroupID  *string                 `json:"groupId"`
-	Type     string                  `json:"type"`
-	Prompt   string                  `json:"prompt"`
-	Content  shownContent            `json:"content"`
-	Points   float64                 `json:"points"`
-	Penalty  float64                 `json:"penalty"`
-	Answer   *multipleChoiceResponse `json:"answer"`
-	Marked   bool                    `json:"marked"`
+	Position int             `json:"position"`
+	GroupID  *string         `json:"groupId"`
+	Type     string          `json:"type"`
+	Prompt   string          `json:"prompt"`
+	Content  questionContent `json:"content"`
+	Points   float64         `json:"points"`
+	Penalty  float64         `json:"penalty"`
+	Answer   *answer         `json:"answer"`
+	Marked   bool            `json:"marked"`
 	*QuestionResult
 }
 
 // QuestionResult gives away the answer, so it is only filled for a released result.
 // It is exported because encoding/json cannot decode into an embedded pointer to an unexported struct.
 type QuestionResult struct {
-	Number      int64             `json:"number"`
-	Score       float64           `json:"score"`
-	Key         multipleChoiceKey `json:"key"`
-	Explanation string            `json:"explanation"`
+	Number      int64     `json:"number"`
+	Score       float64   `json:"score"`
+	Key         answerKey `json:"key"`
+	Explanation string    `json:"explanation"`
 }
 
 func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string) ([]group, []question, error) {
@@ -573,11 +574,12 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string) ([]group, []que
 		from public.attempt_questions aq join public.questions q on q.id = aq.question_id
 		where aq.attempt_id = $1::uuid order by aq.position`, attemptID)
 	questions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (q question, err error) {
-		var content multipleChoiceContent
 		var order []string
-		err = row.Scan(&q.Position, &q.GroupID, &q.Type, &q.Prompt, &content, &order,
+		err = row.Scan(&q.Position, &q.GroupID, &q.Type, &q.Prompt, &q.Content, &order,
 			&q.Points, &q.Penalty, &q.Answer, &q.Marked)
-		q.Content = shownContent{ordered(content.Options, order), content.Multiple}
+		q.Content.Options = ordered(q.Content.Options, order)
+		q.Content.Statements = ordered(q.Content.Statements, order)
+		q.Content.FixedOrder = false // not for learners
 		return q, err
 	})
 	if err != nil {
@@ -590,7 +592,7 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string) ([]group, []que
 }
 
 func ordered(options []option, order []string) []option {
-	if order == nil {
+	if order == nil || options == nil {
 		return options
 	}
 	byID := map[string]option{}
@@ -667,9 +669,9 @@ func (s *server) openAttempt(_ http.ResponseWriter, r *http.Request) (any, error
 }
 
 type change struct {
-	Position int                     `json:"position"`
-	Answer   *multipleChoiceResponse `json:"answer"`
-	Marked   bool                    `json:"marked"`
+	Position int     `json:"position"`
+	Answer   *answer `json:"answer"`
+	Marked   bool    `json:"marked"`
 }
 
 type saveRequest struct {
@@ -699,12 +701,13 @@ func readSave(r *http.Request) (saveRequest, error) {
 		if c.Answer == nil {
 			continue
 		}
-		if len(c.Answer.Selected) == 0 {
-			body.Changes[i].Answer = nil // a blank answer is stored as null
+		if c.Answer.blank() {
+			body.Changes[i].Answer = nil // a blank answer, or text that is not a number, is stored as null
 		}
-		valid = valid && len(c.Answer.Selected) <= 10
-		for _, id := range c.Answer.Selected {
-			valid = valid && len(id) <= 64 && !strings.ContainsRune(id, 0)
+		valid = valid && len(c.Answer.Selected) <= 10 && len(c.Answer.Statements) <= 10
+		texts := slices.AppendSeq([]string{c.Answer.Text}, maps.Keys(c.Answer.Statements))
+		for _, text := range append(texts, c.Answer.Selected...) {
+			valid = valid && len(text) <= 64 && !strings.ContainsRune(text, 0)
 		}
 	}
 	if !valid {
@@ -895,6 +898,14 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 	}
 	for i := range questions {
 		questions[i].QuestionResult = answers[i]
+		if places := questions[i].Content.Decimals; places != nil {
+			// Show the rounded answer, which is what the learner is compared with.
+			value, _, ok := parseNumber(answers[i].Key.Value)
+			if !ok {
+				return fmt.Errorf("question %d has no usable answer key", answers[i].Number)
+			}
+			answers[i].Key.Value = roundTo(value, *places).FloatString(*places)
+		}
 	}
 	return nil
 }
