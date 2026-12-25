@@ -51,6 +51,9 @@ func (s *server) sendEmails(_ http.ResponseWriter, r *http.Request) (any, error)
 	if err := s.submitExpired(ctx, "true"); err != nil {
 		return nil, err
 	}
+	if err := s.endStaleRooms(ctx); err != nil {
+		return nil, err
+	}
 	if _, err := s.db.Exec(ctx, `delete from public.sent_emails where sent_at < now() - interval '2 days'`); err != nil {
 		return nil, err
 	}

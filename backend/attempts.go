@@ -44,6 +44,7 @@ type attempt struct {
 	expired                       bool
 	secondsElapsed                int
 	secondsLeft                   *int
+	roomID                        *string // of a live arena
 }
 
 func (a *attempt) usedByOther(deviceID string) bool {
@@ -108,14 +109,14 @@ func loadAttempt(ctx context.Context, tx pgx.Tx, id string) (*attempt, error) {
 		       a.duration_seconds, a.score::float8, a.max_score::float8, a.client_id::text, a.device_id::text,
 		       coalesce(a.last_seen_at > now() - interval '60 seconds', false),
 		       a.device_conflicts, a.revision, a.highlights, `+deadlineSQL+`, `+expiredSQL+`,
-		       floor(extract(epoch from now() - a.started_at))::int, `+secondsLeftSQL+`
+		       floor(extract(epoch from now() - a.started_at))::int, `+secondsLeftSQL+`, a.room_id::text
 		from public.attempts a join public.exams e on e.id = a.exam_id
 		where a.id = $1::uuid
 		for update of a`, id).Scan(
 		&a.id, &a.examID, &a.mode, &a.learnerName, &a.resumeCode, &a.startedAt, &a.submittedAt,
 		&a.durationSeconds, &a.score, &a.maxScore, &a.clientID, &a.deviceID,
 		&a.active, &a.deviceConflicts, &a.revision, &a.highlights, &a.deadline, &a.expired,
-		&a.secondsElapsed, &a.secondsLeft)
+		&a.secondsElapsed, &a.secondsLeft, &a.roomID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoAttempt
 	}
@@ -217,12 +218,13 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 		return fmt.Errorf("attempt %s has no questions", a.id)
 	}
 	// least ignores null, so an attempt without a deadline ends now. Reading the answers between two arena questions
-	// takes no time, because the leaderboard puts the faster of two equal scores first.
+	// takes no time, because the leaderboard puts the faster of two equal scores first. A live question can have an
+	// opening time a few seconds ahead.
 	return tx.QueryRow(ctx, `
 		update public.attempts a
 		set submitted_at = now(), score = $2::float8::numeric, last_seen_at = null,
 		    duration_seconds = case when a.mode = 'arena' then
-		      (select coalesce(sum(least(a.question_seconds, extract(epoch from coalesce(aq.locked_at, now()) - aq.opened_at))), 0)
+		      (select coalesce(sum(greatest(0, least(a.question_seconds, extract(epoch from coalesce(aq.locked_at, now()) - aq.opened_at)))), 0)
 		       from public.attempt_questions aq where aq.attempt_id = a.id and aq.opened_at is not null)
 		    else greatest(0, floor(extract(epoch from least(now(), `+deadlineSQL+`) - a.started_at))) end
 		from public.exams e
@@ -444,6 +446,8 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, errNotOpen
 	case exam.State == "closed":
 		return nil, errClosed
+	case exam.Live && !exam.RoomOpen:
+		return nil, errNoRoom
 	}
 	skipped := false
 	if learner != nil && exam.NeedsJoinkey && strings.TrimSpace(body.Joinkey) == "" {
@@ -515,6 +519,11 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 		}
 		if err := recordStart(ctx, tx, r); err != nil {
 			return err
+		}
+		if exam.Live {
+			if drawn, err := joinRoom(ctx, tx, exam, attemptID); err != nil || drawn {
+				return err
+			}
 		}
 		paper, err := drawPaper(ctx, tx, exam, learnerID)
 		if err != nil {
@@ -704,6 +713,9 @@ func (s *server) openAttempt(_ http.ResponseWriter, r *http.Request) (any, error
 		if a.submittedAt != nil {
 			response.Status = "submitted"
 			return nil
+		}
+		if a.roomID != nil { // without a client id, no other handler changes or submits the attempt either
+			return errLive
 		}
 		response.Status = "opened"
 		if a.usedByOther(deviceID) {
