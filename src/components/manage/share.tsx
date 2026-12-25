@@ -23,9 +23,8 @@ export function CopyButton({ text, children }: { text: string; children: string 
   );
 }
 
-/** Mã bài, liên kết và mã QR để chiếu trong lớp. */
-export function Share({ title, code }: { title: string; code: string }) {
-  const url = examUrl(code);
+/** Mã bài hoặc mã lớp, liên kết và mã QR để chiếu trong lớp. */
+export function Share({ title, code, url = examUrl(code) }: { title: string; code: string; url?: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <CopyButton text={url}>Sao chép liên kết</CopyButton>

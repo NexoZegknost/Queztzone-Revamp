@@ -107,6 +107,19 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /api/invitations/{invitation}/decline", api(s.declineInvitation))
 	mux.HandleFunc("POST /api/jobs/emails", api(s.sendEmails))
 
+	mux.HandleFunc("GET /api/classes", api(s.listClasses))
+	mux.HandleFunc("POST /api/classes", api(s.joinClass))
+	mux.HandleFunc("GET /api/classes/{class}", api(s.getClass))
+	mux.HandleFunc("DELETE /api/classes/{class}", api(s.leaveClass))
+	mux.HandleFunc("GET /api/manage/classes", api(s.listOwnClasses))
+	mux.HandleFunc("POST /api/manage/classes", api(s.createClass))
+	mux.HandleFunc("GET /api/manage/classes/{class}", api(s.getOwnClass))
+	mux.HandleFunc("PUT /api/manage/classes/{class}", api(s.updateClass))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}", api(s.deleteClass))
+	mux.HandleFunc("POST /api/manage/classes/{class}/exams", api(s.assignExams))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}/exams/{exam}", api(s.unassignExam))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}/members/{member}", api(s.removeMember))
+
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
 		return nil, err

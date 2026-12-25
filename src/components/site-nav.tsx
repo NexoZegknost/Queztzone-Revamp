@@ -1,6 +1,16 @@
 "use client";
 
-import { ClipboardListIcon, DatabaseIcon, HistoryIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
+import {
+  ClipboardListIcon,
+  DatabaseIcon,
+  GraduationCapIcon,
+  HistoryIcon,
+  HouseIcon,
+  LogInIcon,
+  MenuIcon,
+  PackageIcon,
+  UsersIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -11,11 +21,13 @@ import type { Me } from "@/lib/api";
 
 const home = { href: "/", label: "Trang chủ", icon: HouseIcon };
 const past = { href: "/bai-da-lam", label: "Bài đã làm", icon: HistoryIcon };
+const classes = { href: "/lop-dang-hoc", label: "Lớp đang học", icon: GraduationCapIcon };
 const resume = { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon };
 const teaching = [
   { href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon },
   { href: "/goi-cau-hoi", label: "Gói câu hỏi", icon: PackageIcon },
   { href: "/bai-kiem-tra", label: "Bài kiểm tra", icon: ClipboardListIcon },
+  { href: "/lop-hoc", label: "Lớp học", icon: UsersIcon },
 ];
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
@@ -36,6 +48,7 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Menu chính" className="flex flex-col gap-1">
       {item(home)}
+      {me && item(classes)}
       {me && item(past)}
       {!!error && item(resume)}
       {me?.role === "lecturer" && (

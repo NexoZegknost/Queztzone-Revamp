@@ -445,6 +445,13 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	case exam.State == "closed":
 		return nil, errClosed
 	}
+	skipped := false
+	if learner != nil && exam.NeedsJoinkey && strings.TrimSpace(body.Joinkey) == "" {
+		if skipped, err = skipsJoinkey(ctx, s.db, exam.id, learner.ID); err != nil {
+			return nil, err
+		}
+		exam.NeedsJoinkey = !skipped
+	}
 	if exam.NeedsSafekey || exam.NeedsJoinkey {
 		if err := s.checkTries(r); err != nil {
 			return nil, err
@@ -489,6 +496,9 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 			}
 			if exam.MaxAttempts != nil && used >= *exam.MaxAttempts {
 				return errAttemptsUsed
+			}
+			if skipped && used > 0 { // another attempt was submitted since the check above
+				return errWrongJoinkey
 			}
 		}
 		err := tx.QueryRow(ctx, `
