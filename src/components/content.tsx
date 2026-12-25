@@ -1,11 +1,23 @@
 import "katex/contrib/mhchem";
+import { createContext, useContext, type ReactNode } from "react";
 import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import { cn } from "@/lib/utils";
+import { blankSlots } from "@/lib/blank-slots";
 import { keepPunctuation } from "@/lib/keep-punctuation";
 import { ZoomImage } from "@/components/zoom-image";
+
+const BlankContext = createContext<(id: string) => ReactNode>(() => null);
+function BlankSlot({ id }: { id: string }) {
+  return useContext(BlankContext)(id);
+}
+const slot = { "blank-slot": BlankSlot } as Components;
+/** Chỗ trống khi chỉ để đọc. */
+export const readBlank = (id: string) => (
+  <span className="rounded-md border border-dashed border-input px-2 whitespace-nowrap text-muted-foreground">({id}) …</span>
+);
 
 const table: Components["table"] = ({ children }) => (
   <div
@@ -23,6 +35,7 @@ const a: Components["a"] = ({ href, children }) => (
   </a>
 );
 const block: Components = {
+  ...slot,
   table,
   a,
   // Hình có nút phóng to, mà nút không được nằm trong thẻ p.
@@ -31,6 +44,7 @@ const block: Components = {
 };
 // Đáp án nằm trong label, nên chỉ dùng thẻ trong dòng và không có nút bên trong.
 const inline: Components = {
+  ...slot,
   a: ({ children }) => <>{children}</>,
   p: ({ children }) => <span>{children}</span>,
   // eslint-disable-next-line @next/next/no-img-element -- ảnh đã thu nhỏ sẵn và có thể nằm ở kho khác
@@ -41,20 +55,24 @@ const inline: Components = {
 export function Content({
   text,
   inline: isInline = false,
+  blank,
   className,
 }: {
   text: string;
   inline?: boolean;
+  /** Vẽ các chỗ trống [[1]] ở câu điền chỗ trống. Không có thì [[1]] là chữ thường. */
+  blank?: (id: string) => ReactNode;
   className?: string;
 }) {
   const Tag = isInline ? "span" : "div";
-  return (
+  const content = (
     <Tag className={cn("content", className)}>
       <Markdown
         remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkMath]}
         rehypePlugins={[
           [rehypeKatex, { errorColor: "var(--destructive)" }],
           keepPunctuation,
+          ...(blank ? [blankSlots] : []),
         ]}
         // Ảnh chưa tải lên ở trang nhập câu hỏi.
         urlTransform={(url, key) => (key === "src" && url.startsWith("blob:") ? url : defaultUrlTransform(url))}
@@ -64,4 +82,5 @@ export function Content({
       </Markdown>
     </Tag>
   );
+  return blank ? <BlankContext value={blank}>{content}</BlankContext> : content;
 }

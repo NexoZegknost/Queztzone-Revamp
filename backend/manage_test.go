@@ -39,7 +39,7 @@ func TestPackageParts(t *testing.T) {
 	// The sample bank has 15 single questions and a group of 3.
 	got := try(`{"draw":"split","drawCount":4,"points":1}`, `{"draw":"random","groupSize":3,"drawCount":1,"points":1}`)
 	if !slices.Equal(got.PartUnits, []int{15, 1}) || got.QuestionCount != 7 || *got.SplitAttempts != 3 || got.Problem != "" ||
-		!slices.Equal(got.BankTypes, questionTypes) {
+		!slices.Equal(got.BankTypes, []string{"multiple_choice", "numeric", "true_false"}) {
 		t.Errorf("two parts: %+v", got)
 	}
 	first, second := got.Papers[0], got.Papers[1]

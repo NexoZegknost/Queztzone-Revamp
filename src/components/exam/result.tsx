@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { LoadError } from "@/components/bank/load-error";
-import { Content } from "@/components/content";
+import { Content, readBlank } from "@/components/content";
 import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
@@ -224,7 +224,11 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
                   <Content text={group.prompt} />
                 </div>
               )}
-              <Content text={question.prompt} className="mt-2 mb-3 text-lg font-semibold" />
+              <Content
+                text={question.prompt}
+                blank={question.type === "fill_blank" ? readBlank : undefined}
+                className="mt-2 mb-3 text-lg font-semibold"
+              />
               <AnswerReview question={question} />
               <Explanation question={question} />
             </article>

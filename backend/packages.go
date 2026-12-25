@@ -17,7 +17,7 @@ var (
 	errPackageUsed     = &apiError{409, "package_used", "Gói đang được dùng trong bài kiểm tra nên chưa xóa được."}
 )
 
-var questionTypes = []string{"multiple_choice", "true_false", "numeric"}
+var questionTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering"}
 
 type packagePart struct {
 	ChapterID *string `json:"chapterId"` // null: every chapter
@@ -78,16 +78,13 @@ func checkParts(parts []packagePart) error {
 // poolSQL counts what each part can draw, with the same rules as drawSQL in attempts.go.
 const poolSQL = `
 select count(unit.size)::int, coalesce(sum(unit.size), 0)::int,
-       array_remove(array[case when bool_or(unit.choice) then 'multiple_choice' end,
-         case when bool_or(unit.truefalse) then 'true_false' end,
-         case when bool_or(unit.number) then 'numeric' end], null),
+       array(select distinct unnest(string_to_array(string_agg(unit.types, ','), ',')) order by 1),
        coalesce(bool_or(unit.multiple), false),
        case when $2::boolean then coalesce(jsonb_agg(unit.numbers) filter (where unit.size > 0), '[]') end
 from jsonb_to_recordset($1::jsonb) as p
   (n integer, bank uuid, "chapterId" uuid, level integer, type text, draw text, "groupSize" integer)
 left join lateral (
-  select count(*) as size, bool_or(q.type = 'multiple_choice') as choice, bool_or(q.type = 'true_false') as truefalse,
-         bool_or(q.type = 'numeric') as number, bool_or((q.content ->> 'multiple')::boolean) as multiple,
+  select count(*) as size, string_agg(distinct q.type, ',') as types, bool_or((q.content ->> 'multiple')::boolean) as multiple,
          jsonb_agg(q.number order by q.group_position) as numbers
   from public.questions q
   left join public.question_groups g on g.id = q.group_id

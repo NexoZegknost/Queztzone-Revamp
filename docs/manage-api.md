@@ -32,7 +32,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 type Part = {
   chapterId: string | null; // null: mọi chương
   level: number | null; // null: mọi mức độ
-  type: "multiple_choice" | "true_false" | "numeric" | null; // null: mọi dạng, luôn null khi bốc nhóm
+  type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | null; // null: mọi dạng, luôn null khi bốc nhóm
   draw: "all" | "random" | "split";
   groupSize: number | null; // null: câu đơn
   drawCount: number | null; // số câu hoặc số nhóm, null khi draw là "all"

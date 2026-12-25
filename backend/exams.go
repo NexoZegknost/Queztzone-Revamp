@@ -175,9 +175,15 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 			InUseElsewhere: a.usedByOther(r.URL.Query().Get("deviceId")),
 		}
 		return tx.QueryRow(r.Context(), `
-			select count(*) filter (where aq.answer is not null and (q.type <> 'true_false'
-			         or (select count(*) from jsonb_object_keys(aq.answer -> 'statements'))
-			            = jsonb_array_length(q.content -> 'statements'))), count(*)
+			select count(*) filter (where aq.answer is not null and case q.type
+			         when 'true_false' then (select count(*) from jsonb_object_keys(aq.answer -> 'statements'))
+			           = jsonb_array_length(q.content -> 'statements')
+			         when 'fill_blank' then (select count(*) from jsonb_object_keys(aq.answer -> 'blanks'))
+			           = jsonb_array_length(q.content -> 'blanks')
+			         when 'matching' then (select count(*) from jsonb_object_keys(aq.answer -> 'pairs'))
+			           = jsonb_array_length(q.content -> 'left')
+			         when 'ordering' then jsonb_array_length(aq.answer -> 'order') = jsonb_array_length(q.content -> 'items')
+			         else true end), count(*)
 			from public.attempt_questions aq join public.questions q on q.id = aq.question_id
 			where aq.attempt_id = $1::uuid`, a.id).Scan(&exam.Attempt.Answered, &exam.Attempt.QuestionCount)
 	})
