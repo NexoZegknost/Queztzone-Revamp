@@ -269,6 +269,27 @@ type pricedQuestion struct {
 	Points float64 `json:"points"`
 }
 
+// packagePoints returns the points of every question the package can draw, by question number.
+func packagePoints(ctx context.Context, db querier, p listedPackage) (map[int64]float64, error) {
+	var parts []bankPart
+	for _, part := range p.Parts {
+		parts = append(parts, bankPart{Bank: p.BankID, packagePart: part})
+	}
+	pools, err := loadPools(ctx, db, parts, true)
+	if err != nil {
+		return nil, err
+	}
+	points := map[int64]float64{}
+	for i, pool := range pools {
+		for _, unit := range pool.numbers {
+			for _, number := range unit {
+				points[number] = p.Parts[i].Points
+			}
+		}
+	}
+	return points, nil
+}
+
 // getPackageQuestions lists every question a package can draw, to give them points one by one.
 func (s *server) getPackageQuestions(_ http.ResponseWriter, r *http.Request) (any, error) {
 	owner, err := s.lecturer(r)
@@ -280,23 +301,13 @@ func (s *server) getPackageQuestions(_ http.ResponseWriter, r *http.Request) (an
 	if err != nil {
 		return nil, err
 	}
-	var parts []bankPart
-	for _, part := range p.Parts {
-		parts = append(parts, bankPart{Bank: p.BankID, packagePart: part})
-	}
-	pools, err := loadPools(ctx, s.db, parts, true)
+	points, err := packagePoints(ctx, s.db, p)
 	if err != nil {
 		return nil, err
 	}
-	points := map[int64]float64{}
 	numbers := []int64{}
-	for i, pool := range pools {
-		for _, unit := range pool.numbers {
-			for _, number := range unit {
-				numbers = append(numbers, number)
-				points[number] = p.Parts[i].Points
-			}
-		}
+	for number := range points {
+		numbers = append(numbers, number)
 	}
 	rows, _ := s.db.Query(ctx, `select number, prompt from public.questions
 		where number = any($1::bigint[]) and status = 'active' order by number`, numbers)

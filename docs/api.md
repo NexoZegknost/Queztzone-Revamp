@@ -27,6 +27,7 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 | 403 | `sign_in_required` | khách bắt đầu bài bắt buộc đăng nhập |
 | 403 | `wrong_current_password` | mật khẩu hiện tại sai khi đổi mật khẩu hoặc đổi email |
 | 403 | `lecturer_only` | Learner gọi API dành cho Lecturer |
+| 403 | `admin_only` | gọi API quản trị ([admin.md](admin.md)) khi không phải quản trị viên |
 | 403 | `wrong_safekey`, `wrong_joinkey` | mã sai hoặc chưa nhập |
 | 404 | `not_found` | mã sai, link cũ hoặc bài riêng tư |
 | 409 | `not_open`, `closed` | ngoài thời gian mở bài |
@@ -56,7 +57,7 @@ Hai đường dẫn đầu là trang để trình duyệt chuyển tới, không
 | `POST /api/login` | gửi `{ username, password }`, trả `{}` |
 | `POST /auth/logout` | xóa phiên, trả `{}` |
 | `GET /api/me` | trả `Me`, hoặc lỗi `not_signed_in` nếu là khách |
-| `PUT /api/me` | gửi `{ name, role, email, password }`, trả `Me` kèm `mailSent`. `role` chỉ đổi được từ Learner sang Lecturer. `email` mới nằm ở `pendingEmail` cho tới khi được xác nhận. `password` là mật khẩu hiện tại, chỉ cần khi tài khoản có mật khẩu đổi email sau lần khai đầu tiên |
+| `PUT /api/me` | gửi `{ name, role, email, password }`, trả `Me` kèm `mailSent`. `role` là `lecturer` khi đang là Learner thì chỉ gửi yêu cầu (`lecturerRequest: "pending"`), gửi lại `learner` để rút yêu cầu. Lecturer không đổi ngược lại được. `email` mới nằm ở `pendingEmail` cho tới khi được xác nhận. `password` là mật khẩu hiện tại, chỉ cần khi tài khoản có mật khẩu đổi email sau lần khai đầu tiên |
 | `POST /api/me/email` | gửi lại thư xác nhận tới `pendingEmail`, trả `{ mailSent }` |
 | `PUT /api/me/password` | gửi `{ current, password }`, đăng xuất mọi thiết bị khác, trả `{}` |
 | `POST /api/password/forgot` | gửi `{ email }`. Luôn trả `{}` sau ít nhất 4 giây, dù có tài khoản hay không |
@@ -74,12 +75,14 @@ type Me = {
   role: "learner" | "lecturer";
   emailNotifications: boolean;
   onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký, giao diện chuyển tới /welcome
+  lecturerRequest: "pending" | "rejected" | null; // null: chưa xin, hoặc đã được duyệt
+  admin: boolean;
 };
 ```
 
 Đăng nhập không thành thì về `/login?error=…&next=…`, với `error` là `cancelled` (người dùng bấm hủy), `not_configured` (server chưa có `GOOGLE_CLIENT_ID`) hoặc `failed`. Server đã lọc `next` khi chuyển trang, nhưng ai cũng tự gõ được địa chỉ `/login` hay `/welcome`, nên giao diện phải tự kiểm tra `next` trước khi dùng.
 
-Handler khác trong server Go gọi `s.currentUser(r)` để lấy người đang đăng nhập, `s.lecturer(r)` để chỉ cho Lecturer đi tiếp.
+Handler khác trong server Go gọi `s.currentUser(r)` để lấy người đang đăng nhập, `s.lecturer(r)` để chỉ cho Lecturer đi tiếp, `s.admin(r)` để chỉ cho quản trị viên đi tiếp.
 
 ## Trình tự
 

@@ -134,6 +134,7 @@ type ownExam struct {
 	Points       []examPoints
 	Code         string
 	AttemptCount int
+	HiddenReason *string
 }
 
 func (b browser) exam(id string) (e ownExam) {

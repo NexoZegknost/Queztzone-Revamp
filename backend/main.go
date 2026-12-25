@@ -29,8 +29,13 @@ func main() {
 			err = migrate(ctx, db)
 		case "seed":
 			err = seed(ctx, db)
+		case "admin", "remove-admin":
+			if len(os.Args) != 3 {
+				log.Fatalf("usage: %s <username, or email of a Google account>", os.Args[1])
+			}
+			err = setAdmin(ctx, db, os.Args[2], os.Args[1] == "admin")
 		default:
-			log.Fatalf("unknown command %q, want migrate or seed", os.Args[1])
+			log.Fatalf("unknown command %q, want migrate, seed, admin or remove-admin", os.Args[1])
 		}
 		if err != nil {
 			log.Fatal(err)
