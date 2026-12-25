@@ -205,10 +205,10 @@ func (s *server) createChapter(_ http.ResponseWriter, r *http.Request) (any, err
 	return c, err
 }
 
-// badReference turns an unknown chapter, a malformed id or a value out of range into errInvalidRequest.
+// badReference turns an unknown chapter, a malformed id, a value out of range or a zero character into errInvalidRequest.
 func badReference(err error) error {
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && slices.Contains([]string{"23503", "22P02", "23514"}, pgErr.Code) {
+	if errors.As(err, &pgErr) && slices.Contains([]string{"23503", "22P02", "23514", "22003", "22021"}, pgErr.Code) {
 		return errInvalidRequest
 	}
 	return err
