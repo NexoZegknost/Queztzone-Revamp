@@ -191,7 +191,7 @@ function Questions({ bank }: { bank: Bank }) {
       aria-label={label}
       value={get(name)}
       onChange={(e) => setQuery({ [name]: e.target.value })}
-      className="flex-[1_1_125px]"
+      className="flex-[1_1_125px] md:flex-[1_1_150px]"
     >
       {options.map(([value, text]) => (
         <option key={value} value={value}>
