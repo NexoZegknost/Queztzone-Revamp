@@ -20,6 +20,15 @@ export function missing({ type, content }: Pick<Question, "type" | "content">, a
   return "Chưa trả lời";
 }
 
+/** Số viết theo kiểu Việt Nam, làm tròn nếu có places. */
+export function showNumber(text: string, places?: number | null) {
+  if (places === null || places === undefined || !isNumber(text)) return text.replace(".", ",").replace("-", "−");
+  const value = scaled(text, places);
+  const digits = String(value < 0 ? -value : value).padStart(places + 1, "0");
+  const split = digits.length - places;
+  return `${value < 0 ? "−" : ""}${digits.slice(0, split)}${places ? `,${digits.slice(split)}` : ""}`;
+}
+
 export function flipSign(text: string) {
   const digits = text.trim().replace(/^[+\-−]/, "");
   return /^[-−]/.test(text.trim()) ? digits : `-${digits}`;

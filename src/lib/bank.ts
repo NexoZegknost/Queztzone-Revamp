@@ -10,6 +10,9 @@ export { TYPE } from "./answer";
 export type Status = "draft" | "active" | "archived";
 export type Chapter = { id: string; title: string };
 export type Bank = { id: string; title: string; questionCount: number; chapters: Chapter[] };
+/** Ngân hàng của giáo viên khác, xem và chép được. */
+export type SharedBank = Bank & { owner: string };
+export type Banks = { banks: Bank[]; shared: SharedBank[] };
 
 export type ListedQuestion = {
   number: number;
@@ -60,6 +63,7 @@ export type SavedQuestion = BankQuestion & {
   next: number | null;
   position: number | null;
   total: number;
+  shared: boolean; // của giáo viên khác, chỉ xem
 };
 export type Saved = { number: number; groupId: string | null; newVersion: boolean; regraded: number };
 /** Câu do AI gợi ý. id phương án chỉ khác nhau trong một câu nên phải qua copyQuestion trước khi lưu. */

@@ -10,11 +10,12 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
 import { api, errorText } from "@/lib/api";
-import { LEVELS, STATUS, TYPE, type Bank, type ListedQuestion, type QuestionList } from "@/lib/bank";
+import { LEVELS, STATUS, TYPE, type Bank, type Banks, type ListedQuestion, type QuestionList, type SharedBank } from "@/lib/bank";
 import { summary } from "@/lib/question-text";
 import { cn } from "@/lib/utils";
 import { BankForm, BankFormTitle } from "./bank-dialog";
 import { LoadError } from "./load-error";
+import { ShareBank } from "./share-bank";
 
 const PAGE = 100;
 const FILTERS = ["q", "chapter", "level", "type", "status"] as const;
@@ -30,14 +31,15 @@ function setQuery(change: Record<string, string>) {
 }
 
 export function BankPage() {
-  const { data, error, reload } = useApi<{ banks: Bank[] }>("/banks");
+  const { data, error, reload } = useApi<Banks>("/banks");
   const wanted = useSearchParams().get("bank");
   const [dialog, setDialog] = useState<"edit" | "new" | null>(null);
   useLayoutEffect(() => () => setDialog(null), []);
 
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <p className="loading text-muted-foreground">Đang tải ngân hàng câu hỏi…</p>;
-  const bank = data.banks.find((b) => b.id === wanted) ?? data.banks[0];
+  const shared = data.shared.find((b) => b.id === wanted) ?? (data.banks.length ? undefined : data.shared[0]);
+  const bank = shared ?? data.banks.find((b) => b.id === wanted) ?? data.banks[0];
   const pick = (id: string) => setQuery({ bank: id, q: "", chapter: "", level: "", type: "", status: "" });
 
   if (!bank)
@@ -63,7 +65,7 @@ export function BankPage() {
     <>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px]/tight font-extrabold">Ngân hàng câu hỏi</h1>
-        <div className="flex flex-wrap gap-2.5">
+        <div className={cn("flex flex-wrap gap-2.5", shared && "hidden")}>
           <Link href={`/ngan-hang/nhap?bank=${bank.id}`} className={buttonVariants({ variant: "secondary" })}>
             Nhập nhiều câu
           </Link>
@@ -87,13 +89,41 @@ export function BankPage() {
               {b.title}
             </option>
           ))}
+          {data.shared.length > 0 && (
+            <optgroup label="Được chia sẻ với bạn">
+              {data.shared.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title} ({b.owner})
+                </option>
+              ))}
+            </optgroup>
+          )}
           <option value="new">Tạo ngân hàng mới…</option>
         </NativeSelect>
-        <Button variant="secondary" className="min-h-12" onClick={() => setDialog("edit")}>
-          Sửa tên và chương
-        </Button>
+        {shared ? (
+          <LeaveBank
+            bank={shared}
+            onLeft={() => {
+              pick("");
+              reload();
+            }}
+          />
+        ) : (
+          <>
+            <Button variant="secondary" className="min-h-12" onClick={() => setDialog("edit")}>
+              Sửa tên và chương
+            </Button>
+            <ShareBank key={bank.id} bank={bank} />
+          </>
+        )}
       </div>
-      <Questions key={bank.id} bank={bank} />
+      {shared && (
+        <p className="mb-4 rounded-[14px] bg-accent px-3.5 py-2.5">
+          {shared.owner} chia sẻ ngân hàng này với bạn. Bạn xem được đáp án nhưng không sửa được. Chọn câu rồi chép về ngân hàng của
+          bạn để dùng trong gói câu hỏi.
+        </p>
+      )}
+      <Questions key={bank.id} bank={bank} copyTo={shared && data.banks} />
       <Dialog open={!!dialog} onOpenChange={(open) => !open && setDialog(null)}>
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-base sm:max-w-130">
           <BankFormTitle bank={dialog === "new" ? undefined : bank} />
@@ -111,9 +141,38 @@ export function BankPage() {
   );
 }
 
+function LeaveBank({ bank, onLeft }: { bank: SharedBank; onLeft: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  async function leave() {
+    if (!confirm(`Bỏ “${bank.title}” khỏi danh sách của bạn? Các câu bạn đã chép vẫn còn.`)) return;
+    setBusy(true);
+    try {
+      await api(`/banks/${bank.id}/shares/me`, { method: "DELETE" });
+      onLeft();
+    } catch (error) {
+      setFailure(errorText(error));
+    }
+    setBusy(false);
+  }
+  return (
+    <>
+      <Button variant="secondary" className="min-h-12" disabled={busy} onClick={leave}>
+        Bỏ khỏi danh sách
+      </Button>
+      {failure && (
+        <p role="alert" className="self-center font-medium text-destructive">
+          {failure}
+        </p>
+      )}
+    </>
+  );
+}
+
 type Undo = { text: string; before: ListedQuestion[] };
 
-function Questions({ bank }: { bank: Bank }) {
+/** copyTo: các ngân hàng nhận bản sao, khi đang xem ngân hàng của người khác. */
+function Questions({ bank, copyTo }: { bank: Bank; copyTo?: Bank[] }) {
   const params = useSearchParams();
   const get = (name: string) => params.get(name) ?? "";
   const query = new URLSearchParams(FILTERS.flatMap((name) => (get(name) ? [[name, get(name)]] : []))).toString();
@@ -126,6 +185,7 @@ function Questions({ bank }: { bank: Bank }) {
   const [error, setError] = useState<unknown>();
   const [picked, setPicked] = useState<ReadonlySet<number>>(new Set());
   const [undo, setUndo] = useState<Undo>();
+  const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -183,6 +243,25 @@ function Questions({ bank }: { bank: Bank }) {
     }
     setBusy(false);
   }
+  async function copy(to: string) {
+    setBusy(true);
+    setFailure("");
+    setNotice("");
+    try {
+      const { copied, skipped } = await api<{ copied: number; skipped: number }>(`/banks/${to}/copy`, {
+        method: "POST",
+        body: { from: bank.id, numbers: chosen.map((q) => q.number) },
+      });
+      setNotice(
+        `Đã chép ${copied} câu vào “${copyTo!.find((b) => b.id === to)!.title}”.` +
+          (skipped ? ` Bỏ qua ${skipped} câu đã có sẵn.` : ""),
+      );
+      setPicked(new Set());
+    } catch (error) {
+      setFailure(errorText(error));
+    }
+    setBusy(false);
+  }
   const bulk = (change: Partial<ListedQuestion>, done: string) =>
     send(
       chosen.map((q) => ({ ...q, ...change })),
@@ -208,6 +287,7 @@ function Questions({ bank }: { bank: Bank }) {
   return (
     <>
       <div role="status">
+        {notice && <p className="mb-3 rounded-[14px] bg-success-muted px-4 py-3 font-medium text-success">{notice}</p>}
         {undo && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-foreground px-4 py-2 text-background">
             {undo.text}
@@ -244,10 +324,37 @@ function Questions({ bank }: { bank: Bank }) {
             ["", "Chưa lưu trữ"],
             ["active", STATUS.active],
             ["draft", STATUS.draft],
-            ["archived", STATUS.archived],
+            ...(copyTo ? [] : [["archived", STATUS.archived] as const]),
           ])}
         </div>
-        {chosen.length > 0 && (
+        {copyTo && chosen.length > 0 && (
+          <div role="group" aria-label="Thao tác với các câu đã chọn" className="flex flex-wrap items-center gap-2.5 bg-accent px-4 py-3">
+            <b className="mr-1.5">Đã chọn {chosen.length} câu</b>
+            {copyTo.length ? (
+              <NativeSelect
+                aria-label="Chép vào ngân hàng"
+                value=""
+                disabled={busy}
+                onChange={(e) => copy(e.target.value)}
+                className="h-11 flex-[0_1_260px]"
+              >
+                <option value="">Chép vào ngân hàng…</option>
+                {copyTo.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.title}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <p>Hãy tạo một ngân hàng của bạn trước, ở ô chọn ngân hàng phía trên.</p>
+            )}
+            <Button variant="ghost" onClick={() => setPicked(new Set())}>
+              Bỏ chọn
+            </Button>
+            {chosen.some((q) => q.groupId) && <p className="w-full text-sm">Chép một câu trong nhóm là chép cả nhóm.</p>}
+          </div>
+        )}
+        {!copyTo && chosen.length > 0 && (
           <div role="group" aria-label="Thao tác với các câu đã chọn" className="flex flex-wrap items-center gap-2.5 bg-accent px-4 py-3">
             <b className="mr-1.5">Đã chọn {chosen.length} câu</b>
             <NativeSelect
@@ -381,7 +488,7 @@ function Questions({ bank }: { bank: Bank }) {
           <div className="border-t px-4 py-7">
             <b>{query ? "Không có câu nào phù hợp" : "Ngân hàng này chưa có câu hỏi"}</b>
             <p className="mb-3.5 text-muted-foreground">
-              {query ? "Thử từ khóa khác hoặc bỏ bớt điều kiện lọc." : "Bấm Thêm câu hỏi để soạn câu đầu tiên."}
+              {query ? "Thử từ khóa khác hoặc bỏ bớt điều kiện lọc." : copyTo ? "Người chia sẻ chưa thêm câu nào." : "Bấm Thêm câu hỏi để soạn câu đầu tiên."}
             </p>
             {query && (
               <Button

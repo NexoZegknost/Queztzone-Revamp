@@ -280,6 +280,8 @@ type newQuestion struct {
 	Points      float64  `json:"points"`
 	Penalty     float64  `json:"penalty"`
 	ThptScale   bool     `json:"thpt_scale"`
+
+	part int // of the package
 }
 
 func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string) ([]newQuestion, error) {
@@ -300,7 +302,7 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 	}
 
 	var units [][]newQuestion // a single question or a whole group
-	for _, p := range parts {
+	for n, p := range parts {
 		rows, _ := tx.Query(ctx, drawSQL, exam.bankID, p.chapterID, p.level, p.kind, p.drawCount, p.groupSize,
 			p.draw, exam.id, learnerID)
 		drawn, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (q drawnQuestion, err error) {
@@ -323,7 +325,7 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 			if exam.multiplyByLevel {
 				points *= float64(q.level)
 			}
-			question := newQuestion{QuestionID: q.id, GroupID: q.groupID, Points: points,
+			question := newQuestion{part: n, QuestionID: q.id, GroupID: q.groupID, Points: points,
 				ThptScale: q.kind == "true_false" && exam.TrueFalseScale == "thpt_2025" && len(items) == 4}
 			if exam.shuffleOptions && !q.content.FixedOrder {
 				for _, o := range items {

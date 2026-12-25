@@ -14,6 +14,7 @@ import { Feedback } from "./feedback";
 import { textLink } from "./fields";
 import { Invitations } from "./invitations";
 import { Joinkeys } from "./joinkeys";
+import { Prints } from "./prints";
 
 const TABS = [
   ["", "Thiết lập"],
@@ -22,6 +23,7 @@ const TABS = [
   ["xep-hang", "Bảng xếp hạng"],
   ["nguoi-duoc-moi", "Người được mời"],
   ["gop-y", "Góp ý"],
+  ["in-de", "In đề"],
 ] as const;
 
 const Loading = () => <p className="loading text-muted-foreground">Đang tải bài kiểm tra…</p>;
@@ -73,6 +75,8 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
         <Invitations id={id} exam={exam} />
       ) : tab === "gop-y" ? (
         <Feedback id={id} />
+      ) : tab === "in-de" ? (
+        <Prints id={id} />
       ) : (
         <Attempts id={id} exam={exam} />
       )}
