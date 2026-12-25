@@ -377,7 +377,7 @@ function Editable({
   const [draft, setDraft] = useState<string>();
   return (
     <div className="space-y-2">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-h-11 items-center justify-between gap-2">
         <p className="min-w-0 text-sm wrap-anywhere text-muted-foreground">{title}</p>
         {item && draft === undefined && (
           <Button variant="outline" disabled={busy} aria-label={`Sửa dòng ${item.row}`} onClick={() => setDraft(item.text)}>
@@ -535,7 +535,7 @@ const QuestionBody = memo(
         )}
         {q.explanation.trim() && (
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Giải thích</summary>
+            <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Giải thích</summary>
             <Content text={show(q.explanation)} />
           </details>
         )}

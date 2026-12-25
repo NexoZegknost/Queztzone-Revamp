@@ -110,7 +110,7 @@ export function FromText({
 
   return (
     <div className="grid items-start gap-5 min-[1000px]:grid-cols-2">
-      <section aria-label="Soạn văn bản" className="min-w-0">
+      <section aria-label="Soạn văn bản" className="min-w-0 min-[1000px]:sticky min-[1000px]:top-4">
         <div role="group" aria-label="Chèn thẻ" className="mb-2.5 flex flex-wrap gap-1.5">
           {SNIPPETS.map(([name, snippet]) => (
             <Button key={name} variant="outline" className="px-3.5 text-sm" onClick={() => insert(snippet)}>
@@ -162,7 +162,7 @@ export function FromText({
           </p>
         </div>
         <details className="mt-2.5">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Danh sách thẻ</summary>
+          <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Danh sách thẻ</summary>
           <dl className="divide-y rounded-[14px] border bg-card px-4 text-sm">
             {TAG_HELP.map(([tag, help]) => (
               <div key={tag} className="grid gap-x-4 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
@@ -190,6 +190,7 @@ export function FromText({
               const next = left ? withoutImported(settled, gone) : "";
               setSource(next);
               setSettled(next);
+              writeStore(draftKey, next || null); // không chờ, vì tải lại trang ngay thì câu đã nhập sẽ hiện lại
               onDone(left ? `${text} Các câu còn lại vẫn ở ô soạn.` : text);
             }}
           />

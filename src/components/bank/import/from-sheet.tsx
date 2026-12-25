@@ -102,7 +102,7 @@ export function FromSheet({
             <h2 className="text-xl font-bold wrap-anywhere">{name}</h2>
             <p className="text-muted-foreground">
               {all.length
-                ? `${all.length} ảnh, thu nhỏ từ ${sum((p) => p.before)} còn ${sum((p) => p.jpeg?.size ?? 0)}`
+                ? `${all.length} ảnh, ${sum((p) => p.before)}. Đổi sang JPEG thành ${sum((p) => p.jpeg?.size ?? 0)}`
                 : "Không có ảnh"}
             </p>
           </div>
@@ -195,7 +195,7 @@ export function FromSheet({
         <p className="mt-1 mb-3">Điền theo mẫu, mỗi dòng một câu. Sheet “Hướng dẫn” giải thích từng cột.</p>
         <div className="flex flex-wrap gap-2.5">
           {TEMPLATES.map(([file, label]) => (
-            <a key={file} href={`/templates/${file}`} download className={buttonVariants({ variant: "outline" })}>
+            <a key={file} href={`/templates/${file}`} download className={cn(buttonVariants({ variant: "outline" }))}>
               {label}
             </a>
           ))}
