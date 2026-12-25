@@ -64,6 +64,8 @@ Gói thiếu câu vẫn lưu được, vì Lecturer có thể soạn gói trư�
 
 ```ts
 type Settings = {
+  mode: "exam" | "practice" | "arena"; // đổi thì cấp mã mới; đã có lượt làm thì lỗi 409 mode_fixed
+  questionSeconds: number | null; // bắt buộc với "arena", chế độ khác phải là null
   title: string;
   packageId: string;
   description: string; // Markdown
@@ -103,7 +105,9 @@ type ListedExam = ExamSummary & { // như api.md
 };
 ```
 
-`PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`. Chưa có `mode` và `emailScores`, vì luyện tập, đấu trường và email chưa chạy được.
+`PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`. Chưa có `emailScores`, vì email chưa chạy được.
+
+Luyện tập và đấu trường phải có `display: "paged"`, `questionsPerPage: 1`, `showScore` và `showAnswers` là `"after_submit"`, `penalizeWrong: false`. Đấu trường còn phải có `maxAttempts: 1`.
 
 ## Lượt làm
 
@@ -120,6 +124,7 @@ type ListedAttempt = {
   id: string;
   learnerName: string;
   email: string | null; // null: khách
+  retry: boolean; // luyện lại các câu sai của một lượt trước
   startedAt: string;
   submittedAt: string | null;
   durationSeconds: number | null;

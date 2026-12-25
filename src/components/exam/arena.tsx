@@ -36,7 +36,9 @@ export function Arena({
   const disabled = state.phase !== "open" || state.locking;
   const onEntry = useCallback((at: number, change: Partial<Entry>) => session.setEntry(at, change), [session]);
 
-  useEffect(() => scrollTo(0, 0), [position]);
+  useEffect(() => {
+    scrollTo(0, 0); // không trả về, vì trình duyệt mới trả về một Promise
+  }, [position]);
 
   return (
     <>
