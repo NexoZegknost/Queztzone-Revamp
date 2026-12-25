@@ -10,6 +10,7 @@ import {
   LogInIcon,
   MenuIcon,
   PackageIcon,
+  RepeatIcon,
   ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import type { Me } from "@/lib/api";
 const home = { href: "/", label: "Trang chủ", icon: HouseIcon };
 const past = { href: "/bai-da-lam", label: "Bài đã làm", icon: HistoryIcon };
 const progress = { href: "/tien-bo", label: "Tiến bộ", icon: ChartLineIcon };
+const review = { href: "/on-tap", label: "Ôn tập", icon: RepeatIcon };
 const classes = { href: "/lop-dang-hoc", label: "Lớp đang học", icon: GraduationCapIcon };
 const resume = { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon };
 const teaching = [
@@ -55,6 +57,7 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
       {me && item(classes)}
       {me && item(past)}
       {me && item(progress)}
+      {me && item(review)}
       {!!error && item(resume)}
       {me?.role === "lecturer" && (
         <>

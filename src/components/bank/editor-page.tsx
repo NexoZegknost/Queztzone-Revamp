@@ -6,6 +6,7 @@ import { useApi } from "@/hooks/use-api";
 import { blankBody, blankQuestion, copyQuestion, type Bank, type SavedQuestion } from "@/lib/bank";
 import { Editor } from "./editor";
 import { LoadError } from "./load-error";
+import { SharedQuestion } from "./shared-question";
 
 const Loading = () => <p className="loading p-5 text-muted-foreground">Đang tải câu hỏi…</p>;
 const Failed = (props: { error: unknown; reload: () => void }) => (
@@ -37,6 +38,7 @@ function Load({ number, as }: { number: string; as?: string }) {
   const { data, error, reload } = useApi<SavedQuestion>(`/questions/${encodeURIComponent(number)}`);
   if (error) return <Failed error={error} reload={reload} />;
   if (!data) return <Loading />;
+  if (data.shared) return <SharedQuestion value={data} />;
   return <LoadBank bankId={data.bankId} from={data} as={as} />;
 }
 

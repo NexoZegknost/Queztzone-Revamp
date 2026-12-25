@@ -48,10 +48,25 @@ func (s *server) listBanks(_ http.ResponseWriter, r *http.Request) (any, error) 
 		select b.id::text, b.title,
 		       (select count(*) from public.questions q where q.bank_id = b.id and q.status <> 'archived'),
 		       (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title) order by c.position), '[]')
-		        from public.chapters c where c.bank_id = b.id)
-		from public.banks b where b.owner_id = $1::uuid order by b.created_at, b.id`, owner.ID)
-	banks, err := pgx.CollectRows(rows, pgx.RowToStructByPos[bank])
-	return map[string]any{"banks": banks}, err
+		        from public.chapters c where c.bank_id = b.id),
+		       u.name, b.owner_id = $1::uuid
+		from public.banks b join public.users u on u.id = b.owner_id
+		where b.owner_id = $1::uuid
+		   or exists (select 1 from public.bank_shares where bank_id = b.id and user_id = $1::uuid)
+		order by b.created_at, b.id`, owner.ID)
+	banks, shared := []bank{}, []sharedBank{}
+	var b sharedBank
+	var own bool
+	_, err = pgx.ForEachRow(rows, []any{&b.ID, &b.Title, &b.QuestionCount, &b.Chapters, &b.Owner, &own}, func() error {
+		if own {
+			banks = append(banks, b.bank)
+		} else {
+			shared = append(shared, b)
+		}
+		b.Chapters = nil // the next row must not write into this one
+		return nil
+	})
+	return map[string]any{"banks": banks, "shared": shared}, err
 }
 
 func cleanTitle(title string) (string, error) {
@@ -247,17 +262,9 @@ func (s *server) listQuestions(_ http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	ctx, bankID, query := r.Context(), r.PathValue("bank"), r.URL.Query()
-	if !uuidPattern.MatchString(bankID) {
-		return nil, errBankNotFound
-	}
-	var owned bool
-	err = s.db.QueryRow(ctx, `select exists (select 1 from public.banks where id = $1::uuid and owner_id = $2::uuid)`,
-		bankID, owner.ID).Scan(&owned)
+	own, err := readableBank(ctx, s.db, owner.ID, bankID)
 	if err != nil {
 		return nil, err
-	}
-	if !owned {
-		return nil, errBankNotFound
 	}
 
 	search := strings.TrimSpace(query.Get("q"))
@@ -277,9 +284,10 @@ func (s *server) listQuestions(_ http.ResponseWriter, r *http.Request) (any, err
 		  and case $4 when '' then true when 'none' then level is null else level::text = $4 end
 		  and ($5 = '' or type = $5)
 		  and case $6 when '' then status <> 'archived' else status = $6 end
+		  and ($9::boolean or status <> 'archived')
 		order by unit, group_position, number
 		limit $7::int offset $8::bigint`, bankID, search, query.Get("chapter"), query.Get("level"),
-		query.Get("type"), query.Get("status"), pageSize, offset)
+		query.Get("type"), query.Get("status"), pageSize, offset, own)
 	total, groupIDs := 0, []string{}
 	questions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (q listedQuestion, err error) {
 		err = row.Scan(&q.Number, &q.Type, &q.Prompt, &q.Status, &q.Level, &q.ChapterID, &q.GroupID, &total)
@@ -622,12 +630,21 @@ func (s *server) getQuestion(_ http.ResponseWriter, r *http.Request) (any, error
 		Next     *int64    `json:"next"`
 		Position *int      `json:"position"` // null for an archived question
 		Total    int       `json:"total"`
+		Shared   bool      `json:"shared"` // of another Lecturer, so read only
 	}
 	ctx := r.Context()
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		response.bankQuestion, err = loadQuestion(ctx, tx, owner.ID, number)
+		ownerID, err := questionOwner(ctx, tx, owner.ID, number)
 		if err != nil {
 			return err
+		}
+		response.bankQuestion, err = loadQuestion(ctx, tx, ownerID, number)
+		if err != nil {
+			return err
+		}
+		response.Shared = ownerID != owner.ID
+		if response.Shared && response.Status == "archived" {
+			return errQuestionNotFound
 		}
 		err = tx.QueryRow(ctx, bankQuestionsSQL+`, ordered as (
 			  select number, lag(number) over w as previous, lead(number) over w as next,

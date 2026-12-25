@@ -1,7 +1,9 @@
 package main
 
 import (
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -64,6 +66,9 @@ func TestEssays(t *testing.T) {
 		t.Errorf("listed attempt: %+v", got)
 	}
 	a.wantEmails()
+	if got := b.study(); got.Streak != 1 || got.Attempts != 1 {
+		t.Errorf("an attempt that waits for a score is a study day: %+v", got)
+	}
 
 	// A new key for another question scores that one again, and leaves the total empty.
 	number := res.Questions[2].Number
@@ -176,4 +181,47 @@ func TestEssayModes(t *testing.T) {
 		t.Errorf("locked: %+v", locked)
 	}
 	b.fail("POST", "/api/exams/"+code+"/attempt/retry", "", errInvalidRequest) // nothing is wrong yet
+}
+
+// Essays are scored by a Lecturer, so a learner cannot review them alone.
+func TestEssayIsNotReviewed(t *testing.T) {
+	a := newApp(t)
+	lecturer := a.browser()
+	lecturer.signIn("lecturer")
+	a.onlyQuestions(lecturer, typedBody("essay", "active", "Tả cây", `{}`, `{}`), typedBody("numeric", "active", "1+1", `{}`, `{"value":"2"}`))
+	b := a.browser()
+	b.signIn("learner")
+	b.submit(mixedCode, "", true)
+	a.later(1)
+	if due := b.due(); len(due) != 1 || due[0].Type != "numeric" {
+		t.Errorf("due: %+v", due)
+	}
+}
+
+// Whichever of two essays is saved last sees the score of the other one and writes the total.
+func TestGradeEssaysTogether(t *testing.T) {
+	a := newApp(t)
+	lecturer := a.browser()
+	lecturer.signIn("lecturer")
+	a.onlyQuestions(lecturer, typedBody("essay", "active", "Tả cây", `{}`, `{}`), typedBody("essay", "active", "Tả mưa", `{}`, `{}`))
+	b := a.browser()
+	b.start(mixedCode, `{"name":"An"}`)
+	b.open(mixedCode, client1, device1)
+	b.call("POST", moreTypesPath+"/attempt/submit",
+		saveBody(client1, 1, change{1, &answer{Essay: "a"}, false}, change{2, &answer{Essay: "b"}, false}), 200, nil)
+	id := a.text(`select id::text from public.attempts`)
+	for range 20 {
+		a.exec(`update public.attempts set score = null, graded_at = null`)
+		a.exec(`update public.attempt_questions set score = null`)
+		var wg sync.WaitGroup
+		for position := 1; position <= 2; position++ {
+			wg.Go(func() {
+				lecturer.call("PUT", fmt.Sprintf("/api/manage/attempts/%s/essays/%d", id, position), `{"score":1}`, 200, nil)
+			})
+		}
+		wg.Wait()
+		if got := a.text(`select coalesce(score::float8::text, 'none') from public.attempts`); got != "2" {
+			t.Fatalf("total: %s", got)
+		}
+	}
 }
