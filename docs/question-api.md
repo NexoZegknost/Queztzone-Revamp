@@ -7,6 +7,7 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 | 400 | `invalid_title` | tên trống hoặc dài quá 200 ký tự |
 | 400 | `incomplete_question` | đưa vào sử dụng một câu chưa đủ đề bài, phương án hoặc đáp án, hoặc nhóm chưa có phần dùng chung |
 | 400 | `invalid_image` | ảnh không phải JPEG, quá 2 MB hoặc quá 1600 px mỗi chiều |
+| 409 | `too_many_images` | tổng ảnh của Lecturer vượt 200 MB |
 | 400 | `too_many_questions` | nhập quá 500 câu hoặc quá 4 MB một lượt |
 | 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |

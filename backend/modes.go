@@ -146,6 +146,9 @@ func (s *server) retryAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
+	if err := s.checkStarts(r); err != nil {
+		return nil, err
+	}
 	var id string
 	var response startedAttempt
 	err = s.withAttempt(r, func(tx pgx.Tx, a *attempt) error {
@@ -184,6 +187,9 @@ func (s *server) retryAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 			from public.attempts a where a.id = $1::uuid returning id::text`,
 			a.id, exam.TotalPoints, response.ResumeCode).Scan(&id)
 		if err != nil {
+			return err
+		}
+		if err := recordStart(ctx, tx, r); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `

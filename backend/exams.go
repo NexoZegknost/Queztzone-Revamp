@@ -270,12 +270,40 @@ func (s *server) recordFailedTry(r *http.Request) {
 	}
 }
 
+const maxStartsPerDay = 2000 // a whole school can share one address
+
+// checkStarts keeps a script from filling the database with new attempts.
+// shortcut: parallel starts can pass the limit together by a few, lock a row if that costs too much.
+func (s *server) checkStarts(r *http.Request) error {
+	_, err := s.db.Exec(r.Context(), `delete from public.attempt_starts where started_at < now() - interval '1 day'`)
+	if err != nil {
+		return err
+	}
+	var starts int
+	err = s.db.QueryRow(r.Context(), `select count(*) from public.attempt_starts where ip = $1`, clientIP(r)).Scan(&starts)
+	if err == nil && starts >= maxStartsPerDay {
+		return errTooManyStarts
+	}
+	return err
+}
+
+// recordStart runs in the transaction of the new attempt, so a refused start does not count.
+func recordStart(ctx context.Context, tx pgx.Tx, r *http.Request) error {
+	_, err := tx.Exec(ctx, `insert into public.attempt_starts (ip) values ($1)`, clientIP(r))
+	return err
+}
+
 // clientIP trusts X-Forwarded-For, so only the Next.js proxy may reach this server.
+// One IPv6 customer gets at least a /64 network, so all of its addresses count as one.
 func clientIP(r *http.Request) string {
 	hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
-	if ip := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); ip != nil {
-		return ip.String()
+	ip := net.ParseIP(strings.TrimSpace(hops[len(hops)-1]))
+	if ip == nil {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		return host
 	}
-	host, _, _ := net.SplitHostPort(r.RemoteAddr)
-	return host
+	if ip.To4() == nil {
+		return ip.Mask(net.CIDRMask(64, 128)).String()
+	}
+	return ip.String()
 }

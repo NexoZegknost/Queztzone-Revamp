@@ -13,14 +13,20 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
 	maxImageBytes = 2 << 20
 	maxImageSide  = 1600
+	maxImageTotal = 200 << 20 // per Lecturer, because anyone can become one and the free storage is 1 GB
 )
 
-var errInvalidImage = &apiError{400, "invalid_image", "Ảnh phải là JPEG, tối đa 2 MB và 1600 px mỗi chiều."}
+var (
+	errInvalidImage  = &apiError{400, "invalid_image", "Ảnh phải là JPEG, tối đa 2 MB và 1600 px mỗi chiều."}
+	errTooManyImages = &apiError{409, "too_many_images", "Bạn đã dùng hết 200 MB dành cho ảnh."}
+)
 
 // imageStore keeps files in dir, or in the public bucket "images" of Supabase Storage when supabaseURL is set.
 type imageStore struct {
@@ -89,8 +95,14 @@ func (s *server) uploadImage(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, errInvalidImage
 	}
 	var id string
-	err = s.db.QueryRow(r.Context(), `insert into public.images (owner_id, byte_size) values ($1::uuid, $2::int)
-		returning id::text`, owner.ID, len(data)).Scan(&id)
+	// shortcut: parallel uploads can pass the limit together by a few, lock the user row if that costs too much.
+	err = s.db.QueryRow(r.Context(), `insert into public.images (owner_id, byte_size)
+		select $1::uuid, $2::int from public.images where owner_id = $1::uuid
+		having coalesce(sum(byte_size), 0) + $2::int <= $3::bigint
+		returning id::text`, owner.ID, len(data), maxImageTotal).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errTooManyImages
+	}
 	if err != nil {
 		return nil, err
 	}

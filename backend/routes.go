@@ -136,6 +136,7 @@ var (
 	errSubmitted      = &apiError{409, "submitted", "Bài đã được nộp."}
 	errNotSubmitted   = &apiError{409, "not_submitted", "Bài chưa được nộp."}
 	errTooManyTries   = &apiError{429, "too_many_tries", "Nhập sai mã quá nhiều lần. Hãy thử lại sau 10 phút."}
+	errTooManyStarts  = &apiError{429, "too_many_starts", "Mạng này đã bắt đầu quá nhiều lượt làm trong 24 giờ qua. Hãy đổi mạng hoặc thử lại sau."}
 	errInternal       = &apiError{500, "internal", "Có lỗi ở máy chủ. Hãy thử lại."}
 )
 

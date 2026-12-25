@@ -67,6 +67,9 @@ func TestPractice(t *testing.T) {
 	}
 
 	// Practice again on the two wrong ones, until none is left. A second click opens the same attempt.
+	a.exec(`insert into public.attempt_starts (ip) select '127.0.0.1' from generate_series(1, $1::int)`, maxStartsPerDay-1)
+	b.fail("POST", path+"/attempt/retry", "", errTooManyStarts) // the first attempt counts too
+	a.exec(`delete from public.attempt_starts`)
 	b.call("POST", path+"/attempt/retry", "", 200, nil)
 	b.call("POST", path+"/attempt/retry", "", 200, nil)
 	again := b.open(practiceCode, client1, device1).Attempt
