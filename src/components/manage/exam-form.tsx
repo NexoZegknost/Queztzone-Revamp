@@ -76,7 +76,7 @@ export function ExamForm({
   const [baseline, setBaseline] = useState(value);
   const [newCode, setNewCode] = useState(false);
   const [panel, setPanel] = useState<OpenPanel | null>(null);
-  const [tried, setTried] = useState(false);
+  const [tried, setTried] = useState(0); // số lần bấm lưu
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>();
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLDivElement>(null);
@@ -94,7 +94,7 @@ export function ExamForm({
 
   async function save(access: Settings["access"]) {
     if (panel) return setMessage({ text: "Bấm Chèn hoặc Hủy ở khung đang mở rồi lưu lại.", bad: true });
-    setTried(true);
+    setTried((n) => n + 1);
     const [first] = Object.entries(errors);
     if (first) {
       setMessage({ text: first[1], bad: true });
@@ -269,6 +269,7 @@ export function ExamForm({
           title="Cách hiển thị đề"
           section="display"
           error={shownErrors.display}
+          tried={tried}
           summary={s.display === "paged" ? `Mỗi trang ${s.questionsPerPage} câu` : DISPLAY[s.display]}
         >
           <Cards
@@ -301,6 +302,7 @@ export function ExamForm({
           title="Tính điểm"
           section="scoring"
           error={shownErrors.scoring}
+          tried={tried}
           summary={[
             s.scoring === "fair" ? "Công bằng" : "Tự do",
             s.totalPoints === null ? "cộng điểm các câu" : `thang ${points(s.totalPoints)}`,
@@ -342,7 +344,7 @@ export function ExamForm({
                 {
                   value: "thpt_2025",
                   label: "Theo đề THPT 2025",
-                  hint: "Đúng 1, 2, 3, 4 ý được 0,1, 0,25, 0,5, 1. Chỉ áp dụng cho câu có đúng 4 ý, câu khác vẫn chia đều.",
+                  hint: "Đúng 1 ý được 0,1; 2 ý 0,25; 3 ý 0,5; 4 ý được 1. Chỉ áp dụng cho câu có đúng 4 ý, câu khác vẫn chia đều.",
                 },
               ]}
               onChange={(trueFalseScale) => change({ trueFalseScale })}
@@ -392,6 +394,7 @@ export function ExamForm({
           title="Thời gian và số lần làm"
           section="time"
           error={shownErrors.time}
+          tried={tried}
           summary={[
             s.opensAt ? `Mở ${dateTime(s.opensAt)}` : "Mở ngay",
             s.closesAt ? `đóng ${dateTime(s.closesAt)}` : "không có giờ đóng",
@@ -577,24 +580,26 @@ const SectionError = ({ text }: { text?: string }) =>
     </p>
   ) : null;
 
-/** Phần thu gọn thành một dòng tóm tắt, tự mở khi có lỗi. */
+/** Phần thu gọn thành một dòng tóm tắt, tự mở khi bấm lưu mà có lỗi. */
 function Collapsible({
   title,
   summary,
   section,
   error,
+  tried,
   children,
 }: {
   title: string;
   summary: string;
   section?: Section;
   error?: string;
+  tried?: number;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const [seen, setSeen] = useState(error);
-  if (error !== seen) {
-    setSeen(error);
+  const [seen, setSeen] = useState(tried);
+  if (tried !== seen) {
+    setSeen(tried);
     if (error) setOpen(true);
   }
   return (
