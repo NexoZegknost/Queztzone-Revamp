@@ -42,9 +42,10 @@ const DISPLAY = {
 
 const settingsOf = (exam: Settings | OwnExam): Settings => {
   if (!("code" in exam)) return exam;
-  const { code, attemptCount, ...settings } = exam;
+  const { code, attemptCount, hiddenReason, ...settings } = exam;
   void code;
   void attemptCount;
+  void hiddenReason;
   return settings;
 };
 
@@ -155,6 +156,12 @@ export function ExamForm({
           </div>
           {!isPrivate && <Share title={saved.title} code={saved.code} />}
         </section>
+      )}
+      {saved?.hiddenReason && (
+        <p className="mb-4 rounded-[14px] bg-destructive-muted px-3.5 py-2.5 wrap-anywhere">
+          <b>Quản trị viên đã ẩn bài này.</b> Lý do: {saved.hiddenReason} Bạn vẫn sửa và lưu riêng tư được, nhưng chưa công
+          bố được cho tới khi quản trị viên bỏ ẩn.
+        </p>
       )}
       {!!saved?.attemptCount && (
         <p className="mb-4 rounded-[14px] bg-accent px-3.5 py-2.5">

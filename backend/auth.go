@@ -197,6 +197,9 @@ type user struct {
 	Onboarded    bool    `json:"onboarded"`    // false until the profile is filled in after registering
 
 	EmailNotifications bool `json:"emailNotifications"`
+
+	LecturerRequest *string `json:"lecturerRequest"` // pending or rejected, null: not asked, or approved
+	Admin           bool    `json:"admin"`
 }
 
 // sessionHash is nil when the browser sent no session cookie.
@@ -217,10 +220,11 @@ func (s *server) currentUser(r *http.Request) (*user, error) {
 	}
 	var u user
 	err := s.db.QueryRow(r.Context(), `select u.id::text, u.name, u.role, u.username, u.email, u.pending_email, u.onboarded,
-		u.email_notifications
+		u.email_notifications, u.lecturer_request, u.is_admin
 		from public.sessions s join public.users u on u.id = s.user_id
 		where s.token_hash = $1 and s.expires_at > now()`, hash).
-		Scan(&u.ID, &u.Name, &u.Role, &u.Username, &u.Email, &u.PendingEmail, &u.Onboarded, &u.EmailNotifications)
+		Scan(&u.ID, &u.Name, &u.Role, &u.Username, &u.Email, &u.PendingEmail, &u.Onboarded, &u.EmailNotifications,
+			&u.LecturerRequest, &u.Admin)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotSignedIn
 	}

@@ -23,6 +23,8 @@ export type Me = {
   role: "learner" | "lecturer";
   emailNotifications: boolean;
   onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký
+  lecturerRequest: "pending" | "rejected" | null; // null: chưa xin, hoặc đã được duyệt
+  admin: boolean;
 };
 
 export type Exam = ExamSummary & {
@@ -55,13 +57,23 @@ export type Exam = ExamSummary & {
 };
 
 /** Mỗi dạng câu chỉ dùng trường của mình. */
-export type Answer = { selected?: string[]; statements?: Record<string, boolean>; text?: string };
+export type Answer = {
+  selected?: string[];
+  statements?: Record<string, boolean>;
+  text?: string;
+  blanks?: Record<string, string>;
+  pairs?: Record<string, string>;
+  order?: string[];
+};
 export type Group = { id: string; prompt: string };
 export type Option = { id: string; text: string };
 
 type MultipleChoice = { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } };
 type TrueFalse = { type: "true_false"; content: { statements: Option[] } };
 type Numeric = { type: "numeric"; content: { exact?: boolean; decimals?: number } };
+type FillBlank = { type: "fill_blank"; content: { blanks: string[]; caseSensitive?: boolean } };
+type Matching = { type: "matching"; content: { left: Option[]; right: Option[] } };
+type Ordering = { type: "ordering"; content: { items: Option[] } };
 type Placed = {
   position: number;
   groupId: string | null;
@@ -72,7 +84,7 @@ type Placed = {
   marked: boolean;
   secondsLeft?: number; // chỉ có ở câu đang mở của đấu trường
 };
-export type Question = Placed & (MultipleChoice | TrueFalse | Numeric);
+export type Question = Placed & (MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering);
 export type QuestionType = Question["type"];
 
 export type Attempt = {
@@ -101,6 +113,9 @@ export type ResultQuestion = Placed & {
     | (MultipleChoice & { key: { correct: string[] } })
     | (TrueFalse & { key: { statements: Record<string, boolean> } })
     | (Numeric & { key: { value: string } })
+    | (FillBlank & { key: { blanks: Record<string, string[]> } })
+    | (Matching & { key: { pairs: Record<string, string> } })
+    | (Ordering & { key: { order: string[] } })
   );
 
 /** Câu đã chốt ở luyện tập và đấu trường. */

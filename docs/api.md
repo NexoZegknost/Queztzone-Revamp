@@ -4,7 +4,7 @@ Giao tiếp giữa giao diện Next.js và server Go: đăng nhập, mở bài k
 
 ## Quy ước chung
 
-- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
+- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*`, `/auth/*`, `/images/*` và `/audio/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
 - Dữ liệu gửi và nhận đều là JSON. Thời điểm là chuỗi ISO 8601, khoảng thời gian là số giây.
 - Lượt làm của khách nằm trong cookie `httpOnly`, chỉ được gửi kèm các đường dẫn `/api/exams/{code}/…` của đúng bài đó. Vì vậy phải gọi các API này từ trình duyệt, không gọi từ Server Component, và luôn dùng `code` đúng như server trả về (chữ hoa, có gạch).
 - Người đã đăng nhập được nhận ra bằng cookie phiên, nên mở được lượt làm của mình trên mọi thiết bị. Các đường dẫn `…/attempt` chọn lượt chưa nộp trước, rồi tới lượt mới nhất. Khách đăng nhập giữa chừng vẫn làm tiếp lượt của khách.
@@ -27,6 +27,7 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 | 403 | `sign_in_required` | khách bắt đầu bài bắt buộc đăng nhập |
 | 403 | `wrong_current_password` | mật khẩu hiện tại sai khi đổi mật khẩu hoặc đổi email |
 | 403 | `lecturer_only` | Learner gọi API dành cho Lecturer |
+| 403 | `admin_only` | gọi API quản trị ([admin.md](admin.md)) khi không phải quản trị viên |
 | 403 | `wrong_safekey`, `wrong_joinkey` | mã sai hoặc chưa nhập |
 | 404 | `not_found` | mã sai, link cũ hoặc bài riêng tư |
 | 409 | `not_open`, `closed` | ngoài thời gian mở bài |
@@ -56,7 +57,7 @@ Hai đường dẫn đầu là trang để trình duyệt chuyển tới, không
 | `POST /api/login` | gửi `{ username, password }`, trả `{}` |
 | `POST /auth/logout` | xóa phiên, trả `{}` |
 | `GET /api/me` | trả `Me`, hoặc lỗi `not_signed_in` nếu là khách |
-| `PUT /api/me` | gửi `{ name, role, email, password }`, trả `Me` kèm `mailSent`. `role` chỉ đổi được từ Learner sang Lecturer. `email` mới nằm ở `pendingEmail` cho tới khi được xác nhận. `password` là mật khẩu hiện tại, chỉ cần khi tài khoản có mật khẩu đổi email sau lần khai đầu tiên |
+| `PUT /api/me` | gửi `{ name, role, email, password }`, trả `Me` kèm `mailSent`. `role` là `lecturer` khi đang là Learner thì chỉ gửi yêu cầu (`lecturerRequest: "pending"`), gửi lại `learner` để rút yêu cầu. Lecturer không đổi ngược lại được. `email` mới nằm ở `pendingEmail` cho tới khi được xác nhận. `password` là mật khẩu hiện tại, chỉ cần khi tài khoản có mật khẩu đổi email sau lần khai đầu tiên |
 | `POST /api/me/email` | gửi lại thư xác nhận tới `pendingEmail`, trả `{ mailSent }` |
 | `PUT /api/me/password` | gửi `{ current, password }`, đăng xuất mọi thiết bị khác, trả `{}` |
 | `POST /api/password/forgot` | gửi `{ email }`. Luôn trả `{}` sau ít nhất 4 giây, dù có tài khoản hay không |
@@ -74,12 +75,14 @@ type Me = {
   role: "learner" | "lecturer";
   emailNotifications: boolean;
   onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký, giao diện chuyển tới /welcome
+  lecturerRequest: "pending" | "rejected" | null; // null: chưa xin, hoặc đã được duyệt
+  admin: boolean;
 };
 ```
 
 Đăng nhập không thành thì về `/login?error=…&next=…`, với `error` là `cancelled` (người dùng bấm hủy), `not_configured` (server chưa có `GOOGLE_CLIENT_ID`) hoặc `failed`. Server đã lọc `next` khi chuyển trang, nhưng ai cũng tự gõ được địa chỉ `/login` hay `/welcome`, nên giao diện phải tự kiểm tra `next` trước khi dùng.
 
-Handler khác trong server Go gọi `s.currentUser(r)` để lấy người đang đăng nhập, `s.lecturer(r)` để chỉ cho Lecturer đi tiếp.
+Handler khác trong server Go gọi `s.currentUser(r)` để lấy người đang đăng nhập, `s.lecturer(r)` để chỉ cho Lecturer đi tiếp, `s.admin(r)` để chỉ cho quản trị viên đi tiếp.
 
 ## Trình tự
 
@@ -131,7 +134,7 @@ type Exam = ExamSummary & {
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
-  questionTypes: ("multiple_choice" | "true_false" | "numeric")[]; // các dạng câu có thể gặp
+  questionTypes: ("multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering")[]; // các dạng câu có thể gặp
   trueFalseScale: "even" | "thpt_2025";
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
@@ -152,11 +155,13 @@ Khi `inUseElsewhere` là `true`, gọi `open` sẽ bị tính là vi phạm hai 
 
 ### `POST /api/codes`
 
-Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
+Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã lớp, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
 
 ```ts
 type Request = { code: string };
-type Response = { kind: "exam" | "resume" | "joinkey"; examCode: string };
+type Response =
+  | { kind: "exam" | "resume" | "joinkey"; examCode: string }
+  | { kind: "class"; classCode: string }; // mở trang /lop/{classCode}
 ```
 
 - `resume`: cookie của lượt làm đã được đặt, mở thẳng trang làm bài.
@@ -216,12 +221,19 @@ type Question = {
   | { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } }
   | { type: "true_false"; content: { statements: Option[] } }
   | { type: "numeric"; content: { exact?: boolean; decimals?: number } }
+  // Chỗ trống nằm trong prompt, viết là [[1]] đến [[10]]
+  | { type: "fill_blank"; content: { blanks: string[]; caseSensitive?: boolean } }
+  | { type: "matching"; content: { left: Option[]; right: Option[] } } // right có thể nhiều hơn left
+  | { type: "ordering"; content: { items: Option[] } }
 );
 type Option = { id: string; text: string };
 type Answer = {
   selected?: string[]; // trắc nghiệm: id của phương án
   statements?: Record<string, boolean>; // đúng sai: id của ý → lựa chọn, ý bỏ trống thì không có
   text?: string; // trả lời ngắn: đúng những gì học sinh gõ
+  blanks?: Record<string, string>; // điền chỗ trống: số của chỗ trống → chữ đã gõ, tối đa 100 ký tự
+  pairs?: Record<string, string>; // nối cặp: id vế trái → id vế phải
+  order?: string[]; // sắp xếp: id các mục theo thứ tự đã xếp, có thể chưa đủ
 };
 ```
 
@@ -327,6 +339,26 @@ type PastAttempt = {
 
 Mở danh sách thì các lượt đã hết giờ mà chưa nộp được nộp và chấm luôn.
 
+## Tiến bộ
+
+`GET /api/me/progress` cần đăng nhập, trả về `Progress` của tài khoản. Điểm chưa công bố không có trong `attempts`. `skills` chỉ tính từ các bài đã công bố đáp án, vì chương chỉ có một câu sẽ làm lộ câu đó đúng hay sai.
+
+```ts
+type Progress = {
+  submitted: number; // số lượt đã nộp, kể cả lượt chưa công bố điểm, không kể lượt luyện lại câu sai
+  seconds: number; // tổng thời gian làm, kể cả luyện lại
+  attempts: { id: string; title: string; mode: string; submittedAt: string; score: number; maxScore: number }[]; // 100 lượt gần nhất, cũ trước
+  skills: { // lần trả lời gần nhất của mỗi câu, gộp theo chương, mức độ và dạng câu
+    bank: string;
+    chapter: string | null;
+    level: number | null;
+    type: string;
+    count: number;
+    credit: number; // phần làm đúng trung bình, từ 0 đến 1
+  }[];
+};
+```
+
 ## Luyện tập và đấu trường
 
 Mở, lưu, nộp và xem kết quả như trên, thêm các đường dẫn dưới đây. Ba đường dẫn `POST` trả `invalid_request` khi gọi sai chế độ, `next` và `lock` trả `other_device` hoặc `submitted` như khi lưu.
@@ -369,9 +401,11 @@ type Response = {
 
 `durationSeconds` ở đấu trường là tổng thời gian trả lời, không tính lúc đọc lời giải.
 
-## Ảnh
+## Ảnh và file nghe
 
-`GET /images/{id}` trả về JPEG.
+`GET /images/{id}` trả về JPEG. `GET /audio/{id}.mp3` và `GET /audio/{id}.m4a` trả về file nghe.
+
+File nghe viết trong Markdown như ảnh: `![Bài nghe 1](/audio/<id>.mp3)`. Giao diện thấy đường dẫn bắt đầu bằng `/audio/` thì hiện trình phát, tên trong ngoặc vuông hiện phía trên.
 
 ## Dữ liệu mẫu
 

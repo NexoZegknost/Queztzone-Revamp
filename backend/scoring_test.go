@@ -102,9 +102,57 @@ func TestScoreNumeric(t *testing.T) {
 }
 
 func TestScoreWithoutKey(t *testing.T) {
-	for _, kind := range []string{"multiple_choice", "true_false", "numeric", "essay"} {
+	for _, kind := range []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering", "unknown"} {
 		if _, err := (answeredQuestion{kind: kind, points: 1}).score(); err == nil {
 			t.Errorf("%s without a key must not be scored", kind)
+		}
+	}
+}
+
+func TestScoreFillBlank(t *testing.T) {
+	key := answerKey{Blanks: map[string][]string{"1": {"Hoà Bình", "HB"}, "2": {"3"}}}
+	for _, tc := range []struct {
+		blanks        map[string]string
+		caseSensitive bool
+		want          float64
+	}{
+		{map[string]string{"1": "  hòa   bình ", "2": "3"}, false, 2},
+		{map[string]string{"1": "Ho\u0061\u0300 Bi\u0300nh"}, true, 1}, // the accents typed as separate characters
+		{map[string]string{"1": "hb"}, false, 1},
+		{map[string]string{"1": "hb"}, true, 0},
+		{map[string]string{"1": "Hoa Binh", "2": " "}, false, 0},
+		{map[string]string{"3": "HB"}, false, 0},
+	} {
+		q := answeredQuestion{kind: "fill_blank", content: questionContent{CaseSensitive: tc.caseSensitive}, key: key,
+			answer: &answer{Blanks: tc.blanks}, points: 2}
+		if got, err := q.score(); err != nil || got != tc.want {
+			t.Errorf("%+v: got %v, %v", tc, got, err)
+		}
+	}
+}
+
+func TestScoreMatchingAndOrdering(t *testing.T) {
+	items := []option{{"a", "1"}, {"b", "2"}, {"c", " 2"}, {"d", "4"}}
+	for want, pairs := range map[float64]map[string]string{
+		0: {"x": "b", "z": "a"}, 1: {"x": "a"}, 2: {"x": "a", "y": "c"}, // b and c read the same
+	} {
+		q := answeredQuestion{kind: "matching", content: questionContent{Right: items},
+			key: answerKey{Pairs: map[string]string{"x": "a", "y": "b"}}, answer: &answer{Pairs: pairs}, points: 2}
+		if got, err := q.score(); err != nil || got != want {
+			t.Errorf("%v: got %v, %v, want %v", pairs, got, err, want)
+		}
+	}
+	for _, tc := range []struct {
+		order []string
+		want  float64
+	}{
+		{[]string{"a", "b", "c", "d"}, 4}, {[]string{"a", "c", "b", "d"}, 4}, {[]string{"a"}, 1}, {[]string{"d", "b", "c", "a"}, 2},
+		{[]string{"a", "a", "a", "a", "a"}, 1},
+	} {
+		q := answeredQuestion{kind: "ordering", content: questionContent{Items: items},
+			key: answerKey{Order: []string{"a", "b", "c", "d"}}, answer: &answer{Order: tc.order}, points: 4}
+		if got, err := q.score(); err != nil || got != tc.want {
+			t.Errorf("%v: got %v, %v, want %v", tc.order, got, err, tc.want)
 		}
 	}
 }

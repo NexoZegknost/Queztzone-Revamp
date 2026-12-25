@@ -13,7 +13,7 @@ const sentText = (email: string, sent: boolean) =>
     ? `Đã gửi thư xác nhận tới ${email}. Mở thư và bấm liên kết trong 24 giờ.`
     : `Chưa gửi được thư xác nhận tới ${email}. Bạn gửi lại được sau, ở trang Thông tin cá nhân.`;
 
-/** Trang khai thông tin sau khi đăng ký, cũng là nơi Learner đổi sang Lecturer. */
+/** Trang khai thông tin sau khi đăng ký, cũng là nơi Learner xin làm Lecturer. */
 export function Welcome({ next }: { next: string }) {
   const { data: me, error, reload } = useApi<Me>("/me");
   if (error) return <LoadError error={error} reload={reload} />;
@@ -26,7 +26,7 @@ export function Welcome({ next }: { next: string }) {
 }
 
 export function ProfileForm({ me, next }: { me: Me; next?: string }) {
-  const [role, setRole] = useState(me.onboarded && next ? "lecturer" : me.role);
+  const [role, setRole] = useState(me.lecturerRequest === "pending" || (me.onboarded && next) ? "lecturer" : me.role);
   const [email, setEmail] = useState(me.pendingEmail ?? me.email ?? "");
   const [message, setMessage] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -39,7 +39,14 @@ export function ProfileForm({ me, next }: { me: Me; next?: string }) {
       method: "PUT",
       body: { name, role, email: typed, password },
     });
-    const news = saved.pendingEmail && !known ? sentText(saved.pendingEmail, saved.mailSent) : "";
+    const news = [
+      saved.lecturerRequest === "pending" &&
+        me.lecturerRequest !== "pending" &&
+        "Đã gửi yêu cầu làm Lecturer. Bạn soạn bài được sau khi quản trị viên duyệt.",
+      saved.pendingEmail && !known && sentText(saved.pendingEmail, saved.mailSent),
+    ]
+      .filter(Boolean)
+      .join(" ");
     if (next && !news) return location.assign(next); // tải lại cả trang để menu nhận vai trò mới
     setMessage(news || "Đã lưu.");
     if (next) setLeaving(true);
@@ -75,18 +82,24 @@ export function ProfileForm({ me, next }: { me: Me; next?: string }) {
         // Người vừa đăng ký bằng mật khẩu chưa có tên, server tạm dùng tên đăng nhập.
         defaultValue={!me.onboarded && me.username ? "" : me.name}
       />
-      {me.role === "learner" && (
+      {me.lecturerRequest === "rejected" && (
+        <p className="text-muted-foreground">Quản trị viên không duyệt tài khoản này làm Lecturer. Bạn vẫn làm bài như thường.</p>
+      )}
+      {me.role === "learner" && me.lecturerRequest !== "rejected" && (
         <Cards
           legend="Vai trò"
           name="role"
           value={role}
           onChange={setRole}
           options={[
-            { value: "learner", label: "Làm bài", hint: "Vai trò Learner. Đổi sang Lecturer được sau." },
+            { value: "learner", label: "Làm bài", hint: "Vai trò Learner. Xin làm Lecturer được sau." },
             {
               value: "lecturer",
               label: "Soạn và giao bài",
-              hint: "Vai trò Lecturer, vẫn làm bài được. Không đổi ngược lại được.",
+              hint:
+                me.lecturerRequest === "pending"
+                  ? "Vai trò Lecturer. Yêu cầu đang chờ quản trị viên duyệt."
+                  : "Vai trò Lecturer, vẫn làm bài được. Cần quản trị viên duyệt.",
             },
           ]}
         />

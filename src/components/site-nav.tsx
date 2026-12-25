@@ -1,6 +1,18 @@
 "use client";
 
-import { ClipboardListIcon, DatabaseIcon, HistoryIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
+import {
+  ChartLineIcon,
+  ClipboardListIcon,
+  DatabaseIcon,
+  GraduationCapIcon,
+  HistoryIcon,
+  HouseIcon,
+  LogInIcon,
+  MenuIcon,
+  PackageIcon,
+  ShieldCheckIcon,
+  UsersIcon,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -11,12 +23,16 @@ import type { Me } from "@/lib/api";
 
 const home = { href: "/", label: "Trang chủ", icon: HouseIcon };
 const past = { href: "/bai-da-lam", label: "Bài đã làm", icon: HistoryIcon };
+const progress = { href: "/tien-bo", label: "Tiến bộ", icon: ChartLineIcon };
+const classes = { href: "/lop-dang-hoc", label: "Lớp đang học", icon: GraduationCapIcon };
 const resume = { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon };
 const teaching = [
   { href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon },
   { href: "/goi-cau-hoi", label: "Gói câu hỏi", icon: PackageIcon },
   { href: "/bai-kiem-tra", label: "Bài kiểm tra", icon: ClipboardListIcon },
+  { href: "/lop-hoc", label: "Lớp học", icon: UsersIcon },
 ];
+const admin = { href: "/quan-tri", label: "Quản trị", icon: ShieldCheckIcon };
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -36,7 +52,9 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Menu chính" className="flex flex-col gap-1">
       {item(home)}
+      {me && item(classes)}
       {me && item(past)}
+      {me && item(progress)}
       {!!error && item(resume)}
       {me?.role === "lecturer" && (
         <>
@@ -44,14 +62,15 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
           {teaching.map(item)}
         </>
       )}
+      {me?.admin && item(admin)}
     </nav>
   );
 }
 
-/** Các trang giảng dạy có ô tìm riêng nên ẩn ô tìm đề. */
+/** Các trang giảng dạy và quản trị có ô tìm riêng nên ẩn ô tìm đề. */
 export function HideWhenTeaching({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  return teaching.some(({ href }) => pathname.startsWith(href)) ? <div className="flex-1" /> : children;
+  return [...teaching, admin].some(({ href }) => pathname.startsWith(href)) ? <div className="flex-1" /> : children;
 }
 
 /** Menu trên màn hình hẹp. */

@@ -1,9 +1,12 @@
-import type { Answer, Question, QuestionType } from "./api";
+import type { Answer, Option, Question, QuestionType } from "./api";
 
 export const TYPE: Record<QuestionType, string> = {
   multiple_choice: "Trắc nghiệm",
   true_false: "Đúng sai",
   numeric: "Trả lời ngắn",
+  fill_blank: "Điền chỗ trống",
+  matching: "Nối cặp",
+  ordering: "Sắp xếp thứ tự",
 };
 
 /** Cùng quy tắc với parseNumber trong backend/scoring.go. */
@@ -11,6 +14,14 @@ export const isNumber = (text: string) => /^[+\-−]?\d{1,20}([.,]\d{1,10})?$/.t
 
 /** Câu còn thiếu gì, hoặc chuỗi rỗng nếu đã làm xong. */
 export function missing({ type, content }: Pick<Question, "type" | "content">, answer: Answer | null) {
+  const part = (done: number, total: number, name: string) =>
+    !done ? "Chưa trả lời" : done < total ? `Mới làm ${done} trên ${total} ${name}` : "";
+  if (type === "fill_blank" && "blanks" in content)
+    return part(Object.values(answer?.blanks ?? {}).filter((text) => text.trim()).length, content.blanks.length, "chỗ trống");
+  if (type === "matching" && "left" in content)
+    return part(Object.keys(answer?.pairs ?? {}).length, content.left.length, "cặp");
+  if (type === "ordering" && "items" in content)
+    return part(answer?.order?.length ?? 0, content.items.length, "mục");
   if (type === "true_false" && "statements" in content) {
     const total = content.statements.length;
     const chosen = Object.keys(answer?.statements ?? {}).length;
@@ -28,6 +39,23 @@ export function showNumber(text: string, places?: number | null) {
   const split = digits.length - places;
   return `${value < 0 ? "−" : ""}${digits.slice(0, split)}${places ? `,${digits.slice(split)}` : ""}`;
 }
+
+const TONES = "oà òa oá óa oả ỏa oã õa oạ ọa oè òe oé óe oẻ ỏe oẽ õe oẹ ọe uỳ ùy uý úy uỷ ủy uỹ ũy uỵ ụy".match(/\S+ \S+/g)!;
+
+/** Cùng quy tắc với cleanBlank trong backend/scoring.go. Ở đây chỉ để đánh dấu từng ô khi xem lại. */
+export function cleanBlank(text: string, caseSensitive = false) {
+  const clean = text.normalize("NFC").trim().replace(/\s+/g, " ");
+  return TONES.reduce((all, pair) => all.replaceAll(pair.split(" ")[0], pair.split(" ")[1]), caseSensitive ? clean : clean.toLowerCase());
+}
+
+/** Hai mục giống hệt nhau thì chọn mục nào cũng được, như sameText trong backend/scoring.go. */
+export function sameText(items: Option[], got: string | undefined, want: string) {
+  const text = (id?: string) => items.find((item) => item.id === id)?.text.trim();
+  return got === want || (!!text(got) && text(got) === text(want));
+}
+
+/** Số thứ tự các chỗ trống [[1]] trong đề, theo thứ tự xuất hiện. */
+export const blanksIn = (prompt: string) => [...new Set([...prompt.matchAll(/\[\[([1-9]|10)\]\]/g)].map((m) => m[1]))];
 
 export function flipSign(text: string) {
   const digits = text.trim().replace(/^[+\-−]/, "");

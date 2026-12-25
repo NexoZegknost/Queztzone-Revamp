@@ -8,6 +8,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 | 400 | `parts_overlap` | hai phần của gói lấy trùng câu hỏi, `message` nói rõ phần nào |
 | 404 | `bank_not_found`, `package_not_found`, `exam_not_found`, `attempt_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `package_used` | xóa gói đang dùng trong bài kiểm tra |
+| 409 | `exam_hidden` | mở một bài đang bị quản trị viên ẩn, `hiddenReason` của bài là lý do |
 | 409 | `not_drawable` | mở một bài mà gói chưa đủ câu |
 | 404 | `print_not_found` | bộ đề in không có, hoặc của Lecturer khác |
 | 409 | `too_many_prints` | quá 20 bộ đề in cho một bài |
@@ -34,7 +35,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 type Part = {
   chapterId: string | null; // null: mọi chương
   level: number | null; // null: mọi mức độ
-  type: "multiple_choice" | "true_false" | "numeric" | null; // null: mọi dạng, luôn null khi bốc nhóm
+  type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | null; // null: mọi dạng, luôn null khi bốc nhóm
   draw: "all" | "random" | "split";
   groupSize: number | null; // null: câu đơn
   drawCount: number | null; // số câu hoặc số nhóm, null khi draw là "all"
@@ -161,6 +162,51 @@ type ListedAttempt = {
   resumeCode: string | null; // mã làm tiếp của khách, null khi đã nộp
 };
 ```
+
+`GET /api/manage/attempts/{id}/result` trả về bài làm của một lượt đã nộp, dạng `Result` như ở [api.md](api.md). Lecturer luôn thấy điểm và đáp án, kể cả khi người làm chưa thấy. Lượt chưa nộp thì trả `409 not_submitted`.
+
+## Thống kê
+
+`GET /api/manage/exams/{id}/statistics` trả về `ExamStats`, tính trên các lượt đã nộp, không kể lượt luyện lại câu sai. Mọi tỉ lệ đi từ 0 đến 1, riêng điểm có thể âm nếu bài có trừ điểm.
+
+```ts
+type ExamStats = {
+  attempts: number;
+  ungraded: number; // số lượt còn chờ chấm, không tính vào các số về điểm
+  average: number | null; // phần của điểm tối đa, null: chưa có lượt nào có điểm; ba số sau cũng vậy
+  median: number | null;
+  lowest: number | null;
+  highest: number | null;
+  averageSeconds: number | null;
+  maxScore: number | null; // null: các lượt không cùng thang điểm
+  histogram: number[]; // 10 số lượt: dưới 10%, từ 10% đến dưới 20%, ..., từ 90%
+  questions: QuestionStat[]; // theo mã câu
+};
+type QuestionStat = {
+  number: number;
+  old: boolean; // đã có phiên bản mới hơn cùng mã, mỗi phiên bản được tính riêng
+  type: string;
+  prompt: string;
+  chapter: string | null;
+  level: number | null;
+  count: number; // số lượt gặp câu này, kể cả bỏ trống
+  right: number;
+  partial: number;
+  wrong: number;
+  blank: number;
+  credit: number; // phần làm đúng trung bình, không kể điểm trừ và tốc độ ở đấu trường
+  correlation: number | null; // tương quan giữa câu này và điểm cả bài
+  tally: { text: string; correct: boolean; count: number }[];
+};
+```
+
+`tally` tùy dạng câu, dạng không đếm được thì là `[]`:
+
+- Trắc nghiệm: số lượt chọn từng phương án, theo thứ tự trong ngân hàng.
+- Đúng sai: số lượt trả lời đúng từng ý, `correct` là đáp án của ý đó.
+- Trả lời ngắn: đáp án đứng đầu, rồi các đáp số khác hay được ghi, tối đa 6 dòng.
+
+Dạng câu mới thì thêm vào `talliedTypes` và hàm `tally` trong `backend/statistics.go`, rồi vào `TALLY` trong `statistics.tsx`. File Excel do trình duyệt tạo từ danh sách lượt làm và thống kê này.
 
 ## Mã làm bài
 

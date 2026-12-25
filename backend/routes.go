@@ -33,6 +33,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
 	mux.HandleFunc("GET /images/{id}", images.serve)
+	mux.HandleFunc("GET /audio/{file}", images.serveAudio)
 	mux.HandleFunc("GET /auth/google", s.startSignIn)
 	mux.HandleFunc("GET /auth/google/callback", s.finishSignIn)
 	mux.HandleFunc("POST /auth/logout", api(s.signOut))
@@ -79,6 +80,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/questions/{number}", api(s.updateQuestion))
 	mux.HandleFunc("DELETE /api/questions/{number}", api(s.deleteQuestion))
 	mux.HandleFunc("POST /api/images", api(s.uploadImage))
+	mux.HandleFunc("POST /api/audio", api(s.uploadAudio))
 
 	mux.HandleFunc("GET /api/ai", api(s.getAI))
 	mux.HandleFunc("POST /api/ai/explanation", api(s.suggestExplanation))
@@ -101,6 +103,9 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("GET /api/manage/prints/{print}", api(s.getPrint))
 	mux.HandleFunc("DELETE /api/manage/prints/{print}", api(s.deletePrint))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/attempts", api(s.listAttempts))
+	mux.HandleFunc("GET /api/manage/exams/{exam}/statistics", api(s.getStatistics))
+	mux.HandleFunc("GET /api/manage/attempts/{attempt}/result", api(s.getLearnerResult))
+	mux.HandleFunc("GET /api/me/progress", api(s.getProgress))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/feedback", api(s.listFeedback))
 	mux.HandleFunc("PUT /api/manage/feedback/{feedback}", api(s.markFeedback))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/joinkeys", api(s.listJoinkeys))
@@ -114,6 +119,25 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("DELETE /api/manage/invitations/{invitation}", api(s.deleteInvitation))
 	mux.HandleFunc("POST /api/invitations/{invitation}/decline", api(s.declineInvitation))
 	mux.HandleFunc("POST /api/jobs/emails", api(s.sendEmails))
+
+	mux.HandleFunc("GET /api/classes", api(s.listClasses))
+	mux.HandleFunc("POST /api/classes", api(s.joinClass))
+	mux.HandleFunc("GET /api/classes/{class}", api(s.getClass))
+	mux.HandleFunc("DELETE /api/classes/{class}", api(s.leaveClass))
+	mux.HandleFunc("GET /api/manage/classes", api(s.listOwnClasses))
+	mux.HandleFunc("POST /api/manage/classes", api(s.createClass))
+	mux.HandleFunc("GET /api/manage/classes/{class}", api(s.getOwnClass))
+	mux.HandleFunc("PUT /api/manage/classes/{class}", api(s.updateClass))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}", api(s.deleteClass))
+	mux.HandleFunc("POST /api/manage/classes/{class}/exams", api(s.assignExams))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}/exams/{exam}", api(s.unassignExam))
+	mux.HandleFunc("DELETE /api/manage/classes/{class}/members/{member}", api(s.removeMember))
+
+	mux.HandleFunc("GET /api/admin/users", api(s.listUsers))
+	mux.HandleFunc("PUT /api/admin/users/{user}/lecturer", api(s.setLecturer))
+	mux.HandleFunc("GET /api/admin/exams", api(s.listReviewedExams))
+	mux.HandleFunc("GET /api/admin/exams/{exam}", api(s.reviewExam))
+	mux.HandleFunc("PUT /api/admin/exams/{exam}", api(s.hideExam))
 
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
@@ -162,6 +186,8 @@ func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.Hand
 		switch r.Pattern {
 		case "POST /api/images":
 			limit = maxImageBytes
+		case "POST /api/audio":
+			limit = maxAudioBytes
 		case "POST /api/banks/{bank}/import":
 			limit = maxImportBytes
 		}

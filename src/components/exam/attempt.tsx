@@ -59,7 +59,8 @@ function AttemptPage({ code }: { code: string }) {
     if (phase === "submitted" && session.getSnapshot().phase === phase) router.replace(`/bai/${code}/ket-qua`);
   }, [phase, session, router, code]);
 
-  // Theme Noel: xe tuần lộc chạy qua khi mở bài và trong lúc chờ. Đứng đầu cả hai nhánh để không chạy lại từ đầu.
+  // Theme Noel và Tết: xe tuần lộc hoặc lân chạy qua khi mở bài và trong lúc chờ.
+  // Đứng đầu cả hai nhánh để không chạy lại từ đầu.
   const waiting = phase === "loading" || phase === "submitted" || state.submitting;
   const sleigh = <div aria-hidden className="flyby" data-waiting={waiting} />;
 

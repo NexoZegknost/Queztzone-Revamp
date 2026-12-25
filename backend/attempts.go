@@ -314,11 +314,9 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 		}
 		count, lastUnit := 0, ""
 		for _, q := range drawn {
-			items := q.content.Options
-			if q.kind == "true_false" {
-				items = q.content.Statements
-			}
-			if len(items) == 0 && q.kind != "numeric" {
+			// Only one of them has items. The left side of a matching question keeps its order.
+			items := slices.Concat(q.content.Options, q.content.Statements, q.content.Right, q.content.Items)
+			if len(items) == 0 && q.kind != "numeric" && q.kind != "fill_blank" {
 				return nil, fmt.Errorf("question %s cannot be used: type %q", q.id, q.kind)
 			}
 			points := p.points
@@ -447,6 +445,13 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 	case exam.State == "closed":
 		return nil, errClosed
 	}
+	skipped := false
+	if learner != nil && exam.NeedsJoinkey && strings.TrimSpace(body.Joinkey) == "" {
+		if skipped, err = skipsJoinkey(ctx, s.db, exam.id, learner.ID); err != nil {
+			return nil, err
+		}
+		exam.NeedsJoinkey = !skipped
+	}
 	if exam.NeedsSafekey || exam.NeedsJoinkey {
 		if err := s.checkTries(r); err != nil {
 			return nil, err
@@ -491,6 +496,9 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 			}
 			if exam.MaxAttempts != nil && used >= *exam.MaxAttempts {
 				return errAttemptsUsed
+			}
+			if skipped && used > 0 { // another attempt was submitted since the check above
+				return errWrongJoinkey
 			}
 		}
 		err := tx.QueryRow(ctx, `
@@ -633,6 +641,8 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string, position int) (
 			&q.Points, &q.Penalty, &q.Answer, &q.Marked, &q.SecondsLeft)
 		q.Content.Options = ordered(q.Content.Options, order)
 		q.Content.Statements = ordered(q.Content.Statements, order)
+		q.Content.Right = ordered(q.Content.Right, order)
+		q.Content.Items = ordered(q.Content.Items, order)
 		q.Content.FixedOrder = false // not for learners
 		return q, err
 	})
@@ -776,9 +786,17 @@ func cleanAnswer(a *answer) (*answer, bool) {
 	if a == nil {
 		return nil, true
 	}
-	valid := len(a.Selected) <= 10 && len(a.Statements) <= 10
-	for _, text := range append(slices.AppendSeq([]string{a.Text}, maps.Keys(a.Statements)), a.Selected...) {
+	valid := len(a.Selected) <= 10 && len(a.Statements) <= 10 && len(a.Blanks) <= 10 && len(a.Pairs) <= 10 && len(a.Order) <= 10
+	short := slices.Concat([]string{a.Text}, a.Selected, a.Order, slices.Collect(maps.Keys(a.Statements)),
+		slices.Collect(maps.Keys(a.Blanks)), slices.Collect(maps.Keys(a.Pairs)), slices.Collect(maps.Values(a.Pairs)))
+	for _, text := range short {
 		valid = valid && len(text) <= 64 && !strings.ContainsRune(text, 0)
+	}
+	for id, text := range a.Blanks {
+		valid = valid && utf8.RuneCountInString(text) <= maxBlankLength && !strings.ContainsRune(text, 0)
+		if strings.TrimSpace(text) == "" {
+			delete(a.Blanks, id)
+		}
 	}
 	if a.blank() {
 		a = nil
@@ -910,66 +928,76 @@ type result struct {
 
 func (s *server) getResult(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var response result
-	ctx := r.Context()
-	err := s.withAttempt(r, func(tx pgx.Tx, a *attempt) error {
-		if a.submittedAt == nil {
-			return errNotSubmitted
-		}
-		response = result{
-			Mode: a.mode, Guest: a.resumeCode != nil, LearnerName: a.learnerName, StartedAt: a.startedAt, SubmittedAt: *a.submittedAt,
-			DurationSeconds: *a.durationSeconds, MaxScore: a.maxScore, Groups: []group{},
-		}
-		reason := ""
-		if a.deviceConflicts > 1 {
-			reason = "devices"
-		} else if a.deadline != nil && !a.submittedAt.Before(*a.deadline) {
-			reason = "time"
-		}
-		if reason != "" {
-			response.SubmittedBecause = &reason
-		}
-		var finished bool
-		err := tx.QueryRow(ctx, `
+	err := s.withAttempt(r, func(tx pgx.Tx, a *attempt) (err error) {
+		response, err = loadResult(r.Context(), tx, a, false)
+		return err
+	})
+	return response, err
+}
+
+// loadResult leaves out what is not released yet, unless it is for the Lecturer.
+func loadResult(ctx context.Context, tx pgx.Tx, a *attempt, forLecturer bool) (result, error) {
+	if a.submittedAt == nil {
+		return result{}, errNotSubmitted
+	}
+	response := result{
+		Mode: a.mode, Guest: a.resumeCode != nil, LearnerName: a.learnerName, StartedAt: a.startedAt, SubmittedAt: *a.submittedAt,
+		DurationSeconds: *a.durationSeconds, MaxScore: a.maxScore, Groups: []group{},
+	}
+	reason := ""
+	if a.deviceConflicts > 1 {
+		reason = "devices"
+	} else if a.deadline != nil && !a.submittedAt.Before(*a.deadline) {
+		reason = "time"
+	}
+	if reason != "" {
+		response.SubmittedBecause = &reason
+	}
+	var finished bool
+	err := tx.QueryRow(ctx, `
 			select code, title, show_score, show_answers, closes_at, public.exam_finished(id),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid and answer is null),
 			       (select retry_of is not null from public.attempts where id = $2::uuid)
 			from public.exams where id = $1::uuid`, a.examID, a.id).Scan(
-			&response.Code, &response.Title, &response.ShowScore, &response.ShowAnswers, &response.ClosesAt, &finished,
-			&response.QuestionCount, &response.Unanswered, &response.Retry)
-		if err != nil {
-			return err
+		&response.Code, &response.Title, &response.ShowScore, &response.ShowAnswers, &response.ClosesAt, &finished,
+		&response.QuestionCount, &response.Unanswered, &response.Retry)
+	if err != nil {
+		return response, err
+	}
+	released := func(setting string) bool {
+		return forLecturer || setting == "after_submit" || setting == "after_close" && finished
+	}
+	if released(response.ShowScore) {
+		response.Score = a.score
+	}
+	if !released(response.ShowAnswers) {
+		return response, nil
+	}
+	response.Groups, response.Questions, err = loadPaper(ctx, tx, a.id, 0)
+	if err != nil {
+		return response, err
+	}
+	if err := addAnswers(ctx, tx, a.id, response.Questions); err != nil {
+		return response, err
+	}
+	for _, q := range response.Questions {
+		if q.QuestionResult == nil {
+			return response, fmt.Errorf("attempt %s: question %d has no answer key", a.id, q.Position)
 		}
-		released := func(setting string) bool {
-			return setting == "after_submit" || setting == "after_close" && finished
-		}
-		if released(response.ShowScore) {
-			response.Score = a.score
-		}
-		if !released(response.ShowAnswers) {
-			return nil
-		}
-		response.Groups, response.Questions, err = loadPaper(ctx, tx, a.id, 0)
-		if err != nil {
-			return err
-		}
-		if err := addAnswers(ctx, tx, a.id, response.Questions); err != nil {
-			return err
-		}
-		for _, q := range response.Questions {
-			if q.QuestionResult == nil {
-				return fmt.Errorf("attempt %s: question %d has no answer key", a.id, q.Position)
-			}
-		}
-		return nil
-	})
-	return response, err
+	}
+	return response, nil
 }
+
+// outcomeSQL is right, partial, wrong or blank for a scored question, whatever the speed was.
+// Scores are rounded, and a partly right answer earns at most 90%.
+const outcomeSQL = `(case when aq.answer is null then 'blank' when aq.score <= 0 then 'wrong'
+	when aq.score >= 0.95 * aq.points * ` + speedSQL + ` then 'right' else 'partial' end)`
 
 // addAnswers fills in the results of a submitted attempt, or of the locked questions of a running one.
 func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []question) error {
 	rows, _ := tx.Query(ctx, `
-		select aq.position, `+speedSQL+` * aq.points::float8, aq.score::float8,
+		select aq.position, `+outcomeSQL+`,
 		       q.number, (aq.score * `+shownPointsSQL+`)::float8, k.answer, k.explanation
 		from public.attempt_questions aq
 		join public.attempts a on a.id = aq.attempt_id
@@ -978,19 +1006,10 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 		where aq.attempt_id = $1::uuid and (a.submitted_at is not null or aq.locked_at is not null)`, attemptID)
 	results := map[int]*QuestionResult{}
 	var position int
-	var full, score float64 // full: the points of a right answer given as fast as this one
 	var r QuestionResult
-	_, err := pgx.ForEachRow(rows, []any{&position, &full, &score, &r.Number, &r.Score, &r.Key, &r.Explanation}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&position, &r.Outcome, &r.Number, &r.Score, &r.Key, &r.Explanation}, func() error {
 		result := r
 		r.Key = answerKey{} // scanning JSON keeps fields of the row before
-		switch {
-		case score >= 0.95*full && score > 0: // scores are rounded, and a partly right answer earns at most 90%
-			result.Outcome = "right"
-		case score > 0:
-			result.Outcome = "partial"
-		default:
-			result.Outcome = "wrong"
-		}
 		results[position] = &result
 		return nil
 	})
@@ -1001,9 +1020,6 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 		q := &questions[i]
 		if q.QuestionResult = results[q.Position]; q.QuestionResult == nil {
 			continue
-		}
-		if q.Answer == nil {
-			q.Outcome = "blank"
 		}
 		if places := q.Content.Decimals; places != nil {
 			// Show the rounded answer, which is what the learner is compared with.

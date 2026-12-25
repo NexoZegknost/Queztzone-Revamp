@@ -130,7 +130,7 @@ func TestAccountEmail(t *testing.T) {
 	b.fail("PUT", "/api/me", `{"name":"Chi","role":"admin"}`, errInvalidRequest)
 	b.fail("PUT", "/api/me", `{"name":"Chi","role":"learner","email":"chi"}`, errInvalidEmail)
 	b.call("PUT", "/api/me", `{"name":"Trần Chi","role":"lecturer","email":"Chi@x.vn"}`, 200, nil)
-	if me := b.me(); me.Name != "Trần Chi" || me.Role != "lecturer" || !me.Onboarded || me.Email != nil || *me.PendingEmail != "Chi@x.vn" {
+	if me := b.me(); me.Name != "Trần Chi" || me.Role != "learner" || deref(me.LecturerRequest) != "pending" || !me.Onboarded || me.Email != nil || *me.PendingEmail != "Chi@x.vn" {
 		t.Errorf("me: %+v", me)
 	}
 	token := a.link("Chi@x.vn", "/confirm-email")

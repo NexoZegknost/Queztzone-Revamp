@@ -176,10 +176,10 @@ func (s *server) importQuestions(_ http.ResponseWriter, r *http.Request) (any, e
 
 // questionKey is the same for questions that differ only in pictures, spaces around the text or the answer.
 func questionKey(shared, kind, prompt string, content json.RawMessage) string {
-	var c struct{ Options, Statements []option }
+	var c questionContent
 	json.Unmarshal(content, &c) // a type without choices leaves c empty
 	parts := []string{shared, kind, prompt}
-	for _, choice := range slices.Concat(c.Options, c.Statements) {
+	for _, choice := range slices.Concat(c.Options, c.Statements, c.Left, c.Right, c.Items) {
 		parts = append(parts, choice.Text)
 	}
 	for i, text := range parts {

@@ -1,4 +1,4 @@
-import { isNumber } from "./answer";
+import { blanksIn, isNumber } from "./answer";
 import type { Option, QuestionType } from "./api";
 import { letter, statementLetter } from "./layout";
 import { textMathError } from "./math";
@@ -44,8 +44,19 @@ export type Numeric = {
   content: { exact: boolean; decimals: number | null };
   answer: { value: string };
 };
+export type FillBlank = {
+  type: "fill_blank";
+  content: { blanks: string[]; caseSensitive: boolean }; // blanks do server lấy từ đề bài
+  answer: { blanks: Record<string, string[]> };
+};
+export type Matching = {
+  type: "matching";
+  content: { left: Option[]; right: Option[] }; // right gồm cả các vế gây nhiễu
+  answer: { pairs: Record<string, string> };
+};
+export type Ordering = { type: "ordering"; content: { items: Option[] }; answer: { order: string[] } };
 // Loại câu mới: thêm vào union này, blankBody, copyBody, missingParts và một phần soạn trong editor.tsx.
-export type Body = MultipleChoice | TrueFalse | Numeric;
+export type Body = MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering;
 export type BankQuestion = Body & {
   prompt: string;
   explanation: string;
@@ -85,6 +96,15 @@ export function blankBody(type: QuestionType = "multiple_choice"): Body {
   if (type === "true_false")
     return { type, content: { statements: newOptions(), fixedOrder: false }, answer: { statements: {} } };
   if (type === "numeric") return { type, content: { exact: false, decimals: null }, answer: { value: "" } };
+  if (type === "fill_blank") return { type, content: { blanks: [], caseSensitive: false }, answer: { blanks: {} } };
+  if (type === "matching") {
+    const [left, right] = [newOptions(), newOptions()];
+    return { type, content: { left, right }, answer: { pairs: Object.fromEntries(left.map((l, i) => [l.id, right[i].id])) } };
+  }
+  if (type === "ordering") {
+    const items = newOptions();
+    return { type, content: { items }, answer: { order: items.map((item) => item.id) } };
+  }
   return { type, content: { options: newOptions(), multiple: false, fixedOrder: false }, answer: { correct: [] } };
 }
 
@@ -101,9 +121,13 @@ export const blankQuestion = (
   group: like.group,
 });
 
-/** Các phương án hoặc các ý. */
-export const optionsOf = (q: Body) =>
-  q.type === "multiple_choice" ? q.content.options : q.type === "true_false" ? q.content.statements : [];
+/** Các phương án, các ý hoặc các mục. */
+export function optionsOf({ content }: Body) {
+  if ("options" in content) return content.options;
+  if ("statements" in content) return content.statements;
+  if ("items" in content) return content.items;
+  return "left" in content ? [...content.left, ...content.right] : [];
+}
 
 /** Bản sao có id phương án và id ý riêng. */
 export function copyQuestion(q: BankQuestion): BankQuestion {
@@ -126,14 +150,34 @@ export function copyQuestion(q: BankQuestion): BankQuestion {
               ),
             },
           }
-        : { type: q.type, content: q.content, answer: q.answer };
+        : q.type === "matching"
+          ? {
+              type: q.type,
+              content: { left: copies.slice(0, q.content.left.length), right: copies.slice(q.content.left.length) },
+              answer: {
+                pairs: Object.fromEntries(Object.entries(q.answer.pairs).map(([l, r]) => [ids.get(l)!, ids.get(r)!])),
+              },
+            }
+          : q.type === "ordering"
+            ? { type: q.type, content: { items: copies }, answer: { order: q.answer.order.map((id) => ids.get(id)!) } }
+            : ({ type: q.type, content: q.content, answer: q.answer } as Body);
   return { ...blankQuestion(q, body), prompt: q.prompt, explanation: q.explanation };
 }
 
-function missingAnswer(q: Body) {
+function missingAnswer(q: BankQuestion) {
   if (q.type === "multiple_choice") return !q.answer.correct.length && "chưa chọn đáp án đúng";
   if (q.type === "numeric")
     return !q.answer.value.trim() ? "chưa có đáp án" : !isNumber(q.answer.value) && "đáp án chưa phải là số";
+  if (q.type === "fill_blank") {
+    const blanks = blanksIn(q.prompt);
+    const unset = blanks.filter((id) => !q.answer.blanks[id]?.some((text) => text.trim()));
+    if (!blanks.length) return "đề bài chưa có chỗ trống";
+    if (blanksIn(q.prompt.replace(/\\\$|\$\$[^]*?\$\$|\$[^$]*\$/g, "")).length < blanks.length) return "chỗ trống không đặt được trong công thức";
+    return unset.length > 0 && `chưa có đáp án cho chỗ trống ${unset.join(", ")}`;
+  }
+  if (q.type === "matching")
+    return q.content.left.some(({ id }) => !(id in q.answer.pairs)) && "chưa nối đủ các cặp";
+  if (q.type === "ordering") return false;
   const unset = q.content.statements.flatMap(({ id }, i) => (id in q.answer.statements ? [] : [statementLetter(i)]));
   return unset.length > 0 && `chưa chọn Đúng hay Sai cho ý ${unset.join(", ")}`;
 }
@@ -147,7 +191,10 @@ export function missingParts(q: BankQuestion) {
   return [
     q.group && !q.group.prompt.trim() && "chưa có phần dùng chung",
     !q.prompt.trim() && "chưa có đề bài",
-    empty.length > 0 && `chưa có ${name} ${empty.join(", ")}`,
+    empty.length > 0 &&
+      (q.type === "matching" || q.type === "ordering"
+        ? `còn ${empty.length} mục chưa có nội dung`
+        : `chưa có ${name} ${empty.join(", ")}`),
     missingAnswer(q),
     texts.some(textMathError) && "có công thức chưa đúng",
   ].filter((part) => part !== false && part !== null);
