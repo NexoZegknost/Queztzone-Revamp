@@ -3,7 +3,10 @@ import {
   type Answer,
   type Attempt,
   type Exam,
+  type Group,
   type Opened,
+  type Question,
+  type ResultQuestion,
   errorCode,
   errorText,
   examPath,
@@ -28,6 +31,10 @@ export type Snapshot = {
   save: "saved" | "local" | "offline" | "failed";
   warned: boolean;
   submitting: boolean;
+  locking: boolean;
+  lockError: string;
+  finished: boolean; // câu cuối đã chốt nên bài đã nộp, học sinh còn đang đọc lời giải
+  questionEndsAt: number; // đấu trường: lúc hết giờ của câu đang mở
   startedAt: number;
   endsAt: number | null;
   error: string;
@@ -42,6 +49,10 @@ const EMPTY: Snapshot = {
   save: "saved",
   warned: false,
   submitting: false,
+  locking: false,
+  lockError: "",
+  finished: false,
+  questionEndsAt: 0,
   startedAt: 0,
   endsAt: null,
   error: "",
@@ -69,6 +80,7 @@ export class AttemptSession {
   private failures = 0;
   private expireAt = Infinity;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private questionTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(readonly code: string) {}
 
@@ -159,6 +171,9 @@ export class AttemptSession {
       highlights: usable?.highlights ?? (attempt.highlights as Highlight[]),
       save: this.isDirty() ? "local" : "saved",
       submitting: false,
+      locking: false,
+      lockError: "",
+      finished: false,
       startedAt: Date.now() - attempt.secondsElapsed * 1000,
     });
     this.syncClock(attempt.secondsLeft);
@@ -166,10 +181,82 @@ export class AttemptSession {
     rememberUnfinished(this.code);
     this.keepDraft();
     this.sendAt = Date.now() + (this.isDirty() ? 0 : HEARTBEAT);
+    if (this.snapshot.exam?.mode !== "arena") return;
+    const last = attempt.questions.at(-1);
+    if (!last) void this.next();
+    else this.startQuestionClock(last);
   }
+
+  /** Hết giờ của câu thì chốt câu trả lời đang chọn. */
+  private startQuestionClock({ position, secondsLeft }: Question) {
+    clearTimeout(this.questionTimer);
+    if (secondsLeft === undefined) return;
+    this.set({ questionEndsAt: Date.now() + secondsLeft * 1000 });
+    this.questionTimer = setTimeout(() => this.lockAnswer(position), secondsLeft * 1000);
+  }
+
+  /** Một yêu cầu chốt câu hoặc mở câu. Mỗi lúc chỉ có một, để bấm hai lần không bỏ qua câu nào. */
+  private async step<T>(path: string, body: object, done: (response: T) => void) {
+    if (this.snapshot.phase !== "open" || this.snapshot.locking || this.snapshot.finished) return;
+    const { clientId } = this;
+    this.set({ locking: true, lockError: "" });
+    try {
+      const response = await api<T>(`${examPath(this.code)}/attempt/${path}`, {
+        method: "POST",
+        body: { clientId, ...body },
+      });
+      if (this.clientId !== clientId || this.snapshot.phase !== "open") return;
+      this.set({ locking: false });
+      done(response);
+    } catch (error) {
+      if (this.clientId !== clientId) return;
+      this.set({ locking: false });
+      const code = errorCode(error);
+      if (code === "submitted") this.leave("submitted");
+      else if (code === "other_device") this.lock();
+      else if (code === "no_attempt" || code === "not_found") this.leave("missing");
+      else this.set({ lockError: errorText(error) });
+    }
+  }
+
+  /** Luyện tập và đấu trường: từ đây câu trả lời không đổi được nữa, và server gửi đáp án. */
+  lockAnswer = (position: number, answer = this.snapshot.entries[position].answer) =>
+    this.step<{ question: ResultQuestion; submitted: boolean }>(
+      "lock",
+      { position, answer },
+      ({ question, submitted }) => {
+        clearTimeout(this.questionTimer);
+        const attempt = this.snapshot.attempt!;
+        const entry = { ...this.snapshot.entries[position], answer: question.answer };
+        this.set({
+          attempt: { ...attempt, questions: attempt.questions.map((q) => (q.position === position ? question : q)) },
+          entries: { ...this.snapshot.entries, [position]: entry },
+          finished: submitted,
+          ...(submitted && { save: "saved" as const }), // bài đã nộp, không còn gì để gửi
+        });
+        if (submitted) forgetAttempt(this.code);
+      },
+    );
+
+  /** Đấu trường: mở câu kế tiếp, đồng hồ của câu chạy từ lúc này. */
+  next = () =>
+    this.step<{ groups: Group[]; question: Question }>("next", {}, ({ groups, question }) => {
+      const attempt = this.snapshot.attempt!;
+      const { position, answer, marked } = question;
+      this.set({
+        attempt: {
+          ...attempt,
+          groups: [...attempt.groups, ...groups],
+          questions: [...attempt.questions.filter((q) => q.position !== position), question],
+        },
+        entries: { ...this.snapshot.entries, [position]: { answer, marked } },
+      });
+      this.startQuestionClock(question);
+    });
 
   /** Bài không còn làm được ở trang này. */
   private leave(phase: "submitted" | "missing") {
+    clearTimeout(this.questionTimer);
     forgetAttempt(this.code);
     this.pending = {};
     this.highlightsChanged = false;
@@ -177,6 +264,7 @@ export class AttemptSession {
   }
 
   private lock() {
+    clearTimeout(this.questionTimer);
     writeStore(`locked:${this.code}`, true);
     this.set({ phase: "locked", submitting: false });
   }
@@ -201,7 +289,7 @@ export class AttemptSession {
   }
 
   setEntry(position: number, change: Partial<Entry>) {
-    if (this.snapshot.phase !== "open") return;
+    if (this.snapshot.phase !== "open" || this.snapshot.finished) return;
     const entry = { ...this.snapshot.entries[position], ...change };
     this.pending = { ...this.pending, [position]: entry };
     this.set({ entries: { ...this.snapshot.entries, [position]: entry } });
@@ -209,7 +297,7 @@ export class AttemptSession {
   }
 
   setHighlights(highlights: Highlight[]) {
-    if (this.snapshot.phase !== "open" || highlights.length > MAX_HIGHLIGHTS) return;
+    if (this.snapshot.phase !== "open" || this.snapshot.finished || highlights.length > MAX_HIGHLIGHTS) return;
     this.highlightsChanged = true;
     this.set({ highlights });
     this.changed();
@@ -225,6 +313,7 @@ export class AttemptSession {
   }
 
   private tick = () => {
+    if (this.snapshot.finished) return;
     const { phase, endsAt } = this.snapshot;
     const now = Date.now();
     if (phase === "open" && endsAt !== null && now >= endsAt) {
@@ -286,7 +375,7 @@ export class AttemptSession {
         if (highlightsChanged && highlights === this.snapshot.highlights) this.highlightsChanged = false;
         this.failures = 0;
         this.sendAt = Date.now() + (this.isDirty() ? SAVE_EVERY : HEARTBEAT);
-        if (this.snapshot.phase !== "open") return;
+        if (this.snapshot.phase !== "open" || this.snapshot.finished) return;
         this.keepDraft();
         this.syncClock(secondsLeft);
         this.set({ save: this.isDirty() ? "local" : "saved" });
@@ -301,6 +390,7 @@ export class AttemptSession {
   }
 
   private failed(error: unknown) {
+    if (this.snapshot.finished) return; // lần lưu gửi trước khi chốt câu cuối
     const code = errorCode(error);
     if (code === "submitted") return this.leave("submitted");
     if (code === "other_device") return this.lock();
@@ -336,7 +426,8 @@ export class AttemptSession {
 
   /** Rời trang: gửi nốt phần chưa lưu và trả quyền ghi để máy khác mở được ngay. */
   private close = () => {
-    if (this.snapshot.phase !== "open" || this.snapshot.submitting) return;
+    clearTimeout(this.questionTimer);
+    if (this.snapshot.phase !== "open" || this.snapshot.finished || this.snapshot.submitting) return;
     const body = this.body(true);
     const sent = this.request(body).catch(() => {});
     void inTurn(() => sent);

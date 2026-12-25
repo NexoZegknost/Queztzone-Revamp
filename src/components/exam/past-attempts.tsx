@@ -5,7 +5,7 @@ import { LoadError } from "@/components/bank/load-error";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { usePages } from "@/hooks/use-pages";
 import type { PastAttempt } from "@/lib/api";
-import { dateTime, duration, points } from "@/lib/format";
+import { dateTime, duration, modeNames, points } from "@/lib/format";
 
 export function PastAttempts() {
   const { items, error, reload, more } = usePages<"attempts", PastAttempt>("/attempts", "attempts");
@@ -25,6 +25,7 @@ export function PastAttempts() {
             <div className="min-w-0 flex-[2_1_240px]">
               <h2 className="text-lg font-bold wrap-anywhere">{a.title}</h2>
               <p className="text-sm text-muted-foreground">
+                {a.mode !== "exam" && `${modeNames[a.mode]}${a.retry ? ", luyện lại các câu chưa đúng" : ""}. `}
                 Nộp lúc {dateTime(a.submittedAt)}. Làm trong {duration(a.durationSeconds)}.
               </p>
             </div>

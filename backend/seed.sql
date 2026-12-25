@@ -216,3 +216,17 @@ insert into public.exams (id, owner_id, package_id, title, code, access, descrip
    '5a3b1c00-0000-4000-8000-000000000007', 'Đề mẫu ba dạng câu', 'EX-MAUBAD234567', 'public',
    $md$Gồm 4 câu trắc nghiệm, 2 câu đúng sai tính theo đề THPT 2025 và 4 câu trả lời ngắn.$md$, true, 30, 'thpt_2025')
 on conflict do nothing;
+
+insert into public.exams (id, owner_id, package_id, title, code, mode, access, description,
+  shuffle_questions, shuffle_options, display, questions_per_page) values
+  ('5a3b1c00-0000-4000-8000-000000000009', '5a3b1c00-0000-4000-8000-000000000001',
+   '5a3b1c00-0000-4000-8000-000000000004', 'Luyện tập mẫu', 'PR-MAULUYEN2345', 'practice', 'public',
+   $md$Chốt câu nào thì biết đúng sai và lời giải của câu đó. Làm xong luyện lại được các câu sai.$md$, true, true, 'paged', 1)
+on conflict do nothing;
+
+insert into public.exams (id, owner_id, package_id, title, code, mode, access, description, allow_guests,
+  shuffle_questions, shuffle_options, display, questions_per_page, question_seconds, max_attempts, total_points) values
+  ('5a3b1c00-0000-4000-8000-00000000000a', '5a3b1c00-0000-4000-8000-000000000001',
+   '5a3b1c00-0000-4000-8000-000000000007', 'Đấu trường mẫu', 'CT-MAUDAU234567', 'arena', 'public',
+   $md$Mỗi câu 60 giây, trả lời càng nhanh càng nhiều điểm.$md$, false, true, true, 'paged', 1, 60, 1, 1000)
+on conflict do nothing;

@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApi } from "@/hooks/use-api";
 import { api, errorCode, errorText, type Exam, examPath, type Me } from "@/lib/api";
-import { dateTime, duration } from "@/lib/format";
+import { dateTime, duration, modeNames } from "@/lib/format";
 import { forgetAttempt, rememberUnfinished } from "@/lib/storage";
 import { googleUrl } from "@/lib/sign-in";
 import { TYPE } from "@/lib/answer";
@@ -168,8 +168,13 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
     <div className="mx-auto max-w-160">
       <h1 className="mb-1 text-[28px] font-bold text-balance">{exam.title}</h1>
       <p className="mb-5 text-muted-foreground">
+        {exam.mode !== "exam" && <b className="font-semibold text-foreground">{modeNames[exam.mode]}. </b>}
         {exam.questionCount} câu{exam.questionTypes.length === 1 && ` ${TYPE[exam.questionTypes[0]].toLowerCase()}`},{" "}
-        {exam.timeLimitMinutes ? `${exam.timeLimitMinutes} phút` : "không giới hạn thời gian"}
+        {exam.questionSeconds
+          ? `${exam.questionSeconds} giây mỗi câu`
+          : exam.timeLimitMinutes
+            ? `${exam.timeLimitMinutes} phút`
+            : "không giới hạn thời gian"}
         <br />
         Mã bài: <span className="font-medium whitespace-nowrap">{exam.code}</span>
       </p>
@@ -259,7 +264,9 @@ function blocked(exam: Exam, signInUrl: string): ReactNode {
   if (exam.needsSignIn && exam.attemptsUsed === null)
     return card(
       "Đề này cần đăng nhập",
-      exam.maxAttempts
+      exam.mode === "arena"
+        ? "Mỗi người chỉ thi đấu trường một lần, nên cần tài khoản."
+        : exam.maxAttempts
         ? "Đề giới hạn số lần làm, nên cần tài khoản để đếm số lần."
         : "Đề này chỉ dành cho người có tài khoản.",
       <a href={signInUrl} className={buttonVariants({ className: "mt-4" })}>
@@ -306,7 +313,11 @@ export function Info({ exam }: { exam: Exam }) {
     {
       key: "time_limit",
       label: "Thời gian làm bài",
-      value: exam.timeLimitMinutes ? `${exam.timeLimitMinutes} phút` : "Không giới hạn",
+      value: exam.questionSeconds
+        ? `${exam.questionSeconds} giây mỗi câu`
+        : exam.timeLimitMinutes
+          ? `${exam.timeLimitMinutes} phút`
+          : "Không giới hạn",
     },
   ];
   const shown = rows.filter(({ key }) => exam.infoFields.includes(key));

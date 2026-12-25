@@ -193,8 +193,9 @@ func TestScoreEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Release()
-	if _, err := conn.Conn().PgConn().Exec(context.Background(), string(sql)).ReadAll(); err != nil {
+	_, err = conn.Conn().PgConn().Exec(context.Background(), string(sql)).ReadAll()
+	conn.Release() // the job below needs a connection, and the pool may have only one
+	if err != nil {
 		t.Fatal(err)
 	}
 	a.wantEmails()

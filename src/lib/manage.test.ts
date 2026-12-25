@@ -25,6 +25,16 @@ test("giới hạn số lần thì khách cần joinkey", () => {
   expect(normalize({ ...base, maxAttempts: 1, requireJoinkey: true }).allowGuests).toBe(true);
 });
 
+test("luyện tập và đấu trường luôn làm từng câu và biết đáp án ngay", () => {
+  const strict = { ...base, closesAt, showScore: "after_close", showAnswers: "never", penalizeWrong: true, penaltyRate: 0.5 } as const;
+  const shared = { display: "paged", questionsPerPage: 1, showScore: "after_submit", showAnswers: "after_submit", penalizeWrong: false, penaltyRate: null };
+  expect(normalize({ ...strict, mode: "practice", questionSeconds: 30 })).toMatchObject({ ...shared, questionSeconds: null });
+  const arena = { ...strict, mode: "arena", timeLimitMinutes: 45 } as const;
+  expect(normalize(arena)).toMatchObject({ ...shared, questionSeconds: 30, maxAttempts: 1, timeLimitMinutes: null, allowGuests: false });
+  expect(normalize({ ...arena, requireJoinkey: true }).allowGuests).toBe(true);
+  expect(findErrors(normalize({ ...arena, questionSeconds: 0 }))).toHaveProperty("time");
+});
+
 test("báo lỗi ở đúng phần", () => {
   expect(findErrors({ ...base, title: " ", opensAt: closesAt, closesAt })).toEqual({
     content: "Nhập tên bài.",

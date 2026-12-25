@@ -102,6 +102,7 @@ export function Attempts({ id, exam }: { id: string; exam: OwnExam }) {
             <div className="min-w-0 flex-[2_1_220px]">
               <h2 className="font-bold wrap-anywhere">{a.learnerName}</h2>
               <p className="text-sm wrap-anywhere text-muted-foreground">{a.email ?? "Khách"}</p>
+              {a.retry && <p className="text-sm font-medium">Luyện lại các câu sai</p>}
               <p className="text-sm text-muted-foreground">Bắt đầu lúc {dateTime(a.startedAt)}</p>
             </div>
             <div className="flex-[1_1_180px]">

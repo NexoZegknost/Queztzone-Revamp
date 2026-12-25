@@ -1,6 +1,6 @@
 # Thiết kế dữ liệu
 
-Trạng thái: **chờ duyệt**. SQL đầy đủ ở [0001_init.sql](../backend/migrations/0001_init.sql), cách gọi từ giao diện ở [api.md](api.md), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql), câu lệnh chốt câu và xếp hạng của luyện tập, đấu trường ở [save-attempt.sql](save-attempt.sql). Mở, lưu và nộp bài kiểm tra nằm trong [attempts.go](../backend/attempts.go).
+Trạng thái: **chờ duyệt**. SQL đầy đủ ở [0001_init.sql](../backend/migrations/0001_init.sql), cách gọi từ giao diện ở [api.md](api.md), câu lệnh bốc câu ở [draw-questions.sql](draw-questions.sql). Mở, lưu và nộp bài nằm trong [attempts.go](../backend/attempts.go), chốt câu, luyện lại và xếp hạng trong [modes.go](../backend/modes.go).
 
 ## Phạm vi
 
@@ -197,7 +197,7 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 - Trả lời đúng ngay lập tức được trọn điểm, đúng ở giây cuối được một nửa, sai được 0. Tốc độ được tính nhiều nhất nửa số điểm: hai câu đúng ở giây cuối mới bằng một câu đúng tức thì. Công thức này là đề xuất, chưa được bạn xác nhận.
 - Tổng vẫn quy về `total_points`. Giao diện điền sẵn 1.000 cho đấu trường. Ví dụ 20 câu bằng điểm, mỗi câu 30 giây: một câu đúng ở giây thứ 6 được 45 trên 50 điểm.
 - Server đo thời gian, từ lúc gửi câu (`opened_at`) tới lúc chốt. Tải lại trang không tính lại giờ. Hết giờ mà chưa chốt thì câu được 0 điểm.
-- Bảng xếp hạng xếp theo điểm, bằng điểm thì ai làm nhanh hơn, rồi ai nộp trước. Chỉ gồm người đã nộp, chỉ hiện tên, điểm và thời gian. Lecturer và người đã nộp xem được.
+- Bảng xếp hạng xếp theo điểm, bằng điểm thì ai làm nhanh hơn, rồi ai nộp trước. Thời gian là tổng thời gian trả lời, không tính lúc đọc lời giải. Chỉ gồm người đã nộp, chỉ hiện tên, điểm và thời gian. Lecturer và người đã nộp xem được.
 
 ### Thông tin và quy tắc
 
