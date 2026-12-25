@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flipSign, isNumber, missing } from "./answer";
+import { flipSign, isNumber, isRightNumber, missing } from "./answer";
 import { clock, duration, plainCode, points } from "./format";
 import { addHighlight } from "./highlight";
 import { choiceGrid, columnChoices, groupLabel, sheetRows, splitPages } from "./layout";
@@ -76,4 +76,28 @@ it("tells what an answer still lacks", () => {
   const numeric = { type: "numeric", content: {} } as const;
   expect(missing(numeric, { text: "4," })).toBe("Câu trả lời chưa phải là số");
   expect(missing(numeric, { text: "4,5" })).toBe("");
+});
+
+it("marks a tried number like the server does", () => {
+  const free = (decimals: number | null = null) => ({ exact: false, decimals });
+  const exact = (decimals: number) => ({ exact: true, decimals });
+  for (const [content, key, text, right] of [
+    [free(), "4.0", "4", true],
+    [free(), "4", "4,00", true],
+    [free(), "4", "4.1", false],
+    [free(), "0", "-0", true],
+    [free(), "-2,5", "−2.5", true],
+    [free(), "-2.5", "2.5", false],
+    [free(2), "2.4565", "2,457", true],
+    [free(2), "2.4565", "2.45", false],
+    [exact(3), "4", "4,000", true],
+    [exact(3), "4", "4", false],
+    [exact(3), "2.4565", "2.457", true],
+    [exact(3), "2.4565", "2.4565", false],
+    [exact(2), "1.005", "1.01", true],
+    [exact(2), "-1.005", "-1.01", true],
+    [exact(1), "9.96", "10.0", true],
+    [exact(0), "7", "7.0", false],
+  ] as const)
+    expect(isRightNumber(content, key, text), `${key} ${text}`).toBe(right);
 });

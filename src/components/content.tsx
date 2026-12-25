@@ -1,5 +1,5 @@
 import "katex/contrib/mhchem";
-import Markdown, { type Components } from "react-markdown";
+import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
@@ -56,6 +56,8 @@ export function Content({
           [rehypeKatex, { errorColor: "var(--destructive)" }],
           keepPunctuation,
         ]}
+        // Ảnh chưa tải lên ở trang nhập câu hỏi.
+        urlTransform={(url, key) => (key === "src" && url.startsWith("blob:") ? url : defaultUrlTransform(url))}
         components={isInline ? inline : block}
       >
         {text}

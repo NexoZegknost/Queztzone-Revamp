@@ -85,11 +85,6 @@ export type ListedAttempt = {
 };
 export type Joinkey = { code: string; usedAt: string | null; usedBy: string | null };
 
-export const QUESTION_TYPE: Record<QuestionType, string> = {
-  multiple_choice: "Trắc nghiệm",
-  true_false: "Đúng sai",
-  numeric: "Trả lời ngắn",
-};
 export const ACCESS = { private: "Riêng tư", restricted: "Hạn chế", public: "Công khai" };
 export const INFO_FIELDS = [
   ["owner", "Người tạo"],

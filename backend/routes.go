@@ -53,6 +53,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("GET /api/banks/{bank}/questions", api(s.listQuestions))
 	mux.HandleFunc("POST /api/banks/{bank}/questions", api(s.createQuestion))
 	mux.HandleFunc("PATCH /api/banks/{bank}/questions", api(s.updateQuestions))
+	mux.HandleFunc("POST /api/banks/{bank}/import", api(s.importQuestions))
 	mux.HandleFunc("GET /api/questions/{number}", api(s.getQuestion))
 	mux.HandleFunc("PUT /api/questions/{number}", api(s.updateQuestion))
 	mux.HandleFunc("DELETE /api/questions/{number}", api(s.deleteQuestion))
@@ -125,8 +126,11 @@ var (
 func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		limit := int64(256 << 10)
-		if r.Pattern == "POST /api/images" {
+		switch r.Pattern {
+		case "POST /api/images":
 			limit = maxImageBytes
+		case "POST /api/banks/{bank}/import":
+			limit = maxImportBytes
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		status := http.StatusOK

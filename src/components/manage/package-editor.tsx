@@ -10,8 +10,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
 import { api, errorText, type QuestionType } from "@/lib/api";
-import { LEVELS, type Bank } from "@/lib/bank";
-import { QUESTION_TYPE, type Package, type Part, type Tried } from "@/lib/manage";
+import { LEVELS, TYPE, type Bank } from "@/lib/bank";
+import type { Package, Part, Tried } from "@/lib/manage";
 import { cn } from "@/lib/utils";
 import { card, Cards, NumberField, SaveBar, textLink, useUnsaved } from "./fields";
 
@@ -300,7 +300,7 @@ function PartFields({
                 onChange={(e) => onChange({ type: (e.target.value || null) as QuestionType | null })}
               >
                 <option value="">Mọi dạng</option>
-                {Object.entries(QUESTION_TYPE).map(([id, name]) => (
+                {Object.entries(TYPE).map(([id, name]) => (
                   <option key={id} value={id}>
                     {name}
                   </option>
