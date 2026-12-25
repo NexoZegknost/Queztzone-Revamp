@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Content } from "@/components/content";
 import { Button } from "@/components/ui/button";
 import { api, errorText } from "@/lib/api";
-import { copyQuestion, missingParts, type BankQuestion, type Saved, type Suggestion } from "@/lib/bank";
+import { copyQuestion, missingParts, optionsOf, type BankQuestion, type Saved, type Suggestion } from "@/lib/bank";
 import { letter } from "@/lib/layout";
 
 /** Nút gọi AI, kèm lý do chưa bấm được và lỗi. */
@@ -26,7 +26,7 @@ function Ask<T>({
   // Lời giải không được gửi đi, nên lỗi trong lời giải không chặn nút.
   const question: BankQuestion = { ...value, explanation: "", status: "draft" };
   const missing = missingParts(question);
-  const hasImage = [value.group?.prompt, value.prompt, ...value.content.options.map((o) => o.text)].some((t) =>
+  const hasImage = [value.group?.prompt, value.prompt, ...optionsOf(value).map((o) => o.text)].some((t) =>
     t?.includes("!["),
   );
 
@@ -134,7 +134,7 @@ function SimilarQuestion({ bankId, question, like }: { bankId: string; question:
     setBusy(true);
     setError("");
     try {
-      const body = copyQuestion({ ...like, ...question });
+      const body = copyQuestion({ ...like, ...question, type: "multiple_choice" });
       setAdded((await api<Saved>(`/banks/${bankId}/questions`, { method: "POST", body })).number);
     } catch (error) {
       setError(errorText(error));

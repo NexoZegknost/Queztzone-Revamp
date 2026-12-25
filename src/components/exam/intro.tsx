@@ -12,7 +12,7 @@ import { api, errorCode, errorText, type Exam, examPath, type Me } from "@/lib/a
 import { dateTime, duration, modeNames } from "@/lib/format";
 import { forgetAttempt, rememberUnfinished } from "@/lib/storage";
 import { googleUrl } from "@/lib/sign-in";
-import { typeNames } from "@/lib/answer";
+import { TYPE } from "@/lib/answer";
 import { Rules } from "./rules";
 
 type Fields = "name" | "safekey" | "joinkey";
@@ -169,7 +169,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
       <h1 className="mb-1 text-[28px] font-bold text-balance">{exam.title}</h1>
       <p className="mb-5 text-muted-foreground">
         {exam.mode !== "exam" && <b className="font-semibold text-foreground">{modeNames[exam.mode]}. </b>}
-        {exam.questionCount} câu{exam.questionTypes.length === 1 && ` ${typeNames[exam.questionTypes[0]]}`},{" "}
+        {exam.questionCount} câu{exam.questionTypes.length === 1 && ` ${TYPE[exam.questionTypes[0]].toLowerCase()}`},{" "}
         {exam.questionSeconds
           ? `${exam.questionSeconds} giây mỗi câu`
           : exam.timeLimitMinutes

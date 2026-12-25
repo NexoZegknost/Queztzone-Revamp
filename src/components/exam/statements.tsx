@@ -34,6 +34,7 @@ export function Statements({
       {statements.map(({ id, text }, i) => (
         <div
           key={id}
+          data-source={id}
           role="group"
           aria-labelledby={`${name}-${id}`}
           className={cn(

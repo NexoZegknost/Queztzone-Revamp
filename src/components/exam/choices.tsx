@@ -78,6 +78,7 @@ export const Choices = memo(function Choices({
         return (
           <label
             key={option.id}
+            data-source={option.id}
             style={{ gridColumn: `span ${span(i)}` }}
             className={cn(
               "relative flex items-center",

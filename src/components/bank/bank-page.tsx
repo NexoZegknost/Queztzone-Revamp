@@ -64,6 +64,9 @@ export function BankPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px]/tight font-extrabold">Ngân hàng câu hỏi</h1>
         <div className="flex flex-wrap gap-2.5">
+          <Link href={`/ngan-hang/nhap?bank=${bank.id}`} className={buttonVariants({ variant: "secondary" })}>
+            Nhập nhiều câu
+          </Link>
           <Link href={`/ngan-hang/cau-moi?bank=${bank.id}&as=new-group`} className={buttonVariants({ variant: "secondary" })}>
             Thêm nhóm câu
           </Link>
@@ -358,8 +361,11 @@ function Questions({ bank }: { bank: Bank }) {
                         >
                           <Excerpt text={q.prompt} empty="Chưa có đề bài" />
                         </Link>
-                        <p className="text-sm text-muted-foreground md:hidden">
-                          {[chapter, q.level ? `Mức độ ${q.level}` : "Chưa có mức độ", STATUS[q.status]].join(" · ")}
+                        <p className="text-sm text-muted-foreground">
+                          {TYPE[q.type]}
+                          <span className="md:hidden">
+                            {["", chapter, q.level ? `Mức độ ${q.level}` : "Chưa có mức độ", STATUS[q.status]].join(" · ")}
+                          </span>
                         </p>
                       </td>
                       <td className="pt-4! wrap-anywhere max-md:hidden">{chapter}</td>

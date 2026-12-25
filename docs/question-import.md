@@ -1,6 +1,6 @@
 # Thiết kế nhập nhiều câu hỏi
 
-Trạng thái: chờ duyệt. Bản mẫu, đọc được file thật: <https://claude.ai/artifact/MD7khqrZjYq5MstGshZavx>
+Trạng thái: đã dựng ở trang `/ngan-hang/nhap`, bộ đọc nằm trong `src/lib/import`, phần server ở `backend/import.go`. Bản mẫu ban đầu: <https://claude.ai/artifact/MD7khqrZjYq5MstGshZavx>
 
 Lecturer tạo nhiều câu một lượt trong một ngân hàng, từ bảng tính hoặc từ văn bản có thẻ. Loại câu và dữ liệu lưu theo `docs/data-model.md`, giao diện theo `docs/ui-design.md`, quy tắc câu hỏi theo `docs/question-editor-design.md`.
 
@@ -142,7 +142,7 @@ Thẻ đứng đầu dòng. Dấu `*` sau chữ cái là đáp án đúng, hoặ
 2. Đường dẫn `assets/...` trong nội dung được thay bằng `/images/<id>`.
 3. Gửi mọi câu trong một request `POST /banks/{id}/import`. Server ghi trong một transaction: hoặc được hết, hoặc không câu nào.
 
-Cũng đường dẫn đó với `dryRun: true` được gọi ngay sau khi đọc file và khi nội dung đổi: server kiểm tra như thật, trả về lỗi, câu trùng và chương mới, rồi không ghi gì. Khi `dryRun`, ảnh còn là `assets/...` nên server bỏ qua phần kiểm tra ảnh. So trùng thì bỏ đường dẫn ảnh ra khỏi hai bên, nên hai câu chỉ khác ảnh bị coi là trùng và Lecturer chọn "Vẫn nhập".
+Cũng đường dẫn đó với `dryRun: true` được gọi ngay sau khi đọc file và khi nội dung đổi: server kiểm tra như thật, trả về lỗi, câu trùng và chương mới, rồi không ghi gì. Khi ghi thật mà gặp câu trùng Lecturer chưa chọn "Vẫn nhập" thì server cũng không ghi gì, nên mất mạng rồi bấm lại không tạo câu hai lần. Khi `dryRun`, ảnh còn là `assets/...` nên server bỏ qua phần kiểm tra ảnh. So trùng thì bỏ đường dẫn ảnh ra khỏi hai bên, nên hai câu chỉ khác ảnh bị coi là trùng và Lecturer chọn "Vẫn nhập".
 
 Ảnh đã tải mà nhập không thành thì thành ảnh thừa, lệnh dọn ảnh trong thiết kế dữ liệu sẽ xóa. Không cần bảng mới.
 
@@ -174,7 +174,7 @@ Server coi JSON gửi lên là không đáng tin, vì ai cũng gọi được đ
 - người gửi phải là Lecturer và là chủ ngân hàng;
 - mỗi câu qua đúng hàm kiểm tra của trang soạn từng câu, không viết hàm thứ hai;
 - ảnh trong nội dung chỉ được là `/images/<id>` và thuộc về người gửi;
-- giới hạn 500 câu và 4 MB, `id` của phương án do server tạo.
+- giới hạn 500 câu và 4 MB, `id` của phương án do trình duyệt tạo ngẫu nhiên như trang soạn, vì chúng chỉ có nghĩa trong một câu.
 
 ## Khi dựng
 
@@ -192,8 +192,6 @@ Ba chỗ dễ sai, đã gặp khi làm bản mẫu:
 - `read-excel-file` trả ô lỗi như `#NAME?` thành ô trống. Một phương án D bị lỗi sẽ biến mất mà không ai biết. Bản mẫu sửa `t="e"` thành `t="str"` trong XML trước khi đọc.
 - `papaparse` tự đoán dấu phân cách nhầm sang `|` khi ô có bảng Markdown. Phải đoán theo dòng tên cột.
 - Giữ đáp án là chuỗi, không đổi sang số.
-
-Hai file `core.js` (bộ đọc) và `app.js` (giao diện) của bản mẫu dùng tham khảo được. Bộ đọc không đụng tới giao diện, nên chuyển sang TypeScript và viết test riêng được.
 
 ## Phương án đã cân nhắc
 
@@ -216,5 +214,5 @@ Các mức giới hạn ở trên; chọn sẵn "Dùng ngay"; câu trùng bị b
 
 - Ba file mẫu đọc được, không lỗi, đủ 7, 7 và 9 câu. File .xlsx lưu lại bằng LibreOffice và file CSV dùng dấu `;` cho cùng kết quả.
 - Các lỗi: ô ngày tháng, ô `#NAME?`, đáp án ngoài phương án, thiếu ý, thiếu cột, CSV không phải UTF-8, zip hỏng, zip có mật khẩu, zip có hai bảng tính, zip khai quá 200 MB, zip khai gian dung lượng, tên file `../`.
-- Bản mẫu trong Chromium, khung rộng 1280 px và 360 px, nền sáng và tối: chọn file, lọc, sửa câu lỗi, nhập, chèn thẻ, HTML và ảnh ngoài trong nội dung.
-- Chưa thử với file lưu từ Excel thật, điện thoại thật, Safari hay Firefox. Phần gửi lên server trong bản mẫu chỉ là mô phỏng.
+- Trang thật trong Chromium với server Go và Postgres, khung rộng 1280 px và 360 px, nền sáng và tối: nhập file mẫu, sửa câu lỗi, câu trùng, mất mạng ngay sau khi server đã ghi, soạn văn bản có ảnh, HTML trong nội dung, và 500 câu một lượt.
+- Chưa thử với file lưu từ Excel thật, điện thoại thật, Safari hay Firefox.
