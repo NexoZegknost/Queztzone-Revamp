@@ -70,7 +70,7 @@ const examSQL = `
 select e.code, e.title, e.mode, u.name, parts.question_count,
        e.time_limit_minutes, e.opens_at, e.closes_at,
        not e.allow_guests or parts.has_split, e.safekey is not null, e.require_joinkey,
-       case when now() < e.opens_at then 'not_open' when now() >= e.closes_at then 'closed' else 'open' end,
+       ` + examStateSQL + `,
        e.description, e.rules, e.info_fields, e.max_attempts, e.display, e.questions_per_page, e.question_seconds,
        e.total_points::float8, e.penalize_wrong, e.penalty_rate::float8, parts.has_multiple,
        array(select distinct unnest(string_to_array(parts.types, ',')) order by 1), e.true_false_scale,
@@ -163,6 +163,13 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 		exam.AttemptsUsed = &used
+		if exam.NeedsJoinkey {
+			skips, err := skipsJoinkey(r.Context(), s.db, exam.id, u.ID)
+			if err != nil {
+				return nil, err
+			}
+			exam.NeedsJoinkey = !skips
+		}
 	case !errors.Is(err, errNotSignedIn):
 		return nil, err
 	}
@@ -193,13 +200,14 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 var (
 	examCodePattern  = regexp.MustCompile(`^(EX|PR|CT)([A-HJ-NP-Z2-9]{12})$`)
 	fullCodePattern  = regexp.MustCompile(`^[A-Z]{2}-[A-Z0-9]{12}$`)
+	classCodePattern = regexp.MustCompile(`^LH-?([A-HJ-NP-Z2-9]{8})$`)
 	shortCodePattern = regexp.MustCompile(`^[A-Z0-9]{8}$`)
 )
 
-// cleanCode ignores case, spaces and dashes, and puts the dash of a test code back.
+// cleanCode ignores case, spaces and dashes, and puts the dash of a test or class code back.
 func cleanCode(code string) string {
 	code = strings.ToUpper(strings.ReplaceAll(strings.Join(strings.Fields(code), ""), "-", ""))
-	return examCodePattern.ReplaceAllString(code, "$1-$2")
+	return classCodePattern.ReplaceAllString(examCodePattern.ReplaceAllString(code, "$1-$2"), "LH-$1")
 }
 
 func examCode(r *http.Request) string { return cleanCode(r.PathValue("code")) }
@@ -211,6 +219,9 @@ func (s *server) enterCode(w http.ResponseWriter, r *http.Request) (any, error) 
 	}
 	ctx, code := r.Context(), cleanCode(body.Code)
 	var kind, exam string
+	if classCodePattern.MatchString(code) { // the page of the class says whether the code is right
+		return map[string]string{"kind": "class", "classCode": code}, nil
+	}
 	if !shortCodePattern.MatchString(code) {
 		found, err := findExam(ctx, s.db, code)
 		if err != nil {

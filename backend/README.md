@@ -19,7 +19,7 @@ Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở
 - `migrate` chạy các file mới trong `migrations/`. Chạy lại sau mỗi lần kéo bản mới về. Không sửa file đã gộp vào `main`, muốn đổi bảng thì thêm file có số kế tiếp.
 - `seed` thêm năm bài mẫu, mã `EX-MAUTHU234567`, `EX-MAUBAD234567` (đủ ba dạng câu), `EX-MAUGAY234567` (mã khóa `1234`), `PR-MAULUYEN2345` (luyện tập) và `CT-MAUDAU234567` (đấu trường, phải đăng nhập).
 
-Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài), [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi) và [docs/manage-api.md](../docs/manage-api.md) (gói câu hỏi, bài kiểm tra, lượt làm).
+Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài), [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi), [docs/manage-api.md](../docs/manage-api.md) (gói câu hỏi, bài kiểm tra, lượt làm) và [docs/class-api.md](../docs/class-api.md) (lớp học).
 
 ## Biến môi trường
 

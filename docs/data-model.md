@@ -61,6 +61,11 @@ erDiagram
   attempts ||--o{ attempt_questions : "đề riêng"
   questions ||--o{ attempt_questions : "được bốc"
   attempts ||--o{ feedback : "góp ý"
+  users ||--o{ classes : "dạy"
+  classes ||--o{ class_members : "có học sinh"
+  users ||--o{ class_members : "vào lớp"
+  classes ||--o{ class_exams : "được giao"
+  exams ||--o{ class_exams : "giao cho"
 ```
 
 | Bảng | Mỗi dòng là | Cột chính |
@@ -82,6 +87,7 @@ erDiagram
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, giờ mở, giờ chốt, điểm, đánh dấu |
 | `failed_codes` | một lần nhập sai mã trong ngày gần nhất | địa chỉ IP, lúc nhập |
 | `attempt_starts` | một lượt làm bắt đầu trong ngày gần nhất | địa chỉ IP, lúc bắt đầu |
+| `classes`, `class_members`, `class_exams` | lớp học, một học sinh trong lớp, một bài giao cho lớp ([class-api.md](class-api.md)) | tên, mã lớp, còn nhận học sinh hay không |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
 ## Ngân hàng câu hỏi
@@ -273,7 +279,7 @@ Tổng điểm được phép âm khi điểm trừ nhiều hơn điểm đạt 
 ### Safekey và joinkey
 
 - **Safekey** là một mã chung, Lecturer xem lại và đổi được bất cứ lúc nào.
-- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mỗi mã chỉ dùng cho đúng một lượt làm. Mã thuộc về người đầu tiên bắt đầu làm bài bằng mã đó, dù là tài khoản hay khách. Người khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc. Chính người đó cũng không bắt đầu được lượt thứ hai bằng mã cũ, kể cả khi lượt trước đã bị xóa. Làm tiếp lượt đang dở thì không cần nhập lại mã: Learner dùng tài khoản, khách dùng cookie hoặc mã làm tiếp. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`.
+- **Joinkey** là mã ngẫu nhiên 8 ký tự, bỏ các ký tự dễ nhầm như O và 0. Lecturer tạo hàng loạt rồi phát. Mỗi mã chỉ dùng cho đúng một lượt làm. Mã thuộc về người đầu tiên bắt đầu làm bài bằng mã đó, dù là tài khoản hay khách. Người khác nhập sau bị từ chối, kể cả khi hai người nhập cùng lúc. Chính người đó cũng không bắt đầu được lượt thứ hai bằng mã cũ, kể cả khi lượt trước đã bị xóa. Làm tiếp lượt đang dở thì không cần nhập lại mã: Learner dùng tài khoản, khách dùng cookie hoặc mã làm tiếp. Mỗi mã chỉ thuộc một bài, nên có thể vào bài chỉ bằng mã. Người được mời qua email được cấp mã tự động, xem `docs/email-design.md`. Học sinh của lớp được giao bài làm được một lượt không cần mã, xem `docs/class-api.md`.
 - Cả hai chỉ hỏi khi bắt đầu lượt mới, không hỏi khi làm tiếp. Bật cả hai thì cần cả hai mã.
 - Server giới hạn số lần nhập sai theo địa chỉ IP cho safekey, joinkey và mã làm tiếp của khách, vì đoán trúng mã làm tiếp là mở được bài của người khác. Quá 60 lần sai trong 10 phút thì phải chờ. Mức này rộng vì cả lớp thường chung một IP. Số lần sai đếm trong bảng `failed_codes` để mọi bản chạy của server cùng thấy. Mã bài kiểm tra dài 12 ký tự nên không đoán được, và không bị đếm.
 
@@ -616,7 +622,6 @@ Chỉ một nơi được ghi. Server coi hai thiết bị là dùng cùng lúc 
 | Chọn tay từng câu vào gói | thêm bảng nối gói với câu hỏi và cách bốc `picked` |
 | Gắn nhãn tự do cho câu hỏi | thêm bảng nhãn |
 | Chia sẻ ngân hàng giữa các Lecturer | thêm bảng thành viên ngân hàng |
-| Lớp học, giao bài theo lớp | thêm bảng lớp, thành viên và bài được giao |
 
 Các thay đổi này chỉ thêm bảng hoặc cột, không phải chuyển đổi dữ liệu cũ.
 
