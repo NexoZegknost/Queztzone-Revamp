@@ -60,7 +60,7 @@ export function Statements({
                 className={cn(
                   "outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
                   paper
-                    ? "size-7 rounded-full border border-[#6b6b6b] text-sm font-bold aria-pressed:border-[#141414] aria-pressed:bg-[#141414] aria-pressed:text-white"
+                    ? "size-7 rounded-full border border-[#6b6b6b] pointer-coarse:size-9 text-sm font-bold aria-pressed:border-[#141414] aria-pressed:bg-[#141414] aria-pressed:text-white"
                     : "h-11 flex-1 rounded-lg border bg-card px-4 font-semibold not-disabled:not-aria-pressed:hover:border-input aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:min-w-19",
                 )}
               >

@@ -154,6 +154,18 @@
   color: var(--highlight-foreground);
 }
 
+/* Safari vẽ ô chọn bằng nền xám riêng, lạc màu ở các theme tối. Mũi tên lấy theo màu chữ. */
+.select-arrow {
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
 /* Đề giấy luôn là giấy trắng chữ đen, ở cả hai giao diện. */
 .paper {
   --card: #ffffff;

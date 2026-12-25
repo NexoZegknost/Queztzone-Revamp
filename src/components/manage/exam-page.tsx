@@ -43,6 +43,9 @@ export function ExamPage({ params, searchParams }: Pick<PageProps<"/bai-kiem-tra
   );
 }
 
+/** Trên điện thoại hàng mục dài hơn màn hình, nên cuộn tới mục đang mở. */
+const showTab = (link: HTMLAnchorElement | null) => link?.parentElement?.scrollTo({ left: link.offsetLeft - 48 });
+
 export type TabLinks = (guard?: Pick<Parameters<typeof Link>[0], "onNavigate">) => React.ReactNode;
 
 function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: string }) {
@@ -55,6 +58,7 @@ function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: str
         <Link
           key={value}
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
+          ref={tab === value ? showTab : undefined}
           aria-current={tab === value ? "page" : undefined}
           {...guard}
           className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-1.5 font-medium sm:px-3.5 outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"

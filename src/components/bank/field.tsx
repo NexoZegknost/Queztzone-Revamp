@@ -4,6 +4,7 @@ import { HeadphonesIcon, ImageIcon, SigmaIcon, TableIcon } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { textMathError } from "@/lib/math";
 import { formulaAt, formulasIn, gridFromTabs, splice, tableAt, tableToMarkdown } from "@/lib/question-text";
 import { AudioPanel } from "./audio-panel";
@@ -142,7 +143,11 @@ export function Field({
               openPanel("image", file);
             }
           }}
-          className="field-sizing-content block w-full resize-y bg-transparent px-3.5 py-2.5 outline-none placeholder:text-muted-foreground read-only:text-muted-foreground"
+          className={cn(
+            "field-sizing-content block w-full resize-y bg-transparent px-3.5 py-2.5 outline-none placeholder:text-muted-foreground read-only:text-muted-foreground",
+            // Safari không tính chữ gợi ý vào chiều cao, nên gợi ý hai dòng bị cắt.
+            rows > 1 && "min-h-[calc(2lh+1.25rem)]",
+          )}
         />
         <div className="flex flex-wrap items-center border-t bg-muted px-1">
           {tool("math", "Công thức", SigmaIcon)}
