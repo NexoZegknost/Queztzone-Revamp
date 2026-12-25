@@ -17,6 +17,10 @@ export function examRules(exam: Exam) {
         : "Câu đúng sai: mỗi ý đúng được một phần điểm bằng nhau.") + " Ý bỏ trống không có điểm.",
     has("numeric") &&
       "Câu trả lời ngắn: ghi một số, dùng dấu phẩy hoặc dấu chấm đều được. Câu có yêu cầu làm tròn thì phải ghi đủ số chữ số.",
+    has("fill_blank") &&
+      "Câu điền chỗ trống: mỗi ô đúng được một phần điểm bằng nhau. Phải viết đúng dấu, thừa khoảng trắng thì không sao.",
+    has("matching") && "Câu nối cặp: mỗi cặp đúng được một phần điểm bằng nhau. Có thể có vế bên phải không dùng tới.",
+    has("ordering") && "Câu sắp xếp: mỗi mục nằm đúng vị trí được một phần điểm bằng nhau.",
     exam.totalPoints === null
       ? "Điểm của bài là tổng điểm các câu."
       : `Điểm của bài tính theo thang ${points(exam.totalPoints)}.`,

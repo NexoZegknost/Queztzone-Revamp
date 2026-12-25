@@ -1,5 +1,7 @@
 import { CheckIcon, ContrastIcon, MinusIcon, XIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { Content } from "@/components/content";
+import { cleanBlank, sameText } from "@/lib/answer";
 import type { ResultQuestion } from "@/lib/api";
 import { points } from "@/lib/format";
 import { letter, statementLetter } from "@/lib/layout";
@@ -8,6 +10,23 @@ import { cn } from "@/lib/utils";
 const mine = "mb-2 rounded-lg bg-destructive-muted px-3.5 py-2.5";
 const right = "rounded-lg bg-success-muted px-3.5 py-2.5";
 const word = (value: boolean) => (value ? "Đúng" : "Sai");
+
+/** Một chỗ trống, một cặp hoặc một mục. result: undefined là bỏ trống. */
+function Part({ result, label, children }: { result?: boolean; label: string; children: ReactNode }) {
+  const Icon = result === undefined ? MinusIcon : result ? CheckIcon : XIcon;
+  return (
+    <li
+      className={cn(
+        "flex gap-3 rounded-lg px-3.5 py-2.5",
+        result === undefined ? "bg-secondary" : result ? "bg-success-muted" : "bg-destructive-muted",
+      )}
+    >
+      <b>{label}</b>
+      <div className="min-w-0 flex-1">{children}</div>
+      <Icon role="img" aria-label={result === undefined ? "Bỏ trống" : word(result)} className="mt-1 size-4.5 flex-none" strokeWidth={3} />
+    </li>
+  );
+}
 
 /** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem. */
 export function AnswerReview({ question, who = "Bạn" }: { question: ResultQuestion; who?: string }) {
@@ -67,6 +86,71 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
         <div className={right}>
           Đáp án đúng <b>{question.key.value.replace(".", ",").replace("-", "−")}</b>
         </div>
+      </>
+    );
+  }
+
+  if (question.type === "fill_blank")
+    return (
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        {question.content.blanks.map((id) => {
+          const text = answer?.blanks?.[id]?.trim();
+          const accepted = question.key.blanks[id] ?? [];
+          const { caseSensitive } = question.content;
+          const isRight = !!text && accepted.some((one) => cleanBlank(one, caseSensitive) === cleanBlank(text, caseSensitive));
+          return (
+            <Part key={id} result={text ? isRight : undefined} label={`(${id})`}>
+              {text ? <b className="wrap-anywhere">{text}</b> : "Bỏ trống"}
+              {!isRight && (
+                <p className="wrap-anywhere">
+                  Đáp án <b>{accepted.join(" hoặc ")}</b>
+                </p>
+              )}
+            </Part>
+          );
+        })}
+      </ul>
+    );
+
+  if (question.type === "matching") {
+    const { left, right } = question.content;
+    const show = (id: string) => <Content inline text={right.find((o) => o.id === id)?.text ?? ""} className="font-semibold" />;
+    return (
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        {left.map(({ id, text }, i) => {
+          const chosen = answer?.pairs?.[id];
+          const want = question.key.pairs[id];
+          const isRight = sameText(right, chosen, want);
+          return (
+            <Part key={id} result={chosen ? isRight : undefined} label={`${i + 1}.`}>
+              <Content text={text} />
+              <p>Đã nối với: {chosen ? show(chosen) : "bỏ trống"}</p>
+              {!isRight && <p>Đáp án: {show(want)}</p>}
+            </Part>
+          );
+        })}
+      </ul>
+    );
+  }
+
+  if (question.type === "ordering") {
+    const { items } = question.content;
+    const order = answer?.order ?? [];
+    return (
+      <>
+        <p className="mb-2 font-semibold">Thứ tự đúng</p>
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          {question.key.order.map((id, i) => {
+            const at = order.indexOf(id);
+            const isRight = sameText(items, order[i], id);
+            return (
+              <Part key={id} result={isRight || at >= 0 ? isRight : undefined} label={`${i + 1}.`}>
+                <Content text={items.find((item) => item.id === id)?.text ?? ""} />
+                {!isRight && <p>{at < 0 ? "Chưa xếp" : `Đã xếp ở vị trí ${at + 1}`}</p>}
+              </Part>
+            );
+          })}
+        </ol>
       </>
     );
   }

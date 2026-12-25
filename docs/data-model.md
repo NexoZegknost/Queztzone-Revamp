@@ -385,6 +385,35 @@ type NumericResponse struct {
 	Text string `json:"text"` // đúng những gì học sinh gõ
 }
 
+// Điền chỗ trống (fill_blank), chỗ trống viết là [[1]] đến [[10]] trong đề bài
+type FillBlankContent struct {
+	Blanks        []string `json:"blanks"` // server lấy từ đề bài
+	CaseSensitive bool     `json:"caseSensitive"`
+}
+type FillBlankKey struct {
+	Blanks map[string][]string `json:"blanks"` // các cách viết được chấp nhận
+}
+type FillBlankResponse struct {
+	Blanks map[string]string `json:"blanks"`
+}
+
+// Nối cặp (matching)
+type MatchingContent struct {
+	Left  []Option `json:"left"`
+	Right []Option `json:"right"` // có thể thêm vế gây nhiễu
+}
+type MatchingKey struct { // câu trả lời cũng có dạng này
+	Pairs map[string]string `json:"pairs"` // id vế trái → id vế phải
+}
+
+// Sắp xếp thứ tự (ordering)
+type OrderingContent struct {
+	Items []Option `json:"items"`
+}
+type OrderingKey struct { // câu trả lời cũng có dạng này
+	Order []string `json:"order"`
+}
+
 type Option struct {
 	ID   string `json:"id"` // chuỗi ngẫu nhiên, không phải A, B, C
 	Text string `json:"text"`
@@ -408,14 +437,15 @@ type Option struct {
 - Chữ số 5 được làm tròn lên. Dấu phẩy và dấu chấm đều là dấu thập phân, nên không dùng để ngăn hàng nghìn: `1.000` là một, không phải một nghìn.
 - Tính bằng số thập phân chính xác, không dùng `float64`, vì `float64` làm tròn sai một số trường hợp.
 
-Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dự kiến:
+**Điền chỗ trống:** mỗi chỗ đúng được một phần điểm bằng nhau. Bỏ qua khoảng trắng thừa, cách mã hóa Unicode và cách đặt dấu thanh (`hoà` và `hòa` như nhau). Phải viết đúng dấu. Chữ hoa chỉ tính khi Lecturer bật.
 
-| Dạng | `content` | `answer` |
-|---|---|---|
-| Điền khuyết | số chỗ trống | các đáp án chấp nhận cho từng chỗ |
-| Ghép cặp | hai cột | các cặp đúng |
-| Sắp xếp | các mục đã xáo trộn | thứ tự đúng |
-| Tự luận | (trống) | gợi ý chấm |
+**Nối cặp:** mỗi vế trái nối đúng được một phần điểm bằng nhau. Một vế phải có thể dùng cho nhiều vế trái, và có thể có vế không dùng tới.
+
+**Sắp xếp thứ tự:** mỗi mục nằm đúng vị trí được một phần điểm bằng nhau.
+
+Hai vế phải hoặc hai mục có chữ giống hệt nhau được coi như một. Vế phải và các mục luôn được trộn, kể cả khi bài không trộn đáp án. Ba dạng này không bị trừ điểm khi sai.
+
+Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dạng tự luận (`essay`) đã có trong `check` nhưng chưa làm.
 
 Tự luận cần giáo viên chấm tay. Khi làm dạng này sẽ phải cho phép bài đã nộp nhưng chưa có tổng điểm. Điểm từng câu đã có chỗ lưu.
 

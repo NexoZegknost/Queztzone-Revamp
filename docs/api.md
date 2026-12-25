@@ -131,7 +131,7 @@ type Exam = ExamSummary & {
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
-  questionTypes: ("multiple_choice" | "true_false" | "numeric")[]; // các dạng câu có thể gặp
+  questionTypes: ("multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering")[]; // các dạng câu có thể gặp
   trueFalseScale: "even" | "thpt_2025";
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
@@ -218,12 +218,19 @@ type Question = {
   | { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } }
   | { type: "true_false"; content: { statements: Option[] } }
   | { type: "numeric"; content: { exact?: boolean; decimals?: number } }
+  // Chỗ trống nằm trong prompt, viết là [[1]] đến [[10]]
+  | { type: "fill_blank"; content: { blanks: string[]; caseSensitive?: boolean } }
+  | { type: "matching"; content: { left: Option[]; right: Option[] } } // right có thể nhiều hơn left
+  | { type: "ordering"; content: { items: Option[] } }
 );
 type Option = { id: string; text: string };
 type Answer = {
   selected?: string[]; // trắc nghiệm: id của phương án
   statements?: Record<string, boolean>; // đúng sai: id của ý → lựa chọn, ý bỏ trống thì không có
   text?: string; // trả lời ngắn: đúng những gì học sinh gõ
+  blanks?: Record<string, string>; // điền chỗ trống: số của chỗ trống → chữ đã gõ, tối đa 100 ký tự
+  pairs?: Record<string, string>; // nối cặp: id vế trái → id vế phải
+  order?: string[]; // sắp xếp: id các mục theo thứ tự đã xếp, có thể chưa đủ
 };
 ```
 

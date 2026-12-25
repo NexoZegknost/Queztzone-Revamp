@@ -24,10 +24,13 @@ import {
 } from "@/lib/bank";
 import { cn } from "@/lib/utils";
 import { SimilarQuestions, SuggestExplanation } from "./ai-help";
+import { BlankFields, MakeBlank } from "./blanks";
 import { ChapterSelect, LevelSelect } from "./chapter-select";
 import { EXPLANATION, Field, panelForFormula, PROMPT, SHARED, type OpenPanel } from "./field";
 import { MentionWarning, MultipleChoiceFields } from "./multiple-choice";
+import { MatchingFields } from "./matching";
 import { NumericFields } from "./numeric";
+import { OrderingFields } from "./ordering";
 import { Preview } from "./preview";
 import { TrueFalseFields } from "./true-false";
 
@@ -406,13 +409,31 @@ export function Editor({
                   value={value.prompt}
                   onChange={(prompt) => change({ prompt })}
                   {...field}
+                  tools={
+                    value.type === "fill_blank" && (
+                      <MakeBlank
+                        prompt={value.prompt}
+                        disabled={!!panel}
+                        onMake={(prompt, id, text) => {
+                          change({ prompt });
+                          changeBody({ answer: { blanks: { ...value.answer.blanks, [id]: [text] } } });
+                        }}
+                      />
+                    )
+                  }
                 />
                 {value.type === "multiple_choice" ? (
                   <MultipleChoiceFields value={value} onChange={changeBody} {...field} />
                 ) : value.type === "true_false" ? (
                   <TrueFalseFields value={value} onChange={changeBody} {...field} />
-                ) : (
+                ) : value.type === "numeric" ? (
                   <NumericFields value={value} onChange={changeBody} />
+                ) : value.type === "matching" ? (
+                  <MatchingFields value={value} onChange={changeBody} {...field} />
+                ) : value.type === "ordering" ? (
+                  <OrderingFields value={value} onChange={changeBody} {...field} />
+                ) : (
+                  <BlankFields prompt={value.prompt} value={value} onChange={changeBody} />
                 )}
                 <Field
                   id={EXPLANATION}
@@ -423,7 +444,7 @@ export function Editor({
                   onChange={(explanation) => change({ explanation })}
                   {...field}
                   warning={
-                    value.type !== "numeric" && (
+                    (value.type === "multiple_choice" || value.type === "true_false") && (
                       <MentionWarning
                         text={value.explanation}
                         fixedOrder={value.content.fixedOrder}

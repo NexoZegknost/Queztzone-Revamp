@@ -101,6 +101,7 @@ export function AnswerSheet({
   const choices = questions.filter((q) => q.type === "multiple_choice");
   const trueFalse = questions.filter((q) => q.type === "true_false");
   const numeric = questions.filter((q) => q.type === "numeric");
+  const others = questions.filter((q) => !["multiple_choice", "true_false", "numeric"].includes(q.type));
   const mixed = choices.length < questions.length;
   const rows = sheetRows(choices.length);
   const done = questions.filter((q) => isDone(q, entries[q.position])).length;
@@ -228,6 +229,13 @@ export function AnswerSheet({
           </div>
         );
       })}
+      {others.length > 0 && <h3 className={heading}>Làm trong đề</h3>}
+      {others.map((question) => (
+        <div key={question.position} className={cn(line, "text-sm")}>
+          {jump(question)}
+          {missing(question, entries[question.position].answer) || "Đã làm"}
+        </div>
+      ))}
     </div>
   );
 }

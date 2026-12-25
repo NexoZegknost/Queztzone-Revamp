@@ -1,9 +1,11 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { Content } from "@/components/content";
+import { Content, readBlank } from "@/components/content";
 import { Choices } from "@/components/exam/choices";
+import { Matching } from "@/components/exam/matching";
 import { NumberField } from "@/components/exam/number-field";
+import { Ordering } from "@/components/exam/ordering";
 import { Statements } from "@/components/exam/statements";
 import { isNumber, isRightNumber } from "@/lib/answer";
 import type { BankQuestion, Numeric } from "@/lib/bank";
@@ -66,7 +68,11 @@ export function Preview({ value, onFormula }: { value: BankQuestion; onFormula: 
         </div>
       )}
       <div id="xem-de" data-source={PROMPT}>
-        <Content text={prompt || "Đề bài hiện ở đây."} className="text-xl font-semibold sm:text-[22px]/8" />
+        <Content
+          text={prompt || "Đề bài hiện ở đây."}
+          blank={value.type === "fill_blank" ? readBlank : undefined}
+          className="text-xl font-semibold sm:text-[22px]/8"
+        />
       </div>
       {value.type === "multiple_choice" ? (
         <>
@@ -75,9 +81,13 @@ export function Preview({ value, onFormula }: { value: BankQuestion; onFormula: 
         </>
       ) : value.type === "true_false" ? (
         <Statements statements={value.content.statements} chosen={{}} onChange={() => {}} {...shown} />
-      ) : (
+      ) : value.type === "numeric" ? (
         <TryNumber {...value} />
-      )}
+      ) : value.type === "matching" ? (
+        <Matching content={value.content} pairs={{}} onChange={() => {}} {...shown} />
+      ) : value.type === "ordering" ? (
+        <Ordering items={value.content.items} order={NONE} onChange={() => {}} {...shown} />
+      ) : null}
       {explanation.trim() && (
         <div data-source={EXPLANATION} className="rounded-[14px] bg-accent p-4">
           <h3 className="mb-1 font-semibold">Giải thích</h3>
