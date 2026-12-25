@@ -55,7 +55,7 @@ export function Attempts({ id, exam }: { id: string; exam: OwnExam }) {
   }, [id, query, pages, version]);
 
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!list) return <p className="text-muted-foreground">Đang tải lượt làm…</p>;
+  if (!list) return <p className="loading text-muted-foreground">Đang tải lượt làm…</p>;
 
   async function remove(a: ListedAttempt) {
     if (!confirm(`Xóa lượt làm của ${a.learnerName}? Bài làm và điểm mất hẳn.`)) return;

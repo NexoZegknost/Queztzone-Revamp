@@ -22,7 +22,7 @@ export function PackagesPage() {
         }}
       />
     );
-  if (!packages.data || !banks.data) return <p className="text-muted-foreground">Đang tải gói câu hỏi…</p>;
+  if (!packages.data || !banks.data) return <p className="loading text-muted-foreground">Đang tải gói câu hỏi…</p>;
   const list = packages.data.packages;
 
   return (

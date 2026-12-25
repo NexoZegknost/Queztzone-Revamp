@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { HideWhenTeaching, MobileNav, SiteNav } from "@/components/site-nav";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SettingsMenu } from "@/components/settings-menu";
 import { Input } from "@/components/ui/input";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
@@ -16,14 +16,14 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Link
           href="/"
-          className="flex min-h-11 items-center gap-2.5 rounded-lg text-[19px] font-extrabold outline-ring focus-visible:outline-2"
+          className="logo flex min-h-11 items-center gap-2.5 rounded-lg text-[19px] font-extrabold outline-ring focus-visible:outline-2"
         >
           <svg aria-hidden width="30" height="30" viewBox="0 0 30 30">
-            <rect width="30" height="30" rx="9" fill="#5257f5" />
+            <rect width="30" height="30" rx="9" fill="var(--primary)" />
             <path
               d="M8 15.5l5 5 9.5-11"
               fill="none"
-              stroke="#ffffff"
+              stroke="var(--primary-foreground)"
               strokeWidth="3.4"
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -49,7 +49,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
           </HideWhenTeaching>
         </Suspense>
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
-          <ThemeToggle />
+          <SettingsMenu />
           <Suspense>
             <AccountMenu />
           </Suspense>

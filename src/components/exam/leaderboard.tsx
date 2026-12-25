@@ -21,7 +21,7 @@ export function Leaderboard({ code }: { code: string }) {
       {error ? (
         <p role="alert">{errorText(error)}</p>
       ) : !data ? (
-        <p className="text-muted-foreground">Đang tải bảng xếp hạng…</p>
+        <p className="loading text-muted-foreground">Đang tải bảng xếp hạng…</p>
       ) : !data.total ? (
         <p className="text-muted-foreground">Chưa có ai làm xong.</p>
       ) : (
