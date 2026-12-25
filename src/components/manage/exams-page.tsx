@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { card } from "./fields";
 import { Share } from "./share";
 
-const STATUSES = ["Đang mở", "Sắp mở", "Đã đóng", "Riêng tư"];
+const STATUSES = ["Đang mở", "Sắp mở", "Đã đóng", "Riêng tư", "Bị ẩn"];
 
 export function ExamsPage() {
   const { data, error, reload } = useApi<{ exams: ListedExam[] }>("/manage/exams");

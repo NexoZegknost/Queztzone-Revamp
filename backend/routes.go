@@ -120,6 +120,12 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("DELETE /api/manage/classes/{class}/exams/{exam}", api(s.unassignExam))
 	mux.HandleFunc("DELETE /api/manage/classes/{class}/members/{member}", api(s.removeMember))
 
+	mux.HandleFunc("GET /api/admin/users", api(s.listUsers))
+	mux.HandleFunc("PUT /api/admin/users/{user}/lecturer", api(s.setLecturer))
+	mux.HandleFunc("GET /api/admin/exams", api(s.listReviewedExams))
+	mux.HandleFunc("GET /api/admin/exams/{exam}", api(s.reviewExam))
+	mux.HandleFunc("PUT /api/admin/exams/{exam}", api(s.hideExam))
+
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
 		return nil, err
