@@ -152,11 +152,13 @@ Khi `inUseElsewhere` là `true`, gọi `open` sẽ bị tính là vi phạm hai 
 
 ### `POST /api/codes`
 
-Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
+Cho ô nhập mã ở trang chủ. Nhận mã bài kiểm tra, mã lớp, mã làm tiếp hoặc mã làm bài, viết kiểu nào cũng được.
 
 ```ts
 type Request = { code: string };
-type Response = { kind: "exam" | "resume" | "joinkey"; examCode: string };
+type Response =
+  | { kind: "exam" | "resume" | "joinkey"; examCode: string }
+  | { kind: "class"; classCode: string }; // mở trang /lop/{classCode}
 ```
 
 - `resume`: cookie của lượt làm đã được đặt, mở thẳng trang làm bài.
@@ -333,6 +335,26 @@ type PastAttempt = {
 ```
 
 Mở danh sách thì các lượt đã hết giờ mà chưa nộp được nộp và chấm luôn.
+
+## Tiến bộ
+
+`GET /api/me/progress` cần đăng nhập, trả về `Progress` của tài khoản. Điểm chưa công bố không có trong `attempts`. `skills` chỉ tính từ các bài đã công bố đáp án, vì chương chỉ có một câu sẽ làm lộ câu đó đúng hay sai.
+
+```ts
+type Progress = {
+  submitted: number; // số lượt đã nộp, kể cả lượt chưa công bố điểm, không kể lượt luyện lại câu sai
+  seconds: number; // tổng thời gian làm, kể cả luyện lại
+  attempts: { id: string; title: string; mode: string; submittedAt: string; score: number; maxScore: number }[]; // 100 lượt gần nhất, cũ trước
+  skills: { // lần trả lời gần nhất của mỗi câu, gộp theo chương, mức độ và dạng câu
+    bank: string;
+    chapter: string | null;
+    level: number | null;
+    type: string;
+    count: number;
+    credit: number; // phần làm đúng trung bình, từ 0 đến 1
+  }[];
+};
+```
 
 ## Luyện tập và đấu trường
 

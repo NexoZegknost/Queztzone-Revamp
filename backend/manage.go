@@ -368,30 +368,35 @@ func readOffset(r *http.Request) (int, error) {
 	return offset, nil
 }
 
-func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, error) {
+// ownExam returns the id in the path, or errExamNotFound if the Lecturer does not own the exam.
+func (s *server) ownExam(r *http.Request) (id string, err error) {
 	owner, err := s.lecturer(r)
+	if err != nil {
+		return "", err
+	}
+	if id = r.PathValue("exam"); !uuidPattern.MatchString(id) {
+		return "", errExamNotFound
+	}
+	err = s.db.QueryRow(r.Context(), `select id::text from public.exams where id = $1::uuid and owner_id = $2::uuid`,
+		id, owner.ID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = errExamNotFound
+	}
+	return id, err
+}
+
+func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id, err := s.ownExam(r)
 	if err != nil {
 		return nil, err
 	}
-	ctx, id, search := r.Context(), r.PathValue("exam"), strings.TrimSpace(r.URL.Query().Get("q"))
-	if !uuidPattern.MatchString(id) {
-		return nil, errExamNotFound
-	}
+	ctx, search := r.Context(), strings.TrimSpace(r.URL.Query().Get("q"))
 	offset, err := readOffset(r)
 	if err != nil {
 		return nil, err
 	}
 	if !utf8.ValidString(search) || strings.ContainsRune(search, 0) {
 		return nil, errInvalidRequest
-	}
-	var owned bool
-	err = s.db.QueryRow(ctx, `select exists (select 1 from public.exams where id = $1::uuid and owner_id = $2::uuid)`,
-		id, owner.ID).Scan(&owned)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return nil, errExamNotFound
 	}
 	if err := s.submitExpired(ctx, "a.exam_id = $1::uuid", id); err != nil {
 		return nil, err

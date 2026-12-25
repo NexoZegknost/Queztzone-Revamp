@@ -37,26 +37,14 @@ type listedEssay struct {
 
 // listEssays returns the submitted essays that wait for a score, or the scored ones, with the same question together.
 func (s *server) listEssays(_ http.ResponseWriter, r *http.Request) (any, error) {
-	owner, err := s.lecturer(r)
+	id, err := s.ownExam(r)
 	if err != nil {
 		return nil, err
 	}
-	ctx, id := r.Context(), r.PathValue("exam")
-	if !uuidPattern.MatchString(id) {
-		return nil, errExamNotFound
-	}
+	ctx := r.Context()
 	offset, err := readOffset(r)
 	if err != nil {
 		return nil, err
-	}
-	var owned bool
-	err = s.db.QueryRow(ctx, `select exists (select 1 from public.exams where id = $1::uuid and owner_id = $2::uuid)`,
-		id, owner.ID).Scan(&owned)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return nil, errExamNotFound
 	}
 	if err := s.submitExpired(ctx, "a.exam_id = $1::uuid", id); err != nil {
 		return nil, err
