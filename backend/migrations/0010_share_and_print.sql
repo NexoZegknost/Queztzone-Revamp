@@ -18,3 +18,6 @@ create table public.printed_papers (
   unique (exam_id, number)
 );
 alter table public.printed_papers enable row level security;
+
+-- Chỉ tăng: xóa một bộ đề in rồi thì mã đề của nó cũng không dùng lại, vì tờ đề có thể đã phát.
+alter table public.exams add column print_count integer not null default 0;

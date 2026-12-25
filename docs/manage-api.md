@@ -128,7 +128,7 @@ Nhân đôi một bài: gửi lại kết quả của `GET /api/manage/exams/{id
 | `GET /api/manage/prints/{id}` | | `PrintedPaper` trong `src/lib/print.ts`, có đáp án |
 | `DELETE /api/manage/prints/{id}` | | `{}` |
 
-Mỗi bộ bốc câu một lần theo gói, rồi trộn thành các mã đề có cùng câu hỏi. Câu chỉ đổi chỗ trong phần của nó trong gói, và nhóm câu luôn đi liền theo thứ tự. Mã đề là số thứ tự của bộ và hai chữ số: 101, 102, rồi 201. Điểm mỗi câu đã quy về thang điểm của bài.
+Mỗi bộ bốc câu một lần theo gói, rồi trộn thành các mã đề có cùng câu hỏi. Câu chỉ đổi chỗ trong phần của nó trong gói, và nhóm câu luôn đi liền theo thứ tự. Mã đề là số thứ tự của bộ và hai chữ số: 101, 102, rồi 201. Xóa một bộ rồi thì số thứ tự của nó không dùng lại. Điểm mỗi câu đã quy về thang điểm của bài.
 
 Bộ đề chép nguyên câu hỏi và đáp án lúc tạo, nên sửa câu trong ngân hàng không làm đáp án lệch với tờ đề đã phát. Tạo đề in không tính là một lượt làm, và phần bốc "chia ra" không trừ các câu đã in.
 

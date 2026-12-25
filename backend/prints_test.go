@@ -105,6 +105,11 @@ func TestPrints(t *testing.T) {
 	}
 	b.call("DELETE", "/api/manage/prints/"+made.ID, "", 200, nil)
 	b.fail("GET", "/api/manage/prints/"+made.ID, "", errPrintNotFound)
+	b.call("POST", path, `{"versions":1}`, 200, &made)
+	b.call("GET", "/api/manage/prints/"+made.ID, "", 200, &paper)
+	if code := paper.Versions[0].Code; code != "301" {
+		t.Errorf("code %s after deleting set 2, want 301", code)
+	}
 
 	b.call("PUT", "/api/packages/"+pkg.ID, `{"title":"In","parts":[{"draw":"split","drawCount":99,"points":1}]}`, 200, nil)
 	b.fail("POST", path, `{"versions":1}`, errCannotPrint)

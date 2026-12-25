@@ -144,8 +144,8 @@ func (s *server) createPrint(_ http.ResponseWriter, r *http.Request) (any, error
 			return err
 		}
 		var count, number int
-		err = tx.QueryRow(ctx, `select count(*), coalesce(max(number), 0) + 1 from public.printed_papers
-			where exam_id = $1::uuid`, examID).Scan(&count, &number)
+		err = tx.QueryRow(ctx, `update public.exams set print_count = print_count + 1 where id = $1::uuid
+			returning print_count, (select count(*) from public.printed_papers where exam_id = exams.id)`, examID).Scan(&number, &count)
 		if err != nil {
 			return err
 		}
