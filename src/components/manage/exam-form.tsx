@@ -542,59 +542,74 @@ export function ExamForm({
           </label>
           <Toggle
             label="Cần mã làm bài riêng cho mỗi lần làm"
-            hint="Lưu xong, tạo mã ở mục Mã làm bài rồi phát cho từng người. Mỗi mã dùng một lần."
+            hint="Lưu xong, tạo mã ở mục Mã làm bài rồi phát cho từng người. Mỗi mã dùng một lần. Thư mời tự kèm mã."
             checked={s.requireJoinkey}
             onChange={(requireJoinkey) => change({ requireJoinkey })}
           />
         </Collapsible>
 
-        {s.mode === "exam" && (
         <Collapsible
           title="Sau khi nộp"
-          summary={`${s.showScore === "after_submit" ? "Có điểm ngay" : "Ẩn điểm tới khi bài đóng"}, ${
-            { after_submit: "xem đáp án ngay", after_close: "xem đáp án khi bài đóng", never: "không công khai đáp án" }[
-              s.showAnswers
-            ]
-          }`}
+          summary={[
+            s.mode === "exam" &&
+              (s.showScore === "after_submit" ? "Có điểm ngay" : "Ẩn điểm tới khi bài đóng"),
+            s.mode === "exam" &&
+              { after_submit: "xem đáp án ngay", after_close: "xem đáp án khi bài đóng", never: "không công khai đáp án" }[
+                s.showAnswers
+              ],
+            s.emailScores ? "có email báo điểm" : "không gửi email báo điểm",
+          ]
+            .filter(Boolean)
+            .join(", ")
+            .replace(/^./, (c) => c.toUpperCase())}
         >
-          <Cards
-            legend="Công bố điểm"
-            name="score"
-            value={s.showScore}
-            options={[
-              { value: "after_submit", label: "Ngay khi nộp", hint: "Người làm thấy điểm liền" },
-              {
-                value: "after_close",
-                label: "Khi bài đóng",
-                hint: "Ẩn điểm tới lúc đó",
-                off: s.closesAt ? undefined : "Cần đặt giờ đóng trước",
-              },
-            ]}
-            onChange={(showScore) => change({ showScore })}
+          {s.mode === "exam" && (
+            <Cards
+              legend="Công bố điểm"
+              name="score"
+              value={s.showScore}
+              options={[
+                { value: "after_submit", label: "Ngay khi nộp", hint: "Người làm thấy điểm liền" },
+                {
+                  value: "after_close",
+                  label: "Khi bài đóng",
+                  hint: "Ẩn điểm tới lúc đó",
+                  off: s.closesAt ? undefined : "Cần đặt giờ đóng trước",
+                },
+              ]}
+              onChange={(showScore) => change({ showScore })}
+            />
+          )}
+          <Toggle
+            label="Gửi email báo điểm cho Learner"
+            hint="Gửi khi điểm được công bố, cho người làm bài bằng tài khoản. Khách xem điểm trên trang."
+            checked={s.emailScores}
+            onChange={(emailScores) => change({ emailScores })}
           />
-          <Cards
-            legend="Công khai đáp án và lời giải"
-            name="answers"
-            value={s.showAnswers}
-            options={[
-              {
-                value: "after_submit",
-                label: "Ngay khi nộp",
-                hint: "Hợp với bài ôn tập",
-                off: s.showScore === "after_close" ? "Đáp án làm lộ điểm đang ẩn" : undefined,
-              },
-              {
-                value: "after_close",
-                label: "Khi bài đóng",
-                hint: "Người nộp trước không chuyển được đáp án",
-                off: s.closesAt ? undefined : "Cần đặt giờ đóng trước",
-              },
-              { value: "never", label: "Không công khai", hint: "Chỉ giáo viên thấy" },
-            ]}
-            onChange={(showAnswers) => change({ showAnswers })}
-          />
+          {s.mode === "exam" && (
+            <Cards
+              legend="Công khai đáp án và lời giải"
+              name="answers"
+              value={s.showAnswers}
+              options={[
+                {
+                  value: "after_submit",
+                  label: "Ngay khi nộp",
+                  hint: "Hợp với bài ôn tập",
+                  off: s.showScore === "after_close" ? "Đáp án làm lộ điểm đang ẩn" : undefined,
+                },
+                {
+                  value: "after_close",
+                  label: "Khi bài đóng",
+                  hint: "Người nộp trước không chuyển được đáp án",
+                  off: s.closesAt ? undefined : "Cần đặt giờ đóng trước",
+                },
+                { value: "never", label: "Không công khai", hint: "Chỉ giáo viên thấy" },
+              ]}
+              onChange={(showAnswers) => change({ showAnswers })}
+            />
+          )}
         </Collapsible>
-        )}
       </div>
 
       <SaveBar message={message}>

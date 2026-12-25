@@ -30,8 +30,9 @@ const (
 
 type app struct {
 	*testing.T
-	db  *pgxpool.Pool
-	url string
+	db     *pgxpool.Pool
+	url    string
+	outbox *outbox
 }
 
 // newApp runs the server on a new database with the sample data.
@@ -73,13 +74,14 @@ func newAppWithGoogle(t *testing.T, google *googleAuth) app {
 	if err := os.CopyFS(images, os.DirFS("images")); err != nil {
 		t.Fatal(err)
 	}
-	handler, err := routes(db, "http://localhost:3000", imageStore{dir: images}, google, nil)
+	sent := &outbox{}
+	handler, err := routes(db, "http://localhost:3000", imageStore{dir: images}, google, nil, sent.send, "cron")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	return app{t, db, srv.URL}
+	return app{t, db, srv.URL, sent}
 }
 
 func (a app) exec(sql string, args ...any) {

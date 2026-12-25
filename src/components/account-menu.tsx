@@ -49,6 +49,9 @@ export function AccountMenu() {
             Trở thành Lecturer
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem render={<Link href="/settings" />} className="min-h-11 px-2.5 text-base">
+          Cài đặt
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="min-h-11 px-2.5 text-base"
           closeOnClick={false}

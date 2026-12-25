@@ -1,6 +1,6 @@
 # Thiết kế email thông báo
 
-Trạng thái: **chờ duyệt**. Câu lệnh SQL nằm ở [email-design.sql](email-design.sql). Các bảng khác ở `backend/migrations/0001_init.sql` (PR 1), đăng nhập và quyền ở `docs/auth-design.md` (PR 5).
+Đã có trong code: `backend/emails.go` (tìm và gửi), `backend/mailer.go` (SMTP), `backend/invitations.go` (người được mời). Các bảng ở `backend/migrations/0001_init.sql`, đăng nhập và quyền ở `docs/auth-design.md`.
 
 ## Yêu cầu
 
@@ -49,7 +49,7 @@ Mở lúc: 19:00 ngày 27/12/2026.
 Hạn nộp: 21:00 ngày 27/12/2026.
 
 Làm bài: https://…
-Joinkey của bạn: K7MP2XQ4 (chỉ dùng được một lần, đừng chia sẻ)
+Mã làm bài của bạn: K7MP2XQ4 (chỉ dùng được một lần, đừng chia sẻ)
 
 Không muốn nhận thư từ cô B nữa: https://…
 ```
@@ -60,7 +60,7 @@ Tiêu đề: Sắp hết hạn: Kiểm tra chương 1
 Bài "Kiểm tra chương 1" sẽ đóng lúc 21:00 ngày 27/12/2026 và bạn chưa nộp bài.
 
 Làm bài: https://…
-Joinkey của bạn: K7MP2XQ4
+Mã làm bài của bạn: K7MP2XQ4
 
 Nếu bạn đã làm bài khi chưa đăng nhập, hãy bỏ qua thư này.
 Không muốn nhận thư từ cô B nữa: https://…
@@ -73,12 +73,12 @@ Chào Nguyễn Văn A,
 
 Bạn được 8,5/10 điểm bài "Kiểm tra chương 1", nộp lúc 20:15 ngày 25/12/2026.
 
-Xem lại bài làm: https://…
+Xem lại bài làm: https://…/bai-da-lam/<lượt làm>
 
 Tắt email thông báo: https://…/settings
 ```
 
-Có nhiều lượt thì mỗi lượt một dòng:
+Có nhiều lượt thì mỗi lượt một dòng, và liên kết dẫn tới danh sách `/bai-da-lam`:
 
 ```text
 Bạn đã làm bài "Kiểm tra chương 1" 2 lượt:
@@ -95,7 +95,7 @@ Chào cô B,
 - Kiểm tra chương 1: 18 bài
 - Ôn tập học kỳ: 7 bài
 
-Xem kết quả: https://…
+Xem kết quả: https://…/bai-kiem-tra
 
 Tắt email thông báo: https://…/settings
 ```
@@ -114,7 +114,7 @@ Trong trang của mỗi bài kiểm tra, Lecturer có mục **Người được 
 - **Thêm:** dán nhiều email một lúc, cách nhau bằng dấu phẩy hoặc xuống dòng. Trang báo địa chỉ sai và bỏ địa chỉ trùng. Trước khi thêm, hỏi xác nhận "Gửi thư mời tới 38 người?".
 - **Danh sách:** mỗi người có một trạng thái là chờ gửi, đã mời, đã nhắc, đã nộp, không nhận thư.
 - **Gửi lại:** xóa giờ mời để thư đi lại, vẫn dùng joinkey cũ.
-- **Xóa:** xóa luôn joinkey nếu mã chưa dùng, trong cùng một transaction.
+- **Xóa:** xóa luôn joinkey nếu mã chưa dùng, trong cùng một transaction. Người đã từ chối thì không xóa được, để không bị mời lại. Xóa cả bài kiểm tra thì lời từ chối ở bài đó cũng mất.
 
 Quy tắc:
 
@@ -161,12 +161,14 @@ flowchart LR
 1. **Chốt bài quá giờ.** Nộp những bài đã hết giờ mà học sinh đã đóng trang, bằng đúng hàm nộp bài của server. Không có bước này thì các bài đó không bao giờ có email báo điểm.
 2. **Tìm và nhận việc.** Một câu lệnh vừa chọn một email chưa gửi vừa ghi giờ gửi, dùng `for update skip locked`. Hai lượt chạy trùng nhau không gửi trùng. Thứ tự ưu tiên: thư nhắc, thư mời, tổng kết, báo điểm.
 3. **Gửi.** Mỗi email tối đa 10 giây.
-4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận thì ghi log và gửi email tiếp theo, không thử lại, để một địa chỉ sai không chặn cả hàng. Email báo điểm quá 2 ngày kể từ lúc công bố (giờ nộp, hoặc giờ đóng bài nếu điểm bị ẩn) mà chưa gửi được thì bỏ.
+4. **Nếu lỗi,** trả lại giá trị cũ, ghi log và dừng lượt này. Lượt sau thử lại. Riêng khi máy chủ từ chối hẳn địa chỉ người nhận hoặc nội dung thư thì ghi log và gửi email tiếp theo, không thử lại, để một thư hỏng không chặn cả hàng. Báo hết hạn mức của Gmail (mã 5.4.5) thì vẫn thử lại. Email báo điểm quá 2 ngày kể từ lúc công bố (giờ nộp, hoặc giờ đóng bài nếu điểm bị ẩn) mà chưa gửi được thì bỏ.
 5. Lặp lại bước 2 đến 4 cho tới khi hết việc hoặc đã chạy 1 phút.
 
 Nếu server tắt đúng lúc đang gửi, email đó có thể mất. Chấp nhận được: kết quả luôn có trên trang, thư mời thì Lecturer gửi lại được.
 
-Email tổng kết đếm các bài nộp từ lần tổng kết trước tới 0 giờ hôm nay, theo giờ Việt Nam.
+Email tổng kết đếm các bài nộp từ lần tổng kết trước tới 0 giờ hôm nay, theo giờ Việt Nam. Bật lại email sau một thời gian tắt thì đếm từ lúc bật lại.
+
+Bài nộp trước khi tính năng này chạy lần đầu không được báo điểm hay tổng kết (`0004_email_start.sql`).
 
 ### Hạn mức
 
@@ -186,7 +188,7 @@ Dùng [Vercel Schedules](https://vercel.com/docs/schedules/limits). Gói Hobby c
 
 ## Tắt thông báo
 
-Trong menu tài khoản có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email báo điểm và tổng kết có liên kết tới công tắc đó.
+Trong menu tài khoản, mục **Cài đặt** (`/settings`) có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email báo điểm và tổng kết có liên kết tới công tắc đó.
 
 Người được mời có thể chưa có tài khoản, nên thư mời và thư nhắc có liên kết riêng `/invitations/<id>/decline`. Trang này có một nút xác nhận, vì phần mềm quét thư hay tự mở liên kết. Xác nhận xong thì người đó không nhận thư mời và thư nhắc nào nữa từ Lecturer này.
 
@@ -194,7 +196,7 @@ Người được mời có thể chưa có tài khoản, nên thư mời và th
 
 Các bảng nằm ở PR 1. Phần email dùng `users.email_notifications`, `users.digest_sent_at` (mốc tổng kết gần nhất), `attempts.result_emailed_at`, `exams.show_score`, `exams.email_scores` và bảng `sent_emails`.
 
-Bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối. Các câu lệnh tìm email cần gửi nằm ở [email-design.sql](email-design.sql).
+Bảng `invitations`, mỗi dòng là một người được mời vào một bài: email, joinkey đã cấp, giờ mời, giờ nhắc, giờ từ chối.
 
 ## Biến môi trường
 
@@ -207,7 +209,7 @@ Repository công khai, nên giá trị thật chỉ nằm trong `.env` ở máy 
 | `SMTP_PASSWORD` | bí mật, mật khẩu ứng dụng |
 | `CRON_SECRET` | bí mật, chuỗi ngẫu nhiên từ 16 ký tự |
 
-Thiếu `SMTP_HOST` thì server in email ra log thay vì gửi. Lúc phát triển không cần tài khoản nào và không gửi nhầm cho người thật.
+Thiếu `SMTP_HOST` thì server in email ra log thay vì gửi. Khi `APP_URL` bắt đầu bằng `https://` thì việc gửi trả `503`, để không mất email khi quên cài đặt. Lúc phát triển không cần tài khoản nào và không gửi nhầm cho người thật.
 
 Dùng `net/smtp`, `net/mail` và `mime` có sẵn trong Go, không thêm thư viện. Không dùng `smtp.SendMail` vì hàm đó không có giới hạn thời gian. Tên và tiêu đề phải đi qua `mail.Address` và `mime.QEncoding`, để tên người dùng hay tên bài kiểm tra không chèn thêm được người nhận.
 
@@ -230,12 +232,4 @@ Làm một lần, khi bắt đầu viết code gửi email.
 
 ## Đã kiểm tra
 
-Chạy bằng code nháp, các câu lệnh SQL trên Postgres 16 tạm thời:
-
-- **Thư mời và thư nhắc:** nhiều lượt chạy cùng lúc không nhận trùng. Bài riêng tư, bài đã đóng, người đã tắt email và người đã từ chối Lecturer đó không có thư mời. Thư nhắc bỏ qua người đã nộp, kể cả khách nộp bằng joinkey, và vẫn tới người đang làm dở. Từ chối ở một bài thì bài khác của cùng Lecturer cũng không nhắc.
-- **Hạn mức:** Lecturer thứ nhất dừng ở 100 thư mời, xóa lời mời rồi mời lại không gửi thêm được, còn Lecturer khác vẫn gửi được.
-- **Báo điểm:** điểm còn ẩn thì không gửi. Bài đã đóng mà còn người được cộng giờ đang làm thì vẫn chờ, xong mới gửi. Lượt luyện lại câu sai không gửi. Ba lượt của một người gộp vào một email, kể cả khi bốn lượt chạy cùng lúc. Bài tắt email báo điểm, bài làm của khách và người đã tắt email bị bỏ qua. Giới hạn 10 email mỗi người có tác dụng.
-- **Tổng kết:** trước 7 giờ sáng không gửi, lượt luyện lại không được đếm, bài nộp đúng 0 giờ được tính sang ngày sau, chạy lại không gửi lần hai.
-- **Go với máy chủ SMTP giả lập qua TLS:** email tiếng Việt tới nguyên vẹn. Tên và tiêu đề chứa `Bcc:` không thêm được người nhận. Máy chủ không trả lời thì dừng đúng hạn.
-
-Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel. Bước chốt bài quá giờ cũng chưa chạy thử, vì hàm nộp bài chưa được viết.
+Test tự động ở `backend/emails_test.go` chạy trên Postgres với máy chủ SMTP giả lập qua TLS. Chưa thử với Gmail thật và chưa thử lịch chạy trên Vercel.

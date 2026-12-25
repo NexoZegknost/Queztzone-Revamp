@@ -15,7 +15,7 @@ export type ExamSummary = {
   needsJoinkey: boolean;
 };
 
-export type Me = { name: string; email: string; role: "learner" | "lecturer" };
+export type Me = { name: string; email: string; role: "learner" | "lecturer"; emailNotifications: boolean };
 
 export type Exam = ExamSummary & {
   state: "not_open" | "open" | "closed";

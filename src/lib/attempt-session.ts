@@ -232,6 +232,7 @@ export class AttemptSession {
           attempt: { ...attempt, questions: attempt.questions.map((q) => (q.position === position ? question : q)) },
           entries: { ...this.snapshot.entries, [position]: entry },
           finished: submitted,
+          ...(submitted && { save: "saved" as const }), // bài đã nộp, không còn gì để gửi
         });
         if (submitted) forgetAttempt(this.code);
       },
@@ -374,7 +375,7 @@ export class AttemptSession {
         if (highlightsChanged && highlights === this.snapshot.highlights) this.highlightsChanged = false;
         this.failures = 0;
         this.sendAt = Date.now() + (this.isDirty() ? SAVE_EVERY : HEARTBEAT);
-        if (this.snapshot.phase !== "open") return;
+        if (this.snapshot.phase !== "open" || this.snapshot.finished) return;
         this.keepDraft();
         this.syncClock(secondsLeft);
         this.set({ save: this.isDirty() ? "local" : "saved" });

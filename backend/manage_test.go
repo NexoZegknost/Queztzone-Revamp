@@ -143,10 +143,11 @@ func (b browser) exam(id string) (e ownExam) {
 }
 
 func newSettings() examInput {
+	on := true
 	return examInput{examSettings: examSettings{
 		Title: "Giữa kỳ", PackageID: samplePackage, InfoFields: []string{"owner"}, Access: "restricted",
 		AllowGuests: true, ShowScore: "after_submit", ShowAnswers: "after_submit", Display: "full",
-		Scoring: "fair", TrueFalseScale: "even", Mode: "exam",
+		Scoring: "fair", TrueFalseScale: "even", Mode: "exam", EmailScores: &on,
 	}}
 }
 
@@ -171,13 +172,14 @@ func TestExamSettings(t *testing.T) {
 	// Every setting is stored and read back.
 	number := func(n int) *int { return &n }
 	opens, closes := time.Now().Add(-time.Hour).UTC().Truncate(time.Second), time.Now().Add(time.Hour).UTC().Truncate(time.Second)
-	ten, rate, key := 10.0, 0.3333, "Lớp 9A"
+	ten, rate, key, off := 10.0, 0.3333, "Lớp 9A", false
 	settings.examSettings = examSettings{
 		Title: "Cuối kỳ", PackageID: samplePackage, Description: "**a**", Rules: "b", InfoFields: []string{"owner", "rules"},
 		Access: "public", ShuffleQuestions: true, ShuffleOptions: true, OpensAt: &opens, ClosesAt: &closes,
 		TimeLimitMinutes: number(45), MaxAttempts: number(2), AllowGuests: true, Safekey: &key, RequireJoinkey: true,
 		ShowScore: "after_close", ShowAnswers: "never", Display: "paged", QuestionsPerPage: number(5), Scoring: "fair",
-		MultiplyByLevel: true, TrueFalseScale: "thpt_2025", TotalPoints: &ten, PenalizeWrong: true, PenaltyRate: &rate, Mode: "exam",
+		MultiplyByLevel: true, TrueFalseScale: "thpt_2025", TotalPoints: &ten, PenalizeWrong: true, PenaltyRate: &rate,
+		Mode: "exam", EmailScores: &off,
 	}
 	b.call("PUT", path+"/"+saved.ID, toJSON(settings), 200, nil)
 	if got := b.exam(saved.ID); toJSON(got.examSettings) != toJSON(settings.examSettings) || got.Code != e.Code {

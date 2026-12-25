@@ -193,6 +193,8 @@ func TestArena(t *testing.T) {
 	if board.Total != 3 || !slices.Equal(names[:2], []string{"Chi", "Bình"}) || !board.Attempts[2].Mine || board.Attempts[2].Place != 3 {
 		t.Errorf("leaderboard: %+v", board)
 	}
+	a.pauseSummaries()
+	a.wantEmails(fmt.Sprintf("Bạn được %s/1000 điểm", emailPoints(board.Attempts[2].Score)))
 	a.browser().fail("GET", path+"/leaderboard", "", errNoAttempt)
 	owner := a.browser()
 	owner.signIn("lecturer")
@@ -266,6 +268,13 @@ func TestPastAttemptsOfModes(t *testing.T) {
 			b.call("POST", "/api/exams/"+code+"/attempt/submit", saveBody(client1, 1), 200, nil)
 		}
 	}
+	a.pauseSummaries()
+	for _, sent := range a.wantEmails("Kết quả: Luyện tập mẫu", "Kết quả: Đấu trường mẫu") {
+		if strings.Contains(sent, " lượt:") { // the retry is not reported
+			t.Error(sent)
+		}
+	}
+	a.wantEmails()
 	list := b.past()
 	if list.Total != 3 {
 		t.Fatalf("past attempts: %+v", list)

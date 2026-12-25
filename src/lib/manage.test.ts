@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { findErrors, fromInputTime, newSettings, normalize, toInputTime } from "./manage";
+import { findErrors, fromInputTime, newSettings, normalize, readEmails, toInputTime } from "./manage";
 
 const base = { ...newSettings("p"), title: "Giữa kỳ" };
 const closesAt = "2026-12-25T10:00:00.000Z";
@@ -47,4 +47,11 @@ test("ô chọn giờ theo giờ Việt Nam", () => {
   expect(toInputTime(closesAt)).toBe("2026-12-25T17:00");
   expect(fromInputTime("2026-12-25T17:00")).toBe(closesAt);
   expect(fromInputTime("")).toBe(null);
+});
+
+test("tách email dán vào, báo địa chỉ sai và bỏ địa chỉ trùng", () => {
+  expect(readEmails(" An@x.vn, binh@x.vn;an@x.vn\nchi@x\n@x.vn a@b@x.vn ")).toEqual({
+    emails: ["an@x.vn", "binh@x.vn"],
+    invalid: ["chi@x", "@x.vn", "a@b@x.vn"],
+  });
 });

@@ -214,8 +214,10 @@ it("locks a practice answer once and stops saving after the last question", asyn
   expect(session.getSnapshot().attempt!.questions[0]).toMatchObject({ outcome: "wrong" });
 
   submitted = true;
+  session.setEntry(2, pick("b"));
+  expect(session.getSnapshot().save).toBe("local");
   await session.lockAnswer(2);
-  expect(session.getSnapshot()).toMatchObject({ phase: "open", finished: true });
+  expect(session.getSnapshot()).toMatchObject({ phase: "open", finished: true, save: "saved" });
   const sent = requests.length;
   await vi.advanceTimersByTimeAsync(3600_000);
   stop();
