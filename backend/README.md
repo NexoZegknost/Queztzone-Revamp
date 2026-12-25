@@ -18,8 +18,19 @@ Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở
 
 - `migrate` chạy các file mới trong `migrations/`. Chạy lại sau mỗi lần kéo bản mới về. Không sửa file đã gộp vào `main`, muốn đổi bảng thì thêm file có số kế tiếp.
 - `seed` thêm năm bài mẫu, mã `EX-MAUTHU234567`, `EX-MAUBAD234567` (đủ ba dạng câu), `EX-MAUGAY234567` (mã khóa `1234`), `PR-MAULUYEN2345` (luyện tập) và `CT-MAUDAU234567` (đấu trường, phải đăng nhập).
+- `admin` đặt quản trị viên, xem phần dưới.
 
 Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài), [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi), [docs/manage-api.md](../docs/manage-api.md) (gói câu hỏi, bài kiểm tra, lượt làm) và [docs/class-api.md](../docs/class-api.md) (lớp học).
+
+## Đặt quản trị viên
+
+Tài khoản mới muốn soạn bài phải chờ quản trị viên duyệt ([docs/admin.md](../docs/admin.md)). Quản trị viên chỉ đặt được bằng lệnh, không đặt được trên trang web:
+
+1. Đăng ký tài khoản trên trang như bình thường.
+2. Trong thư mục `backend`, ở cửa sổ đã đặt `DATABASE_URL`, chạy `go run . admin <tên đăng nhập>`. Tài khoản Google thì dùng email.
+3. Tải lại trang. Tài khoản này có mục **Quản trị** ở menu và soạn bài được ngay.
+
+Khi chạy thật, làm y như vậy ở máy mình với `DATABASE_URL` là chuỗi kết nối Supabase. Bỏ quyền bằng `go run . remove-admin <tên đăng nhập>`, tài khoản vẫn là Lecturer.
 
 ## Biến môi trường
 

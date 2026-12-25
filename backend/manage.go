@@ -98,12 +98,15 @@ func newExamCode(mode string) string { return codePrefixes[mode] + newCode() + n
 // saveExam stores the settings over an exam that ownerID owns.
 func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examInput) error {
 	var access, packageID, mode, code string
-	var attempted bool
+	var attempted, hidden bool
 	err := tx.QueryRow(ctx, `select access, package_id::text, mode, code,
-		exists (select 1 from public.attempts where exam_id = $1::uuid)
-		from public.exams where id = $1::uuid`, examID).Scan(&access, &packageID, &mode, &code, &attempted)
+		exists (select 1 from public.attempts where exam_id = $1::uuid), hidden_reason is not null
+		from public.exams where id = $1::uuid`, examID).Scan(&access, &packageID, &mode, &code, &attempted, &hidden)
 	if err != nil {
 		return err
+	}
+	if hidden && body.Access != "private" {
+		return errExamHidden
 	}
 	if body.Mode != mode && attempted {
 		return errModeFixed
@@ -245,12 +248,13 @@ func (s *server) listOwnExams(_ http.ResponseWriter, r *http.Request) (any, erro
 		AttemptCount int    `json:"attemptCount"`
 		NewFeedback  int    `json:"newFeedback"`
 		Ungraded     int    `json:"ungraded"` // attempts with an essay to score
+		Hidden       bool   `json:"hidden"`
 	}
 	ctx := r.Context()
 	rows, _ := s.db.Query(ctx, examSQL+`e.owner_id = $1::uuid order by e.created_at desc, e.id`, owner.ID)
 	exams, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (listedExam, error) {
 		e, err := scanExam(row)
-		return listedExam{examSummary: e.examSummary, ID: e.id, Access: e.access, State: e.State, MaxAttempts: e.MaxAttempts}, err
+		return listedExam{examSummary: e.examSummary, ID: e.id, Access: e.access, State: e.State, MaxAttempts: e.MaxAttempts, Hidden: e.hiddenReason != nil}, err
 	})
 	if err != nil {
 		return nil, err
@@ -287,6 +291,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		Points       []examPoints `json:"points"`
 		Code         string       `json:"code"`
 		AttemptCount int          `json:"attemptCount"`
+		HiddenReason *string      `json:"hiddenReason"`
 	}
 	id := r.PathValue("exam")
 	if !uuidPattern.MatchString(id) {
@@ -299,12 +304,13 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		       total_points::float8, penalize_wrong, penalty_rate::float8, mode, question_seconds, email_scores,
 		       (select coalesce(jsonb_agg(jsonb_build_object('number', question_number, 'points', points)), '[]')
 		        from public.exam_points where exam_id = e.id),
-		       code, (select count(*) from public.attempts where exam_id = e.id)
+		       code, (select count(*) from public.attempts where exam_id = e.id), hidden_reason
 		from public.exams e where id = $1::uuid and owner_id = $2::uuid`, id, owner.ID).Scan(
 		&e.Title, &e.PackageID, &e.Description, &e.Rules, &e.InfoFields, &e.Access, &e.ShuffleQuestions, &e.ShuffleOptions,
 		&e.OpensAt, &e.ClosesAt, &e.TimeLimitMinutes, &e.MaxAttempts, &e.AllowGuests, &e.Safekey, &e.RequireJoinkey,
 		&e.ShowScore, &e.ShowAnswers, &e.Display, &e.QuestionsPerPage, &e.Scoring, &e.MultiplyByLevel, &e.TrueFalseScale,
-		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Mode, &e.QuestionSeconds, &e.EmailScores, &e.Points, &e.Code, &e.AttemptCount)
+		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Mode, &e.QuestionSeconds, &e.EmailScores, &e.Points, &e.Code, &e.AttemptCount,
+		&e.HiddenReason)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errExamNotFound
 	}

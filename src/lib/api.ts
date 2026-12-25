@@ -23,6 +23,8 @@ export type Me = {
   role: "learner" | "lecturer";
   emailNotifications: boolean;
   onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký
+  lecturerRequest: "pending" | "rejected" | null; // null: chưa xin, hoặc đã được duyệt
+  admin: boolean;
 };
 
 export type Exam = ExamSummary & {

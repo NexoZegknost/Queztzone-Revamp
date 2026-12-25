@@ -148,9 +148,8 @@ func TestSignIn(t *testing.T) {
 	}
 	b.fail("PUT", "/api/me", `{"name":"An","role":"learner","email":""}`, errInvalidEmail)
 	b.call("PUT", "/api/me", `{"name":" Cô An ","role":"lecturer","email":"an@example.com"}`, 200, nil)
-	b.fail("PUT", "/api/me", `{"name":"An","role":"learner","email":"an@example.com"}`, errInvalidRequest)
 	b.fail("PUT", "/api/me/password", `{"current":"","password":"mật khẩu 1"}`, errInvalidRequest)
-	if b.call("GET", "/api/me", "", 200, &me); me.Role != "lecturer" {
+	if b.call("GET", "/api/me", "", 200, &me); me.Role != "learner" || deref(me.LecturerRequest) != "pending" {
 		t.Errorf("me: %+v", me)
 	}
 
@@ -164,7 +163,7 @@ func TestSignIn(t *testing.T) {
 	if to := b.get(b.google("/x")); to != "/x" {
 		t.Errorf("second sign-in goes to %q", to)
 	}
-	if b.call("GET", "/api/me", "", 200, &me); me.Name != "Cô An" || *me.Email != "an@example.com" || me.Role != "lecturer" || !me.Onboarded {
+	if b.call("GET", "/api/me", "", 200, &me); me.Name != "Cô An" || *me.Email != "an@example.com" || deref(me.LecturerRequest) != "pending" || !me.Onboarded {
 		t.Errorf("me: %+v", me)
 	}
 	a.exec(`update public.sessions set expires_at = now()`)

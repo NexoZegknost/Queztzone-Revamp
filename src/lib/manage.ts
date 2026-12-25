@@ -54,9 +54,9 @@ export type Settings = Pick<
   points: { number: number; points: number }[];
   emailScores: boolean;
 };
-export type OwnExam = Settings & { code: string; attemptCount: number };
+export type OwnExam = Settings & { code: string; attemptCount: number; hiddenReason: string | null };
 export type ListedExam = ExamSummary &
-  Pick<Exam, "state" | "maxAttempts"> & { id: string; access: Settings["access"]; attemptCount: number; newFeedback: number; ungraded: number };
+  Pick<Exam, "state" | "maxAttempts"> & { id: string; access: Settings["access"]; attemptCount: number; newFeedback: number; ungraded: number; hidden: boolean };
 
 export type ListedFeedback = {
   id: string;
@@ -218,7 +218,8 @@ export const toInputTime = (iso: string | null) =>
   iso ? new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(0, 16) : "";
 export const fromInputTime = (value: string) => (value ? new Date(`${value}:00+07:00`).toISOString() : null);
 
-export function status(exam: Pick<ListedExam, "access" | "state">) {
+export function status(exam: Pick<ListedExam, "access" | "state"> & { hidden?: boolean }) {
+  if (exam.hidden) return "Bị ẩn";
   if (exam.access === "private") return "Riêng tư";
   return { open: "Đang mở", not_open: "Sắp mở", closed: "Đã đóng" }[exam.state];
 }
