@@ -55,8 +55,9 @@ function AttemptPage({ code }: { code: string }) {
 
   useEffect(() => session.start(), [session]);
   useEffect(() => {
-    if (phase === "submitted") router.replace(`/bai/${code}/ket-qua`);
-  }, [phase, router, code]);
+    // Next.js giữ lại trang cũ. Quay lại để làm lượt mới thì `phase` vẫn là của lượt trước, còn session đã mở lại.
+    if (phase === "submitted" && session.getSnapshot().phase === phase) router.replace(`/bai/${code}/ket-qua`);
+  }, [phase, session, router, code]);
 
   if (exam && attempt && (phase === "open" || phase === "expired"))
     return exam.mode === "arena" ? (

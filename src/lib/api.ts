@@ -98,7 +98,24 @@ export type ResultQuestion = Placed & {
 /** Câu đã chốt ở luyện tập và đấu trường. */
 export const isLocked = (question: Question | ResultQuestion): question is ResultQuestion => "outcome" in question;
 
+export type PastAttempt = {
+  id: string;
+  title: string;
+  mode: Mode;
+  retry: boolean; // luyện lại các câu sai của một lượt trước
+  submittedAt: string;
+  durationSeconds: number;
+  score: number | null; // null: chưa công bố
+  maxScore: number;
+  closesAt: string | null;
+};
+
 export type Result = {
+  code: string;
+  title: string;
+  mode: Mode;
+  retry: boolean;
+  guest: boolean;
   learnerName: string;
   startedAt: string;
   submittedAt: string;

@@ -242,7 +242,7 @@ func (s *server) getLeaderboard(_ http.ResponseWriter, r *http.Request) (any, er
 			return nil, err
 		}
 	}
-	if err := s.submitExpired(ctx, exam.id); err != nil {
+	if err := s.submitExpired(ctx, "exam_id", exam.id); err != nil {
 		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, `

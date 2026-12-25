@@ -4,22 +4,25 @@ import { LockIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
+import { LoadError } from "@/components/bank/load-error";
 import { Content } from "@/components/content";
 import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
-import { api, errorCode, errorText, examPath, type Exam, type Result, type ResultQuestion } from "@/lib/api";
+import { api, errorCode, errorText, examPath, type Result, type ResultQuestion } from "@/lib/api";
 import { dateTime, duration, points } from "@/lib/format";
 import { groupLabel } from "@/lib/layout";
 import { forgetAttempt, readStore, rememberUnfinished } from "@/lib/storage";
 import { AnswerReview, Explanation, OutcomeLine } from "./answer-review";
+import { FeedbackForm } from "./feedback-form";
 import { Leaderboard } from "./leaderboard";
 
 export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "params">) {
   const { code } = use(params);
-  const { data: result, error, reload } = useApi<Result>(`${examPath(code)}/attempt/result`);
-  const { data: exam } = useApi<Exam>(examPath(code));
+  const path = `${examPath(code)}/attempt`;
+  const { data: result, error, reload } = useApi<Result>(`${path}/result`);
 
+  const [late] = useState(() => readStore<number>(`late:${code}`));
   useEffect(() => {
     if (result) forgetAttempt(code);
   }, [result, code]);
@@ -51,11 +54,26 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
     );
   }
   if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  return <Details result={result} path={path} late={late} latest />;
+}
+
+/** Một lượt đã nộp của tài khoản, mở từ "Bài đã làm". */
+export function PastResult({ params }: Pick<PageProps<"/bai-da-lam/[id]">, "params">) {
+  const path = `/attempts/${encodeURIComponent(use(params).id)}`;
+  const { data: result, error, reload } = useApi<Result>(`${path}/result`);
+  if (error) return <LoadError error={error} reload={reload} />;
+  if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  return <Details result={result} path={path} />;
+}
+
+/** `latest`: luyện lại luôn bắt đầu từ lượt mới nhất của bài, nên chỉ hiện nút ở kết quả của lượt đó. */
+function Details({ result, path, late, latest }: { result: Result; path: string; late?: number | null; latest?: boolean }) {
   return (
     <div className="mx-auto max-w-210">
-      <Summary code={code} exam={exam} result={result} />
-      {exam?.mode === "arena" && <Leaderboard code={code} />}
+      <Summary result={result} late={late} canRetry={latest} />
+      {result.mode === "arena" && <Leaderboard code={result.code} />}
       {result.questions && <Review groups={result.groups} questions={result.questions} />}
+      <FeedbackForm path={path} questionCount={result.questionCount} />
     </div>
   );
 }
@@ -92,12 +110,11 @@ function Retry({ code, count }: { code: string; count: number }) {
   );
 }
 
-function Summary({ code, exam, result }: { code: string; exam?: Exam; result: Result }) {
-  const { score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
-  const [late] = useState(() => readStore<number>(`late:${code}`));
+function Summary({ result, late, canRetry }: { result: Result; late?: number | null; canRetry?: boolean }) {
+  const { code, title, mode, score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
   const count = (kind: string) => questions?.filter((q) => q.outcome === kind).length;
   const missed = questionCount - (count("right") ?? 0);
-  const retry = exam?.mode === "practice" && exam.state === "open" && missed > 0;
+  const retry = canRetry && mode === "practice" && missed > 0;
   const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score), 0);
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
   return (
@@ -119,13 +136,14 @@ function Summary({ code, exam, result }: { code: string; exam?: Exam; result: Re
         <p>
           <b className="font-semibold">{result.learnerName}</b>
           <br />
-          {exam?.title}
+          {title}
+          {result.retry && " (luyện lại các câu chưa đúng)"}
         </p>
         <h1 className="my-1 text-[26px] font-bold text-balance">
           {{
             time: "Hết giờ, bài đã tự nộp",
             devices: "Bài đã được nộp vì mở trên hai thiết bị",
-            none: exam?.mode === "practice" && !missed ? "Bạn đã làm đúng hết các câu" : "Đã nộp bài",
+            none: mode === "practice" && !missed ? "Bạn đã làm đúng hết các câu" : "Đã nộp bài",
           }[submittedBecause ?? "none"]}
         </h1>
         <div className="space-y-1 text-muted-foreground">
@@ -147,15 +165,15 @@ function Summary({ code, exam, result }: { code: string; exam?: Exam; result: Re
             <p>
               {result.showAnswers === "never"
                 ? "Giáo viên không công bố đáp án của đề này."
-                : `Xem được đáp án ${afterClose}. Mở lại trang này trên đúng trình duyệt này để xem.`}
+                : `Xem được đáp án ${afterClose}. ${result.guest ? "Mở lại trang này trên đúng trình duyệt này để xem." : "Xem lại ở mục Bài đã làm."}`}
             </p>
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2.5">
           {retry && <Retry code={code} count={missed} />}
-          {exam && exam.mode !== "arena" && (
+          {mode !== "arena" && (
             <Link href={`/bai/${code}`} className={buttonVariants({ variant: retry ? "secondary" : "default" })}>
-              {exam.mode === "practice" ? "Luyện lại từ đầu" : "Làm lại đề này"}
+              {mode === "practice" ? "Luyện lại từ đầu" : "Làm lại đề này"}
             </Link>
           )}
           <Link href="/" className={buttonVariants({ variant: "secondary" })}>

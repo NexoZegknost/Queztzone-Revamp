@@ -250,3 +250,38 @@ func TestExamModes(t *testing.T) {
 	learner.start(e.Code, `{}`)
 	b.fail("PUT", path+"/"+saved.ID, toJSON(newSettings()), errModeFixed)
 }
+
+// The history of an account and feedback work the same in every mode.
+func TestPastAttemptsOfModes(t *testing.T) {
+	a := newApp(t)
+	b := a.browser()
+	b.signIn("learner")
+	for _, code := range []string{practiceCode, arenaCode} {
+		b.start(code, `{}`)
+		b.open(code, client1, device1)
+		b.call("POST", "/api/exams/"+code+"/attempt/submit", saveBody(client1, 1), 200, nil)
+		if code == practiceCode {
+			b.call("POST", "/api/exams/"+code+"/attempt/retry", "", 200, nil)
+			b.open(code, client1, device1)
+			b.call("POST", "/api/exams/"+code+"/attempt/submit", saveBody(client1, 1), 200, nil)
+		}
+	}
+	list := b.past()
+	if list.Total != 3 {
+		t.Fatalf("past attempts: %+v", list)
+	}
+	for i, want := range []pastAttempt{{Mode: "arena"}, {Mode: "practice", Retry: true}, {Mode: "practice"}} {
+		got := list.Attempts[i]
+		var res result
+		b.call("GET", "/api/attempts/"+got.ID+"/result", "", 200, &res)
+		if got.Mode != want.Mode || got.Retry != want.Retry || got.Score == nil || res.Mode != want.Mode || res.Retry != want.Retry {
+			t.Errorf("attempt %d: %+v, result: %s %v", i, got, res.Mode, res.Retry)
+		}
+		b.call("POST", "/api/attempts/"+got.ID+"/feedback", `{"message":"a","position":1}`, 200, nil)
+	}
+	// These modes show every answer at once, so a hidden score is not even possible.
+	_, err := a.db.Exec(t.Context(), `update public.exams set show_score = 'after_close', closes_at = now() + interval '1 day' where code = $1`, arenaCode)
+	if err == nil {
+		t.Error("an arena can hide its scores")
+	}
+}

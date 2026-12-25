@@ -274,7 +274,13 @@ function blocked(exam: Exam, signInUrl: string): ReactNode {
       </a>,
     );
   if (exam.maxAttempts && exam.attemptsUsed !== null && exam.attemptsUsed >= exam.maxAttempts)
-    return card("Đã hết số lần làm", `Bạn đã làm đủ ${exam.maxAttempts} lần cho đề này.`);
+    return card(
+      "Đã hết số lần làm",
+      `Bạn đã làm đủ ${exam.maxAttempts} lần cho đề này.`,
+      <Link href="/bai-da-lam" className={buttonVariants({ className: "mt-4" })}>
+        Xem bài đã làm
+      </Link>,
+    );
   return null;
 }
 
