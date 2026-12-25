@@ -188,7 +188,7 @@ Dùng [Vercel Schedules](https://vercel.com/docs/schedules/limits). Gói Hobby c
 
 ## Tắt thông báo
 
-Trong menu tài khoản, mục **Cài đặt** (`/settings`) có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email báo điểm và tổng kết có liên kết tới công tắc đó.
+Trong menu tài khoản, mục **Thông tin cá nhân** (`/settings`) có một công tắc "Nhận email thông báo", mặc định bật, áp dụng cho mọi loại email. Cuối email báo điểm và tổng kết có liên kết tới công tắc đó.
 
 Người được mời có thể chưa có tài khoản, nên thư mời và thư nhắc có liên kết riêng `/invitations/<id>/decline`. Trang này có một nút xác nhận, vì phần mềm quét thư hay tự mở liên kết. Xác nhận xong thì người đó không nhận thư mời và thư nhắc nào nữa từ Lecturer này.
 

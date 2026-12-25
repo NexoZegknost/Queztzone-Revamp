@@ -143,7 +143,13 @@ func TestSignIn(t *testing.T) {
 	if b.call("GET", "/api/me", "", 200, &me); me.Name != "Nguyễn An" || me.Role != "learner" {
 		t.Errorf("me: %+v", me)
 	}
-	b.call("POST", "/api/me/lecturer", "", 200, &me)
+	if me.Onboarded || *me.Email != "an@example.com" || me.Username != nil {
+		t.Errorf("new account: %+v", me)
+	}
+	b.fail("PUT", "/api/me", `{"name":"An","role":"learner","email":""}`, errInvalidEmail)
+	b.call("PUT", "/api/me", `{"name":" Cô An ","role":"lecturer","email":"an@example.com"}`, 200, nil)
+	b.fail("PUT", "/api/me", `{"name":"An","role":"learner","email":"an@example.com"}`, errInvalidRequest)
+	b.fail("PUT", "/api/me/password", `{"current":"","password":"mật khẩu 1"}`, errInvalidRequest)
 	if b.call("GET", "/api/me", "", 200, &me); me.Role != "lecturer" {
 		t.Errorf("me: %+v", me)
 	}
@@ -153,17 +159,17 @@ func TestSignIn(t *testing.T) {
 	b.useSession(token) // the old cookie must be dead too
 	b.fail("GET", "/api/me", "", errNotSignedIn)
 
-	// The same account with a new address and no name keeps its role.
+	// Google does not overwrite what the user edited here.
 	google.change = func(c map[string]any) { c["email"] = "moi@example.com"; delete(c, "name") }
 	if to := b.get(b.google("/x")); to != "/x" {
 		t.Errorf("second sign-in goes to %q", to)
 	}
-	if b.call("GET", "/api/me", "", 200, &me); me != (user{Name: "moi@example.com", Email: "moi@example.com", Role: "lecturer", EmailNotifications: true}) {
+	if b.call("GET", "/api/me", "", 200, &me); me.Name != "Cô An" || *me.Email != "an@example.com" || me.Role != "lecturer" || !me.Onboarded {
 		t.Errorf("me: %+v", me)
 	}
 	a.exec(`update public.sessions set expires_at = now()`)
 	b.fail("GET", "/api/me", "", errNotSignedIn)
-	b.fail("POST", "/api/me/lecturer", "", errNotSignedIn)
+	b.fail("PUT", "/api/me", "", errNotSignedIn)
 }
 
 func TestSignInRefused(t *testing.T) {

@@ -15,7 +15,15 @@ export type ExamSummary = {
   needsJoinkey: boolean;
 };
 
-export type Me = { name: string; email: string; role: "learner" | "lecturer"; emailNotifications: boolean };
+export type Me = {
+  name: string;
+  username: string | null; // null: đăng nhập bằng Google, không có mật khẩu
+  email: string | null; // luôn là địa chỉ đã xác nhận
+  pendingEmail: string | null; // đã khai, chưa xác nhận
+  role: "learner" | "lecturer";
+  emailNotifications: boolean;
+  onboarded: boolean; // false: chưa khai thông tin sau khi đăng ký
+};
 
 export type Exam = ExamSummary & {
   state: "not_open" | "open" | "closed";

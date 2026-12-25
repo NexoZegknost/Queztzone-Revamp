@@ -110,7 +110,7 @@ func (s *server) sendFeedback(_ http.ResponseWriter, r *http.Request) (any, erro
 type listedFeedback struct {
 	ID          string    `json:"id"`
 	LearnerName string    `json:"learnerName"`
-	Email       *string   `json:"email"`     // null for a guest
+	Email       *string   `json:"email"`     // the username if there is no email, null for a guest
 	StartedAt   time.Time `json:"startedAt"` // of the attempt, to tell attempts of one learner apart
 	Position    *int      `json:"position"`  // null: about the whole test
 	Number      *int64    `json:"number"`
@@ -137,7 +137,7 @@ func (s *server) listFeedback(_ http.ResponseWriter, r *http.Request) (any, erro
 			return err
 		}
 		rows, _ := tx.Query(r.Context(), `
-			select f.id::text, a.learner_name, u.email, a.started_at, f.position, q.number, f.message, f.created_at,
+			select f.id::text, a.learner_name, coalesce(u.email, u.username), a.started_at, f.position, q.number, f.message, f.created_at,
 			       f.read_at is not null, count(*) over ()
 			from public.feedback f
 			join public.attempts a on a.id = f.attempt_id

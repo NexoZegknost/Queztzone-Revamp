@@ -168,7 +168,7 @@ func TestArena(t *testing.T) {
 
 	// Regrading keeps the speed.
 	a.exec(`update public.banks set owner_id = (select id from public.users where google_sub <> 'sample-lecturer')`)
-	b.call("POST", "/api/me/lecturer", "", 200, nil)
+	a.exec(`update public.users set role = 'lecturer'`)
 	wrong := b.question(res.Questions[1].Number)
 	wrong.Answer = []byte(toJSON(answerKey{Correct: res.Questions[1].Answer.Selected}))
 	if saved := b.save(wrong); saved.Regraded != 1 {
