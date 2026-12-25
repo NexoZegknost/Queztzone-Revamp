@@ -218,7 +218,7 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 	}
 	// least ignores null, so an attempt without a deadline ends now. Reading the answers between two arena questions
 	// takes no time, because the leaderboard puts the faster of two equal scores first.
-	return tx.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		update public.attempts a
 		set submitted_at = now(), score = $2::float8::numeric, last_seen_at = null,
 		    duration_seconds = case when a.mode = 'arena' then
@@ -229,6 +229,10 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 		where a.id = $1::uuid and e.id = a.exam_id
 		returning a.submitted_at, a.score::float8, a.duration_seconds`,
 		a.id, totalScore(earned, possible, a.maxScore)).Scan(&a.submittedAt, &a.score, &a.durationSeconds)
+	if err != nil {
+		return err
+	}
+	return recordStudy(ctx, tx, a.id)
 }
 
 ///////// Start /////////
@@ -637,11 +641,7 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string, position int) (
 		var order []string
 		err = row.Scan(&q.Position, &q.GroupID, &q.Type, &q.Prompt, &q.Content, &order,
 			&q.Points, &q.Penalty, &q.Answer, &q.Marked, &q.SecondsLeft)
-		q.Content.Options = ordered(q.Content.Options, order)
-		q.Content.Statements = ordered(q.Content.Statements, order)
-		q.Content.Right = ordered(q.Content.Right, order)
-		q.Content.Items = ordered(q.Content.Items, order)
-		q.Content.FixedOrder = false // not for learners
+		q.Content.arrange(order)
 		return q, err
 	})
 	if err != nil {
@@ -653,10 +653,23 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string, position int) (
 			groupIDs = append(groupIDs, *q.GroupID)
 		}
 	}
-	rows, _ = tx.Query(ctx, `select id::text, prompt from public.question_groups
-		where id = any($1::text[]::uuid[])`, groupIDs)
-	groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[group])
+	groups, err := loadGroups(ctx, tx, groupIDs)
 	return groups, questions, err
+}
+
+func loadGroups(ctx context.Context, db querier, ids []string) ([]group, error) {
+	rows, _ := db.Query(ctx, `select id::text, prompt from public.question_groups
+		where id = any($1::text[]::uuid[])`, ids)
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[group])
+}
+
+// arrange puts the options, statements or items in the order of one attempt.
+func (c *questionContent) arrange(order []string) {
+	c.Options = ordered(c.Options, order)
+	c.Statements = ordered(c.Statements, order)
+	c.Right = ordered(c.Right, order)
+	c.Items = ordered(c.Items, order)
+	c.FixedOrder = false // not for learners
 }
 
 func ordered(options []option, order []string) []option {
@@ -1019,14 +1032,24 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 		if q.QuestionResult = results[q.Position]; q.QuestionResult == nil {
 			continue
 		}
-		if places := q.Content.Decimals; places != nil {
-			// Show the rounded answer, which is what the learner is compared with.
-			value, _, ok := parseNumber(q.Key.Value)
-			if !ok {
-				return fmt.Errorf("question %d has no usable answer key", q.Number)
-			}
-			q.Key.Value = roundTo(value, *places).FloatString(*places)
+		if err := q.roundKey(); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// roundKey shows the rounded answer of a question with a fixed number of decimals, which is what the learner is
+// compared with.
+func (q *question) roundKey() error {
+	places := q.Content.Decimals
+	if places == nil {
+		return nil
+	}
+	value, _, ok := parseNumber(q.Key.Value)
+	if !ok {
+		return fmt.Errorf("question %d has no usable answer key", q.Number)
+	}
+	q.Key.Value = roundTo(value, *places).FloatString(*places)
 	return nil
 }

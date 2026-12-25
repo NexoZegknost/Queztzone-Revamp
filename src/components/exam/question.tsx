@@ -78,7 +78,9 @@ export const QuestionCard = memo(function QuestionCard({
         <h2 className={paper ? "font-bold" : "font-semibold"}>
           Câu {position}
           {paper && "."}{" "}
-          <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
+          {question.points > 0 && (
+            <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
+          )}
         </h2>
         <div className="-mr-2 ml-auto flex">
           {!paper && !locked && answer && question.type !== "numeric" && question.type !== "fill_blank" && (
