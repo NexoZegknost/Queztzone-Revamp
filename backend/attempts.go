@@ -69,26 +69,33 @@ func (s *server) findAttempt(r *http.Request) (id string, err error) {
 	if id := r.PathValue("attempt"); id != "" {
 		return s.findPastAttempt(r, id)
 	}
-	var guestID *string
-	if cookie, err := r.Cookie("attempt"); err == nil && uuidPattern.MatchString(cookie.Value) {
-		guestID = &cookie.Value
-	}
-	session := sessionHash(r)
+	guestID, session := attemptKeys(r)
 	if guestID == nil && session == nil {
 		return "", errNoAttempt
 	}
-	err = s.db.QueryRow(r.Context(), `
-		select a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where e.code = $1
-		  and (a.id = $2::uuid and a.learner_id is null
-		    or a.learner_id = (select user_id from public.sessions where token_hash = $3 and expires_at > now()))
-		order by a.submitted_at is null desc, a.submitted_at is null and a.learner_id is null desc, a.started_at desc
-		limit 1`, examCode(r), guestID, session).Scan(&id)
+	err = s.db.QueryRow(r.Context(), `select id::text from (`+findAttemptSQL+`) found`, examCode(r), guestID, session).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = errNoAttempt
 	}
 	return id, err
 }
+
+// attemptKeys returns the attempt cookie and the hash of the session cookie, nil when missing.
+func attemptKeys(r *http.Request) (guestID *string, session []byte) {
+	if cookie, err := r.Cookie("attempt"); err == nil && uuidPattern.MatchString(cookie.Value) {
+		guestID = &cookie.Value
+	}
+	return guestID, sessionHash(r)
+}
+
+// findAttemptSQL needs the code of the test and what attemptKeys returns.
+const findAttemptSQL = `
+	select a.id from public.attempts a join public.exams e on e.id = a.exam_id
+	where e.code = $1
+	  and (a.id = $2::uuid and a.learner_id is null
+	    or a.learner_id = (select user_id from public.sessions where token_hash = $3 and expires_at > now()))
+	order by a.submitted_at is null desc, a.submitted_at is null and a.learner_id is null desc, a.started_at desc
+	limit 1`
 
 // attemptsUsed does not count practice on the wrong answers of an earlier attempt.
 func attemptsUsed(ctx context.Context, db querier, examID, userID string) (used, unsubmitted int, err error) {

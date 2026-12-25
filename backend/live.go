@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -43,6 +44,8 @@ type rankedPlayer struct {
 	LearnerName string  `json:"learnerName"`
 	Score       float64 `json:"score"`
 	Mine        bool    `json:"mine"`
+
+	attemptID string
 }
 
 // liveState is the part of the state that both sides see.
@@ -57,36 +60,130 @@ type liveState struct {
 	Ranking  []rankedPlayer `json:"ranking,omitempty"`
 }
 
-// loadLiveQuestion fills in the open question, and its answer key once it is closed.
-func (l *liveState) loadLiveQuestion(ctx context.Context, tx pgx.Tx, attemptID string) error {
-	groups, questions, err := loadPaper(ctx, tx, attemptID, l.Position)
-	if err != nil || len(questions) != 1 {
-		return err
+// livePhase is what every player sees in one phase of a room. It never changes once the phase is there.
+type livePhase struct {
+	groups   []group
+	question *question // without an answer; with the key once it is closed
+	ranking  []rankedPlayer
+	results  map[string]liveResult // by attempt, of the closed question
+}
+
+type liveResult struct {
+	answer  *answer
+	outcome string
+	score   float64
+}
+
+// livePhases keeps the phases in memory, so that a whole class asking at the same moment costs one load per server.
+// shortcut: they are dropped all together at 100, which only makes the next request load its phase again.
+type livePhases struct {
+	sync.Mutex
+	byKey map[string]*livePhase
+}
+
+func (s *server) livePhase(ctx context.Context, roomID, phase string, position int) (*livePhase, error) {
+	key := fmt.Sprint(roomID, phase, position)
+	s.live.Lock() // also while loading: the others want the same phase
+	defer s.live.Unlock()
+	if p := s.live.byKey[key]; p != nil {
+		return p, nil
 	}
-	if l.Phase == "answer" {
-		// Who did not answer in time gets a blank answer now, because only locked questions show their key.
-		_, err := tx.Exec(ctx, `update public.attempt_questions set answer = null, score = 0, locked_at = now()
-			where attempt_id = $1::uuid and position = $2::int and locked_at is null`, attemptID, l.Position)
+	var p livePhase
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var sample string // any attempt will do, they all have the same paper
+		err := tx.QueryRow(ctx, `select id::text from public.attempts where room_id = $1::uuid limit 1`, roomID).Scan(&sample)
 		if err != nil {
 			return err
 		}
-		if err := addAnswers(ctx, tx, attemptID, questions); err != nil {
+		if phase == "answer" {
+			// Who did not answer in time gets a blank answer now, because only locked questions show their key.
+			// The room is locked first, so that two servers do not lock the answers in a different order.
+			_, err := tx.Exec(ctx, `select from public.live_rooms where id = $1::uuid for no key update`, roomID)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `update public.attempt_questions aq set answer = null, score = 0, locked_at = now()
+				from public.attempts a where a.room_id = $1::uuid and aq.attempt_id = a.id
+				  and aq.position = $2::int and aq.locked_at is null`, roomID, position)
+			if err != nil {
+				return err
+			}
+		}
+		if phase != "ended" {
+			groups, questions, err := loadPaper(ctx, tx, sample, position)
+			if err == nil && phase == "answer" {
+				err = addAnswers(ctx, tx, sample, questions)
+			}
+			if err != nil {
+				return err
+			}
+			if len(questions) != 1 {
+				return fmt.Errorf("live room %s: no question %d", roomID, position)
+			}
+			q := &questions[0]
+			q.Answer, q.SecondsLeft = nil, nil // of the sample, see also liveState.Seconds
+			if q.QuestionResult != nil {
+				q.Outcome, q.Score = "blank", 0
+			}
+			p.groups, p.question = groups, q
+		}
+		if phase == "question" {
+			return nil
+		}
+		if p.ranking, err = loadRanking(ctx, tx, roomID, position); err != nil || phase == "ended" {
 			return err
 		}
+		rows, _ := tx.Query(ctx, `select a.id::text, aq.answer, `+outcomeSQL+`, (aq.score * `+shownPointsSQL+`)::float8
+			from public.attempts a join public.attempt_questions aq on aq.attempt_id = a.id
+			where a.room_id = $1::uuid and aq.position = $2::int`, roomID, position)
+		p.results = map[string]liveResult{}
+		for rows.Next() {
+			var id string
+			var r liveResult
+			if err := rows.Scan(&id, &r.answer, &r.outcome, &r.score); err != nil {
+				return err
+			}
+			p.results[id] = r
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
 	}
-	questions[0].SecondsLeft = nil // see liveState.Seconds
-	l.Groups, l.Question = groups, &questions[0]
-	return nil
+	if s.live.byKey == nil || len(s.live.byKey) >= 100 {
+		s.live.byKey = map[string]*livePhase{}
+	}
+	s.live.byKey[key] = &p
+	return &p, nil
 }
 
-// loadRanking adds up the closed questions, and returns the first players and the one of attemptID.
+// fill copies the phase into the state, with the first players of the ranking and the one of attemptID.
+func (l *liveState) fill(p *livePhase, limit int, attemptID string) {
+	l.Groups, l.Question = p.groups, p.question
+	for i, player := range p.ranking {
+		player.Mine = player.attemptID == attemptID
+		if i < limit || player.Mine {
+			l.Ranking = append(l.Ranking, player)
+		}
+	}
+	if r, ok := p.results[attemptID]; ok {
+		q := *p.question
+		own := *q.QuestionResult
+		own.Outcome, own.Score = r.outcome, r.score
+		q.Answer, q.QuestionResult = r.answer, &own
+		l.Question = &q
+	}
+}
+
+// loadRanking adds up the closed questions, or takes the final score of a submitted attempt.
 // least ignores null, so a question without an answer took all of its time.
-func loadRanking(ctx context.Context, db querier, roomID string, closed, limit int, attemptID *string) ([]rankedPlayer, error) {
+func loadRanking(ctx context.Context, db querier, roomID string, closed int) ([]rankedPlayer, error) {
 	rows, _ := db.Query(ctx, `
 		with totals as (
 		  select a.id, a.learner_name,
-		         round(coalesce(sum(aq.score) filter (where aq.position <= $2::int), 0) / sum(aq.points) * a.max_score, 2) as score,
-		         coalesce(sum(least(a.question_seconds, extract(epoch from aq.locked_at - aq.opened_at)))
+		         coalesce(a.score, round(coalesce(sum(aq.score) filter (where aq.position <= $2::int), 0)
+		           / sum(aq.points) * a.max_score, 2)) as score,
+		         coalesce(a.duration_seconds, sum(least(a.question_seconds, extract(epoch from aq.locked_at - aq.opened_at)))
 		           filter (where aq.position <= $2::int and aq.opened_at is not null), 0)::int as seconds
 		  from public.attempts a join public.attempt_questions aq on aq.attempt_id = a.id
 		  where a.room_id = $1::uuid group by a.id
@@ -94,9 +191,11 @@ func loadRanking(ctx context.Context, db querier, roomID string, closed, limit i
 		  select *, rank() over (order by score desc, seconds) as place,
 		         row_number() over (order by score desc, seconds, learner_name, id) as n from totals
 		)
-		select place, learner_name, score::float8, coalesce(id = $4::uuid, false) from ranked
-		where n <= $3::int or id = $4::uuid order by n`, roomID, closed, limit, attemptID)
-	return pgx.CollectRows(rows, pgx.RowToStructByPos[rankedPlayer])
+		select id::text, place, learner_name, score::float8 from ranked order by n`, roomID, closed)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (p rankedPlayer, err error) {
+		err = row.Scan(&p.attemptID, &p.Place, &p.LearnerName, &p.Score)
+		return p, err
+	})
 }
 
 ///////// Learner /////////
@@ -151,18 +250,15 @@ type playerState struct {
 	LearnerName string `json:"learnerName,omitempty"`
 }
 
-// getLive runs every 2 seconds for every learner in the room, so an unchanged phase costs two short queries.
+// getLive runs every 2 seconds for every learner in the room, so an unchanged phase costs one query.
 func (s *server) getLive(_ http.ResponseWriter, r *http.Request) (any, error) {
-	id, err := s.findAttempt(r)
-	if err != nil {
-		return nil, err
-	}
 	var state playerState
-	var roomID, title, name string
+	var id, roomID, title, name string
 	ctx := r.Context()
-	err = s.db.QueryRow(ctx, `
-		select r.id::text, e.title, a.learner_name, case when a.submitted_at is not null then 'ended' else `+phaseSQL+` end,
-		       r.position, `+phaseSecondsSQL+`,
+	guestID, session := attemptKeys(r)
+	err := s.db.QueryRow(ctx, `
+		select a.id::text, r.id::text, e.title, a.learner_name,
+		       case when a.submitted_at is not null then 'ended' else `+phaseSQL+` end, r.position, `+phaseSecondsSQL+`,
 		       (select count(*) from public.attempt_questions where attempt_id = a.id),
 		       (select count(*) from public.attempts where room_id = r.id),
 		       exists (select 1 from public.attempt_questions
@@ -170,8 +266,8 @@ func (s *server) getLive(_ http.ResponseWriter, r *http.Request) (any, error) {
 		from public.attempts a
 		join public.live_rooms r on r.id = a.room_id
 		join public.exams e on e.id = a.exam_id
-		where a.id = $1::uuid`, id).Scan(&roomID, &title, &name, &state.Phase, &state.Position, &state.Seconds,
-		&state.Total, &state.Players, &state.Locked)
+		where a.id = (`+findAttemptSQL+`)`, examCode(r), guestID, session).Scan(&id, &roomID, &title, &name,
+		&state.Phase, &state.Position, &state.Seconds, &state.Total, &state.Players, &state.Locked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNoAttempt
 	}
@@ -186,18 +282,12 @@ func (s *server) getLive(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if state.Phase == "lobby" || state.Phase == "ready" {
 		return state, nil
 	}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if state.Phase != "ended" {
-			if err := state.loadLiveQuestion(ctx, tx, id); err != nil {
-				return err
-			}
-		}
-		if state.Phase != "question" {
-			state.Ranking, err = loadRanking(ctx, tx, roomID, state.Position, 5, &id)
-		}
-		return err
-	})
-	return state, err
+	p, err := s.livePhase(ctx, roomID, state.Phase, state.Position)
+	if err != nil {
+		return nil, err
+	}
+	state.fill(p, 5, id)
+	return state, nil
 }
 
 // answerLive locks an answer to the open question. It does not tell whether the answer is right.
@@ -316,56 +406,46 @@ func (s *server) getRoom(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		var state hostState
-		var roomID string
-		var sample *string // any attempt will do, they all have the same paper
-		err := tx.QueryRow(ctx, `
-			select r.id::text, `+phaseSQL+`, r.position, `+phaseSecondsSQL+`, sample.id::text,
-			       (select count(*) from public.attempt_questions where attempt_id = sample.id),
-			       (select count(*) from public.attempts where room_id = r.id), answers.locked, answers.scored
-			from public.live_rooms r
-			left join lateral (select id from public.attempts where room_id = r.id limit 1) sample on true
-			cross join lateral (
-			  select count(aq.answer) filter (where aq.locked_at is not null) as locked,
-			         count(*) filter (where aq.score > 0) as scored
-			  from public.attempts a join public.attempt_questions aq on aq.attempt_id = a.id and aq.position = r.position
-			  where a.room_id = r.id) answers
-			where r.exam_id = $1::uuid order by r.created_at desc limit 1`, id).Scan(&roomID, &state.Phase,
-			&state.Position, &state.Seconds, &sample, &state.Total, &state.Players, &state.Answered, &state.Scored)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		response.Room = &state
-		switch state.Phase {
-		case "lobby":
-			rows, _ := tx.Query(ctx, `select learner_name from public.attempts where room_id = $1::uuid
-				order by started_at, id`, roomID)
-			state.Names, err = pgx.CollectRows(rows, pgx.RowTo[string])
-			return err
-		case "question":
-			state.Scored = 0 // the screen may be on a projector
-		case "answer", "ended":
-			if state.Ranking, err = loadRanking(ctx, tx, roomID, state.Position, 10, nil); err != nil {
-				return err
-			}
-		}
-		if sample == nil || state.Phase == "ready" || state.Phase == "ended" {
-			return nil
-		}
-		if err := state.loadLiveQuestion(ctx, tx, *sample); err != nil || state.Question == nil {
-			return err
-		}
-		state.Question.Answer = nil // of one learner, not for this screen
-		if state.Question.QuestionResult != nil {
-			state.Question.Outcome, state.Question.Score = "blank", 0
-		}
-		return nil
-	})
-	return response, err
+	var state hostState
+	var roomID string
+	err = s.db.QueryRow(ctx, `
+		select r.id::text, `+phaseSQL+`, r.position, `+phaseSecondsSQL+`,
+		       coalesce((select count(*) from public.attempt_questions
+		                 where attempt_id = (select id from public.attempts where room_id = r.id limit 1)), 0),
+		       (select count(*) from public.attempts where room_id = r.id), answers.locked, answers.scored
+		from public.live_rooms r
+		cross join lateral (
+		  select count(aq.answer) filter (where aq.locked_at is not null) as locked,
+		         count(*) filter (where aq.score > 0) as scored
+		  from public.attempts a join public.attempt_questions aq on aq.attempt_id = a.id and aq.position = r.position
+		  where a.room_id = r.id) answers
+		where r.exam_id = $1::uuid order by r.created_at desc limit 1`, id).Scan(&roomID, &state.Phase,
+		&state.Position, &state.Seconds, &state.Total, &state.Players, &state.Answered, &state.Scored)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return response, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	response.Room = &state
+	if state.Phase == "question" {
+		state.Scored = 0 // the screen may be on a projector
+	}
+	if state.Phase == "lobby" {
+		rows, _ := s.db.Query(ctx, `select learner_name from public.attempts where room_id = $1::uuid
+			order by started_at, id`, roomID)
+		state.Names, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return response, err
+	}
+	if state.Phase == "ready" || state.Players == 0 { // the Lecturer can delete attempts
+		return response, nil
+	}
+	p, err := s.livePhase(ctx, roomID, state.Phase, state.Position)
+	if err != nil {
+		return nil, err
+	}
+	state.fill(p, 10, "")
+	return response, nil
 }
 
 // withRoom locks the open room of an exam of this Lecturer.
@@ -458,7 +538,8 @@ func (s *server) endLive(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.withRoom(r, func(tx pgx.Tx, roomID, _ string, _ int) error { return endRoom(r.Context(), tx, roomID) })
 }
 
-// endRoom submits the attempts of a room. If no question was opened, nobody has used up their attempt.
+// endRoom submits the attempts of a room.
+// shortcut: one by one, 200 people take some seconds, score them in one query if rooms get larger. If no question was opened, nobody has used up their attempt.
 func endRoom(ctx context.Context, tx pgx.Tx, roomID string) error {
 	var started bool
 	err := tx.QueryRow(ctx, `update public.live_rooms set ended_at = now() where id = $1::uuid returning position > 0`,

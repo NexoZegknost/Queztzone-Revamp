@@ -263,3 +263,29 @@ func TestLiveRoomLimits(t *testing.T) {
 	set(`live = false`)
 	host.fail("POST", manage, "", errInvalidRequest)
 }
+
+func TestLiveSetting(t *testing.T) {
+	_, host, manage := newLive(t)
+	path := strings.TrimSuffix(manage, "/live")
+	var saved map[string]any
+	save := func(live bool, want int) {
+		t.Helper()
+		saved["live"] = live
+		host.call("PUT", path, toJSON(saved), want, nil)
+		if want == 200 {
+			host.call("GET", path, "", 200, &saved)
+		}
+	}
+	host.call("GET", path, "", 200, &saved)
+	host.exec(`update public.banks set owner_id = (select owner_id from public.exams where code = $1)`, arenaCode)
+	save(false, 200)
+	save(true, 200)
+	if saved["live"] != true {
+		t.Errorf("saved: %v", saved["live"])
+	}
+	host.call("POST", manage, "", 200, nil)
+	save(false, 409) // people are coming into the room
+	saved["mode"], saved["questionSeconds"] = "practice", nil
+	host.call("POST", manage+"/end", "", 200, nil)
+	save(true, 400) // only an arena
+}

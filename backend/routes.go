@@ -24,6 +24,7 @@ type server struct {
 	appURL        string
 	send          sendFunc // nil: there is no mail server
 	cronSecret    string   // empty: nothing may start the email job
+	live          livePhases
 }
 
 func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient,
