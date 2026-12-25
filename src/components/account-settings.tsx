@@ -13,7 +13,7 @@ import { api, errorText, type Me } from "@/lib/api";
 export function AccountSettings() {
   const { data: me, error, reload } = useApi<Me>("/me");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!me) return <p className="text-muted-foreground">Đang tải…</p>;
+  if (!me) return <p className="loading text-muted-foreground">Đang tải…</p>;
   return (
     <Fresh>
       <Section title="Thông tin cá nhân">

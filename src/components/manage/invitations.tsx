@@ -27,7 +27,7 @@ export function Invitations({ id, exam }: { id: string; exam: OwnExam }) {
   const [busy, setBusy] = useState(false);
   const [now] = useState(Date.now);
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!data) return <p className="text-muted-foreground">Đang tải danh sách mời…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải danh sách mời…</p>;
   const closed = !!exam.closesAt && Date.parse(exam.closesAt) <= now;
   const waiting = data.invitations.filter((i) => i.status === "waiting").length;
 

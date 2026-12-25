@@ -53,7 +53,7 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
       </Notice>
     );
   }
-  if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  if (!result) return <p className="loading text-muted-foreground">Đang tải kết quả…</p>;
   return <Details result={result} path={path} late={late} latest />;
 }
 
@@ -62,7 +62,7 @@ export function PastResult({ params }: Pick<PageProps<"/bai-da-lam/[id]">, "para
   const path = `/attempts/${encodeURIComponent(use(params).id)}`;
   const { data: result, error, reload } = useApi<Result>(`${path}/result`);
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  if (!result) return <p className="loading text-muted-foreground">Đang tải kết quả…</p>;
   return <Details result={result} path={path} />;
 }
 
@@ -119,7 +119,7 @@ function Summary({ result, late, canRetry }: { result: Result; late?: number | n
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
   return (
     <section className="mb-8 flex flex-wrap items-center gap-x-7 gap-y-5 rounded-[18px] border bg-card p-4.5 sm:p-5.5">
-      <div className="grid size-32 flex-none place-content-center rounded-3xl bg-[#c5c2ff] p-2 text-center text-[#17183b]">
+      <div className="grid size-32 flex-none place-content-center rounded-3xl bg-[#cfe0ff] p-2 text-center text-[#10203c]">
         {score === null ? (
           <>
             <LockIcon aria-hidden className="mx-auto size-10" />

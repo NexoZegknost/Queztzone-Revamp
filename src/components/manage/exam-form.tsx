@@ -730,7 +730,7 @@ function QuestionPoints({
         </Button>
       </p>
     );
-  if (!data) return <p className="text-muted-foreground">Đang tải câu hỏi…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải câu hỏi…</p>;
   const own = new Map(value.map((p) => [p.number, p.points]));
   return (
     <div>

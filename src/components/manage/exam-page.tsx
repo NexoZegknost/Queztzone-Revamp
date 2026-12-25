@@ -24,7 +24,7 @@ const TABS = [
   ["gop-y", "Góp ý"],
 ] as const;
 
-const Loading = () => <p className="text-muted-foreground">Đang tải bài kiểm tra…</p>;
+const Loading = () => <p className="loading text-muted-foreground">Đang tải bài kiểm tra…</p>;
 
 export function ExamPage({ params, searchParams }: Pick<PageProps<"/bai-kiem-tra/[id]">, "params" | "searchParams">) {
   const { id } = use(params);

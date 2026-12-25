@@ -17,7 +17,7 @@ const sentText = (email: string, sent: boolean) =>
 export function Welcome({ next }: { next: string }) {
   const { data: me, error, reload } = useApi<Me>("/me");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!me) return <p className="text-muted-foreground">Đang tải…</p>;
+  if (!me) return <p className="loading text-muted-foreground">Đang tải…</p>;
   return (
     <section className={card}>
       <ProfileForm me={me} next={next} />

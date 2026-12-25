@@ -18,7 +18,7 @@ export function ExamsPage() {
   const { data, error, reload } = useApi<{ exams: ListedExam[] }>("/manage/exams");
   const [filter, setFilter] = useState("");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!data) return <p className="text-muted-foreground">Đang tải bài kiểm tra…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải bài kiểm tra…</p>;
   const exams = data.exams.filter((e) => !filter || status(e) === filter);
 
   return (

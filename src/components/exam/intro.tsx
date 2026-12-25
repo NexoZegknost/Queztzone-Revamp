@@ -46,7 +46,7 @@ export function Intro({ params, searchParams }: Pick<PageProps<"/bai/[code]">, "
         <p>{errorText(error)}</p>
       </Notice>
     );
-  if (!exam) return <p className="text-muted-foreground">Đang tải bài…</p>;
+  if (!exam) return <p className="loading text-muted-foreground">Đang tải bài…</p>;
   return <Start exam={exam} joinkey={typeof joinkey === "string" ? joinkey : ""} reload={reload} />;
 }
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Tinos } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import "./noel.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam-pro",
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 };
 
 // Chạy trước khi trang hiện ra để không nháy sai màu.
-const themeScript = `(function(){var t;try{t=localStorage.getItem("theme")}catch(e){}if(t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches)document.documentElement.classList.add("dark")})()`;
+const themeScript = `(function(){var t,e;try{t=localStorage.getItem("theme");e=localStorage.getItem("effects")}catch(_){}var c=document.documentElement.classList;if(t?t!=="light":matchMedia("(prefers-color-scheme: dark)").matches)c.add("dark");if(t==="noel")c.add("noel");if(e==="off")c.add("still")})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

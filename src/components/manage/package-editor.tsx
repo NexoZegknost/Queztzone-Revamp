@@ -22,7 +22,7 @@ export function PackageEditor({ params }: Pick<PageProps<"/goi-cau-hoi/[id]">, "
   return <Fresh key={id}>{id === "moi" ? <Load /> : <LoadPackage id={id} />}</Fresh>;
 }
 
-const Loading = () => <p className="text-muted-foreground">Đang tải gói câu hỏi…</p>;
+const Loading = () => <p className="loading text-muted-foreground">Đang tải gói câu hỏi…</p>;
 
 function LoadPackage({ id }: { id: string }) {
   const { data, error, reload } = useApi<Package>(`/packages/${encodeURIComponent(id)}`);

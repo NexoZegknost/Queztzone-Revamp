@@ -16,7 +16,7 @@ export function Joinkeys({ id, exam }: { id: string; exam: OwnExam }) {
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!data) return <p className="text-muted-foreground">Đang tải mã làm bài…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải mã làm bài…</p>;
   const unused = data.joinkeys.filter((k) => !k.usedAt && !k.sentTo);
   const sent = data.joinkeys.filter((k) => !k.usedAt && k.sentTo);
   const used = data.joinkeys.filter((k) => k.usedAt);

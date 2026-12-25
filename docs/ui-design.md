@@ -10,46 +10,54 @@ Tài liệu này gồm phần giao diện dùng chung cho cả trang (màu, ch�
 
 ## Màu
 
-Giá trị cho `src/app/globals.css`. Dark dùng lớp `.dark` như cấu hình hiện có. Thẻ, popover và menu dùng cùng một màu nền.
+Light là nền trắng, màu nhấn xanh dương. Dark là nền xanh đậm, màu nhấn vàng. Giá trị nằm ở `src/app/globals.css` (Light, Dark) và `src/app/noel.css`. Dark dùng lớp `.dark`, Noel dùng cả `.dark` và `.noel`. Thẻ, popover và menu dùng cùng một màu nền.
 
-| Biến shadcn | Light | Dark | Dùng cho |
-|---|---|---|---|
-| `--background`, `--sidebar` | `#f5f6fc` | `#0b0a26` | Nền trang, menu trái |
-| `--foreground`, `--card-foreground`, `--popover-foreground`, `--secondary-foreground`, `--accent-foreground`, `--sidebar-foreground` | `#17183b` | `#f3f4ff` | Chữ |
-| `--card`, `--popover` | `#ffffff` | `#1d1e3e` | Thẻ, menu |
-| `--primary`, `--sidebar-primary` | `#4648e0` | `#5257f5` | Nút chính |
-| `--primary-foreground`, `--sidebar-primary-foreground` | `#ffffff` | `#ffffff` | Chữ trên nút chính |
-| `--secondary`, `--muted`, `--sidebar-accent` | `#e6e8f7` | `#34365b` | Nút phụ, đầu bảng, mục menu đang mở |
-| `--muted-foreground` | `#5a5f7d` | `#b2b6d6` | Chữ phụ, chỉ đặt trên nền trang hoặc thẻ |
-| `--accent` | `#e7e8ff` | `#2d2f68` | Đáp án đang chọn, câu đã làm, khi rê chuột |
-| `--border`, `--sidebar-border` | `#d9dcee` | `#444772` | Viền thẻ, đường kẻ |
-| `--input` | `#8287a8` | `#7d82a8` | Viền ô nhập |
-| `--ring`, `--sidebar-ring`, `--sidebar-accent-foreground` | `#4144d6` | `#b0b5ff` | Viền khi focus, chữ nhấn, viền đáp án đang chọn |
-| `--destructive` | `#b3243a` | `#ffa3ad` | Chữ báo lỗi, câu sai |
+| Biến shadcn | Light | Dark | Noel | Dùng cho |
+|---|---|---|---|---|
+| `--background`, `--sidebar` | `#ffffff` | `#07182f` | `#0a2a20` | Nền trang, menu trái |
+| `--foreground`, `--card-foreground`, `--popover-foreground`, `--secondary-foreground`, `--accent-foreground`, `--sidebar-foreground` | `#10203c` | `#f1f6ff` | `#f6fbf7` | Chữ |
+| `--card`, `--popover` | `#ffffff` | `#10284a` | `#123c2e` | Thẻ, menu |
+| `--primary`, `--sidebar-primary` | `#1d5fe0` | `#ffc93c` | `#ffd257` | Nút chính |
+| `--primary-foreground`, `--sidebar-primary-foreground` | `#ffffff` | `#10203c` | `#2a1d00` | Chữ trên nút chính |
+| `--secondary`, `--muted`, `--sidebar-accent` | `#e9f0fc` | `#213f69` | `#23543f` | Nút phụ, đầu bảng, mục menu đang mở |
+| `--muted-foreground` | `#52607a` | `#b0c2dd` | `#b9d3c5` | Chữ phụ, chỉ đặt trên nền trang hoặc thẻ |
+| `--accent` | `#dbe8ff` | `#25487a` | `#2c5f49` | Đáp án đang chọn, câu đã làm, khi rê chuột |
+| `--border`, `--sidebar-border` | `#d3ddee` | `#34527d` | `#3d6f58` | Viền thẻ, đường kẻ |
+| `--input` | `#7b8aa5` | `#7a93b8` | `#7fa893` | Viền ô nhập |
+| `--ring`, `--sidebar-ring`, `--sidebar-accent-foreground` | `#1a56cf` | `#ffd667` | `#ffdc7a` | Viền khi focus, chữ nhấn, viền đáp án đang chọn |
+| `--destructive` | `#b3243a` | `#ffa3ad` | `#ffb0b8` | Chữ báo lỗi, câu sai |
 
 Thêm tám biến chưa có trong shadcn:
 
-| Biến | Light | Dark | Dùng cho |
-|---|---|---|---|
-| `--success` | `#0b6b4e` | `#6fe0b0` | Chữ và biểu tượng câu đúng |
-| `--success-muted` | `#dcf5ea` | `#12382f` | Nền đáp án đúng |
-| `--destructive-muted` | `#fde8ea` | `#47202f` | Nền đáp án sai, báo mất mạng |
-| `--highlight` | `#ffe27a` | `#6b5710` | Nền chữ được tô sáng |
-| `--highlight-foreground` | `#17183b` | `#fff7d6` | Chữ được tô sáng |
-| `--notice` | `#fff1cc` | `#3a2f12` | Nền khung quy tắc, nền câu đúng một phần |
-| `--notice-border` | `#c98a12` | `#c2922f` | Viền khung quy tắc |
-| `--partial` | `#855000` | `#ffd27a` | Chữ và biểu tượng câu đúng một phần |
+| Biến | Light | Dark | Noel | Dùng cho |
+|---|---|---|---|---|
+| `--success` | `#0b6b4e` | `#6fe0b0` | `#8ff0c4` | Chữ và biểu tượng câu đúng |
+| `--success-muted` | `#dcf5ea` | `#12382f` | `#1c6a4b` | Nền đáp án đúng |
+| `--destructive-muted` | `#fde8ea` | `#47202f` | `#5a2430` | Nền đáp án sai, báo mất mạng |
+| `--highlight` | `#ffe27a` | `#6b5710` | `#6b5710` | Nền chữ được tô sáng |
+| `--highlight-foreground` | `#10203c` | `#fff7d6` | `#fff7d6` | Chữ được tô sáng |
+| `--notice` | `#fff1cc` | `#3a2f12` | `#3a2f12` | Nền khung quy tắc, nền câu đúng một phần |
+| `--notice-border` | `#c98a12` | `#c2922f` | `#c2922f` | Viền khung quy tắc |
+| `--partial` | `#855000` | `#ffb37a` | `#ffb37a` | Chữ và biểu tượng câu đúng một phần |
 
-Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#8f8bff`, vàng `#ffd27a`, xanh lá nhạt `#bdf0da`.
+Màu minh họa, giống nhau ở mọi theme: xanh dương nhạt `#cfe0ff`, xanh dương `#6fa0ff`, vàng `#ffd27a`, xanh lá nhạt `#bdf0da`.
 
 Đúng và sai luôn có biểu tượng và chữ đi kèm, không chỉ phân biệt bằng màu.
 
-## Light và Dark
+## Các theme
 
-- Lần đầu vào trang, theme theo cài đặt của máy. Người dùng đổi bằng nút mặt trăng hoặc mặt trời trên thanh trên, lựa chọn được nhớ lại.
+- Lần đầu vào trang, theme theo cài đặt của máy. Người dùng đổi trong nút bánh răng cạnh nút tài khoản (Sáng, Tối, Noel), lựa chọn được nhớ lại trên trình duyệt đó.
 - Hình trong câu hỏi luôn nằm trên nền trắng, vì phần lớn hình trong đề vẽ nét đen.
 - Công thức lấy màu chữ xung quanh nên tự đổi theo theme.
-- Đề giấy và phiếu trả lời luôn là giấy trắng chữ đen ở cả hai theme, chỉ phần nền quanh tờ giấy đổi màu.
+- Đề giấy và phiếu trả lời luôn là giấy trắng chữ đen ở mọi theme, chỉ phần nền quanh tờ giấy đổi màu.
+
+### Noel
+
+- Nền xanh thông ban đêm. Dây đèn ở đầu trang, cây thông và hộp quà ở góc trái (cuối trang trên màn hình hẹp).
+- Nút chính đỏ phủ tuyết, nút phụ viền kẹo gậy, logo và ảnh đại diện đội mũ. Đáp án đang chọn dùng màu vàng, không dùng đỏ, để không nhầm với câu sai.
+- Tuyết rơi phía sau nội dung nên không che câu hỏi.
+- Xe tuần lộc kéo ngang ở các dòng "Đang tải…" (lớp `loading`), và chạy qua cuối màn hình một lần khi mở bài làm, lặp lại khi còn chờ mở hoặc nộp bài (lớp `flyby`). Xe không chặn thao tác bấm và không làm chậm việc mở bài.
+- Tuyết và xe tắt được trong nút bánh răng, và tự tắt khi máy bật giảm chuyển động.
 
 ## Chữ và hình khối
 
@@ -60,7 +68,7 @@ Màu minh họa, giống nhau ở cả hai theme: tím nhạt `#c5c2ff`, tím `#
 
 ## Khung trang
 
-- Thanh trên cao 64px: nút menu, logo, ô tìm kiếm ở giữa, nút đổi theme, nút "Đăng nhập" hoặc ảnh đại diện.
+- Thanh trên cao 64px: nút menu, logo, ô tìm kiếm ở giữa, nút bánh răng, nút "Đăng nhập" hoặc ảnh đại diện.
 - Bấm ảnh đại diện mở menu: tên, email, "Bài đã làm", "Đăng xuất". Mục dành cho Lecturer nằm trong tài liệu đăng nhập.
 - Menu trái rộng 232px: "Trang chủ", "Bài đã làm", và "Làm tiếp bằng mã" cho khách. Từ 900px trở lên menu luôn hiện và thu gọn được, hẹp hơn thì mở từ nút menu.
 - Trên điện thoại, ô tìm kiếm xuống dòng riêng dưới logo.

@@ -36,7 +36,7 @@ export function BankPage() {
   useLayoutEffect(() => () => setDialog(null), []);
 
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!data) return <p className="text-muted-foreground">Đang tải ngân hàng câu hỏi…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải ngân hàng câu hỏi…</p>;
   const bank = data.banks.find((b) => b.id === wanted) ?? data.banks[0];
   const pick = (id: string) => setQuery({ bank: id, q: "", chapter: "", level: "", type: "", status: "" });
 
@@ -160,7 +160,7 @@ function Questions({ bank }: { bank: Bank }) {
   }, [bank.id, query, pages, version]);
 
   if (error) return <LoadError error={error} reload={() => setVersion((n) => n + 1)} />;
-  if (!list) return <p className="text-muted-foreground">Đang tải câu hỏi…</p>;
+  if (!list) return <p className="loading text-muted-foreground">Đang tải câu hỏi…</p>;
 
   const { questions, groups, total } = list;
   const chosen = questions.filter((q) => picked.has(q.number));

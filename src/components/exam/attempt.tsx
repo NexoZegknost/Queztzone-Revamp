@@ -59,11 +59,20 @@ function AttemptPage({ code }: { code: string }) {
     if (phase === "submitted" && session.getSnapshot().phase === phase) router.replace(`/bai/${code}/ket-qua`);
   }, [phase, session, router, code]);
 
+  // Theme Noel: xe tuần lộc chạy qua khi mở bài và trong lúc chờ. Đứng đầu cả hai nhánh để không chạy lại từ đầu.
+  const waiting = phase === "loading" || phase === "submitted" || state.submitting;
+  const sleigh = <div aria-hidden className="flyby" data-waiting={waiting} />;
+
   if (exam && attempt && (phase === "open" || phase === "expired"))
-    return exam.mode === "arena" ? (
-      <Arena session={session} state={state} exam={exam} attempt={attempt} />
-    ) : (
-      <Quiz session={session} state={state} exam={exam} attempt={attempt} />
+    return (
+      <>
+        {sleigh}
+        {exam.mode === "arena" ? (
+          <Arena session={session} state={state} exam={exam} attempt={attempt} />
+        ) : (
+          <Quiz session={session} state={state} exam={exam} attempt={attempt} />
+        )}
+      </>
     );
 
   const home = (
@@ -72,55 +81,58 @@ function AttemptPage({ code }: { code: string }) {
     </Link>
   );
   return (
-    <main className="px-4 py-12">
-      {phase === "locked" ? (
-        <Notice
-          title="Bài đang mở ở nơi khác"
-          actions={
-            <>
-              <Button onClick={() => session.open(true)}>Làm tiếp ở đây</Button>
-              {home}
-            </>
-          }
-        >
-          <p>Trang này đã ngừng nhận câu trả lời. Các câu đã lưu vẫn còn.</p>
-          <p className="font-medium text-destructive">
-            Nếu thiết bị kia vẫn đang mở bài, bấm “Làm tiếp ở đây” có thể làm bài bị nộp ngay. Hãy đóng bài
-            trên thiết bị kia trước.
+    <>
+      {sleigh}
+      <main className="px-4 py-12">
+        {phase === "locked" ? (
+          <Notice
+            title="Bài đang mở ở nơi khác"
+            actions={
+              <>
+                <Button onClick={() => session.open(true)}>Làm tiếp ở đây</Button>
+                {home}
+              </>
+            }
+          >
+            <p>Trang này đã ngừng nhận câu trả lời. Các câu đã lưu vẫn còn.</p>
+            <p className="font-medium text-destructive">
+              Nếu thiết bị kia vẫn đang mở bài, bấm “Làm tiếp ở đây” có thể làm bài bị nộp ngay. Hãy đóng bài
+              trên thiết bị kia trước.
+            </p>
+          </Notice>
+        ) : phase === "missing" ? (
+          <Notice
+            title="Trình duyệt này không có bài đang làm"
+            actions={
+              <>
+                <Link href={`/bai/${code}`} className={buttonVariants()}>
+                  Mở trang của bài
+                </Link>
+                {home}
+              </>
+            }
+          >
+            <p>Nếu bạn đang làm dở trên máy khác, nhập mã làm tiếp ở trang chủ. Nếu bạn làm bằng tài khoản, đăng nhập lại rồi mở trang của bài.</p>
+          </Notice>
+        ) : phase === "error" ? (
+          <Notice
+            title="Chưa mở được bài"
+            actions={
+              <>
+                <Button onClick={() => session.open(false)}>Thử lại</Button>
+                {home}
+              </>
+            }
+          >
+            <p>{state.error}</p>
+          </Notice>
+        ) : (
+          <p role="status" className="text-center text-muted-foreground">
+            {phase === "submitted" ? "Đang mở kết quả…" : "Đang mở bài…"}
           </p>
-        </Notice>
-      ) : phase === "missing" ? (
-        <Notice
-          title="Trình duyệt này không có bài đang làm"
-          actions={
-            <>
-              <Link href={`/bai/${code}`} className={buttonVariants()}>
-                Mở trang của bài
-              </Link>
-              {home}
-            </>
-          }
-        >
-          <p>Nếu bạn đang làm dở trên máy khác, nhập mã làm tiếp ở trang chủ. Nếu bạn làm bằng tài khoản, đăng nhập lại rồi mở trang của bài.</p>
-        </Notice>
-      ) : phase === "error" ? (
-        <Notice
-          title="Chưa mở được bài"
-          actions={
-            <>
-              <Button onClick={() => session.open(false)}>Thử lại</Button>
-              {home}
-            </>
-          }
-        >
-          <p>{state.error}</p>
-        </Notice>
-      ) : (
-        <p role="status" className="text-center text-muted-foreground">
-          {phase === "submitted" ? "Đang mở kết quả…" : "Đang mở bài…"}
-        </p>
-      )}
-    </main>
+        )}
+      </main>
+    </>
   );
 }
 
