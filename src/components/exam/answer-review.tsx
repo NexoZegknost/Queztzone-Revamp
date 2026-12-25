@@ -28,7 +28,7 @@ function Part({ result, label, children }: { result?: boolean; label: string; ch
   );
 }
 
-/** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem. */
+/** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem; rỗng thì chỉ hiện đáp án. */
 export function AnswerReview({ question, who = "Bạn" }: { question: ResultQuestion; who?: string }) {
   const { answer } = question;
 
@@ -53,9 +53,10 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
                 <Content text={text} className="min-w-0 flex-1" />
               </div>
               <p className="flex flex-none items-center gap-2 text-[15px]">
-                <Icon aria-hidden className="size-4.5" strokeWidth={3} />
+                {who && <Icon aria-hidden className="size-4.5" strokeWidth={3} />}
                 <span>
-                  {blank ? "Chưa chọn" : `${who} chọn ${word(chosen)}`}, đáp án <b>{word(key)}</b>
+                  {who && (blank ? "Chưa chọn, " : `${who} chọn ${word(chosen)}, `)}
+                  {who ? "đáp án" : "Đáp án"} <b>{word(key)}</b>
                 </span>
               </p>
             </li>
@@ -113,6 +114,12 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
           const accepted = question.key.blanks[id] ?? [];
           const { caseSensitive } = question.content;
           const isRight = !!text && accepted.some((one) => cleanBlank(one, caseSensitive) === cleanBlank(text, caseSensitive));
+          if (!who)
+            return (
+              <Part key={id} result label={`(${id})`}>
+                <b className="wrap-anywhere">{accepted.join(" hoặc ")}</b>
+              </Part>
+            );
           return (
             <Part key={id} result={text ? isRight : undefined} label={`(${id})`}>
               {text ? <b className="wrap-anywhere">{text}</b> : "Bỏ trống"}
@@ -137,9 +144,9 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
           const want = question.key.pairs[id];
           const isRight = sameText(right, chosen, want);
           return (
-            <Part key={id} result={chosen ? isRight : undefined} label={`${i + 1}.`}>
+            <Part key={id} result={!who || (chosen ? isRight : undefined)} label={`${i + 1}.`}>
               <Content text={text} />
-              <p>Đã nối với: {chosen ? show(chosen) : "bỏ trống"}</p>
+              {who && <p>Đã nối với: {chosen ? show(chosen) : "bỏ trống"}</p>}
               {!isRight && <p>Đáp án: {show(want)}</p>}
             </Part>
           );
@@ -157,7 +164,7 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
         <ol className="grid grid-cols-[minmax(0,1fr)] gap-2">
           {question.key.order.map((id, i) => {
             const at = order.indexOf(id);
-            const isRight = sameText(items, order[i], id);
+            const isRight = !who || sameText(items, order[i], id);
             return (
               <Part key={id} result={isRight || at >= 0 ? isRight : undefined} label={`${i + 1}.`}>
                 <Content text={items.find((item) => item.id === id)?.text ?? ""} />

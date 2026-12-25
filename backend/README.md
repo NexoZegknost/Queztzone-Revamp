@@ -20,7 +20,7 @@ Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở
 - `seed` thêm năm bài mẫu, mã `EX-MAUTHU234567`, `EX-MAUBAD234567` (đủ ba dạng câu), `EX-MAUGAY234567` (mã khóa `1234`), `PR-MAULUYEN2345` (luyện tập) và `CT-MAUDAU234567` (đấu trường, phải đăng nhập).
 - `admin` đặt quản trị viên, xem phần dưới.
 
-Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài), [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi), [docs/manage-api.md](../docs/manage-api.md) (gói câu hỏi, bài kiểm tra, lượt làm) và [docs/class-api.md](../docs/class-api.md) (lớp học).
+Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài), [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi), [docs/manage-api.md](../docs/manage-api.md) (gói câu hỏi, bài kiểm tra, lượt làm), [docs/class-api.md](../docs/class-api.md) (lớp học) và [docs/live-api.md](../docs/live-api.md) (đấu trường trực tiếp).
 
 ## Đặt quản trị viên
 

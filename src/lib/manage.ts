@@ -41,6 +41,7 @@ export type Settings = Pick<
   | "trueFalseScale"
   | "mode"
   | "questionSeconds"
+  | "live"
 > & {
   packageId: string;
   access: "private" | "restricted" | "public";
@@ -127,6 +128,7 @@ export const INFO_FIELDS = [
 export const newSettings = (packageId: string): Settings => ({
   title: "",
   mode: "exam",
+  live: false,
   questionSeconds: null,
   packageId,
   description: "",
@@ -175,7 +177,10 @@ export function normalize(input: Settings): Settings {
     s.maxAttempts = 1;
     s.timeLimitMinutes = null;
     s.questionSeconds ??= 30;
-  } else s.questionSeconds = null;
+  } else {
+    s.questionSeconds = null;
+    s.live = false;
+  }
   const next = { ...s };
   if (guestsUncounted(s)) next.allowGuests = false;
   if (!s.closesAt) {

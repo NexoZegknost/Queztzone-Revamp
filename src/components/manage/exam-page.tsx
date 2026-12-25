@@ -8,6 +8,7 @@ import { Fresh } from "@/components/fresh";
 import { useApi } from "@/hooks/use-api";
 import type { Me } from "@/lib/api";
 import { newSettings, type OwnExam, type Package } from "@/lib/manage";
+import { cn } from "@/lib/utils";
 import { Attempts } from "./attempts";
 import { Essays } from "./essays";
 import { ExamForm } from "./exam-form";
@@ -62,6 +63,15 @@ function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: str
           {label}
         </Link>
       ))}
+      {exam.live && (
+        <Link
+          href={`/bai-kiem-tra/${id}/truc-tiep`}
+          {...guard}
+          className={cn(textLink, "ml-auto flex min-h-11 flex-none items-center px-1.5 sm:px-3.5")}
+        >
+          Phòng thi
+        </Link>
+      )}
     </nav>
   );
   if (!tab) return <Settings id={id} saved={exam} reload={reload} tabs={tabs} />;

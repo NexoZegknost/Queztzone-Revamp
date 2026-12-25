@@ -55,6 +55,7 @@ type examSettings struct {
 	Mode             string     `json:"mode"`
 	QuestionSeconds  *int       `json:"questionSeconds"`
 	EmailScores      *bool      `json:"emailScores"` // null: unchanged, on for a new test
+	Live             bool       `json:"live"`        // arena only
 }
 
 type examPoints struct {
@@ -98,17 +99,18 @@ func newExamCode(mode string) string { return codePrefixes[mode] + newCode() + n
 // saveExam stores the settings over an exam that ownerID owns.
 func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examInput) error {
 	var access, packageID, mode, code string
-	var attempted, hidden bool
-	err := tx.QueryRow(ctx, `select access, package_id::text, mode, code,
-		exists (select 1 from public.attempts where exam_id = $1::uuid), hidden_reason is not null
-		from public.exams where id = $1::uuid`, examID).Scan(&access, &packageID, &mode, &code, &attempted, &hidden)
+	var attempted, hidden, live bool
+	err := tx.QueryRow(ctx, `select access, package_id::text, mode, code, live,
+		exists (select 1 from public.attempts where exam_id = $1::uuid)
+		  or exists (select 1 from public.live_rooms where exam_id = $1::uuid and ended_at is null), hidden_reason is not null
+		from public.exams where id = $1::uuid`, examID).Scan(&access, &packageID, &mode, &code, &live, &attempted, &hidden)
 	if err != nil {
 		return err
 	}
 	if hidden && body.Access != "private" {
 		return errExamHidden
 	}
-	if body.Mode != mode && attempted {
+	if (body.Mode != mode || body.Live != live) && attempted {
 		return errModeFixed
 	}
 	if body.Mode != mode || body.NewCode {
@@ -132,7 +134,7 @@ func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examI
 		  safekey = $15, require_joinkey = $16, show_score = $17, show_answers = $18, display = $19,
 		  questions_per_page = $20::int, scoring = $21, multiply_by_level = $22, true_false_scale = $23,
 		  total_points = $24::float8::numeric, penalize_wrong = $25, penalty_rate = $26::float8::numeric,
-		  mode = $27, question_seconds = $28::int, code = $29, email_scores = coalesce($30::boolean, email_scores)
+		  mode = $27, question_seconds = $28::int, code = $29, email_scores = coalesce($30::boolean, email_scores), live = $31
 		where id = $1::uuid`, examID,
 		body.Title, body.PackageID, body.Description, body.Rules, body.InfoFields,
 		body.Access, body.ShuffleQuestions, body.ShuffleOptions, body.OpensAt,
@@ -140,7 +142,7 @@ func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examI
 		body.Safekey, body.RequireJoinkey, body.ShowScore, body.ShowAnswers, body.Display,
 		body.QuestionsPerPage, body.Scoring, body.MultiplyByLevel, body.TrueFalseScale,
 		body.TotalPoints, body.PenalizeWrong, body.PenaltyRate,
-		body.Mode, body.QuestionSeconds, code, body.EmailScores)
+		body.Mode, body.QuestionSeconds, code, body.EmailScores, body.Live)
 	if err != nil {
 		return err
 	}
@@ -301,7 +303,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		select title, package_id::text, description, rules, info_fields, access, shuffle_questions, shuffle_options,
 		       opens_at, closes_at, time_limit_minutes, max_attempts, allow_guests, safekey, require_joinkey,
 		       show_score, show_answers, display, questions_per_page, scoring, multiply_by_level, true_false_scale,
-		       total_points::float8, penalize_wrong, penalty_rate::float8, mode, question_seconds, email_scores,
+		       total_points::float8, penalize_wrong, penalty_rate::float8, mode, question_seconds, email_scores, live,
 		       (select coalesce(jsonb_agg(jsonb_build_object('number', question_number, 'points', points)), '[]')
 		        from public.exam_points where exam_id = e.id),
 		       code, (select count(*) from public.attempts where exam_id = e.id), hidden_reason
@@ -309,7 +311,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		&e.Title, &e.PackageID, &e.Description, &e.Rules, &e.InfoFields, &e.Access, &e.ShuffleQuestions, &e.ShuffleOptions,
 		&e.OpensAt, &e.ClosesAt, &e.TimeLimitMinutes, &e.MaxAttempts, &e.AllowGuests, &e.Safekey, &e.RequireJoinkey,
 		&e.ShowScore, &e.ShowAnswers, &e.Display, &e.QuestionsPerPage, &e.Scoring, &e.MultiplyByLevel, &e.TrueFalseScale,
-		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Mode, &e.QuestionSeconds, &e.EmailScores, &e.Points, &e.Code, &e.AttemptCount,
+		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Mode, &e.QuestionSeconds, &e.EmailScores, &e.Live, &e.Points, &e.Code, &e.AttemptCount,
 		&e.HiddenReason)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errExamNotFound

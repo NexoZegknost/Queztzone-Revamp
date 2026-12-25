@@ -131,6 +131,8 @@ type Exam = ExamSummary & {
   display: "full" | "paged" | "grouped" | "paper";
   questionsPerPage: number | null; // chỉ có khi display là "paged"
   questionSeconds: number | null; // chỉ có ở đấu trường
+  live: boolean; // đấu trường cả lớp thi cùng lúc, xem live-api.md
+  roomOpen: boolean; // phòng thi trực tiếp đang mở
   totalPoints: number | null; // null: cộng điểm thô
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án

@@ -89,6 +89,7 @@ erDiagram
 | `failed_codes` | một lần nhập sai mã trong ngày gần nhất | địa chỉ IP, lúc nhập |
 | `attempt_starts` | một lượt làm bắt đầu trong ngày gần nhất | địa chỉ IP, lúc bắt đầu |
 | `classes`, `class_members`, `class_exams` | lớp học, một học sinh trong lớp, một bài giao cho lớp ([class-api.md](class-api.md)) | tên, mã lớp, còn nhận học sinh hay không |
+| `live_rooms` | một buổi thi trực tiếp của một đấu trường ([live-api.md](live-api.md)) | câu đang mở, giờ mở, giờ đóng, giờ kết thúc |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 | `reviews` | lịch ôn của một câu đã ôn ít nhất một lần | tài khoản, mã câu hỏi, số lần liên tiếp ôn đúng, ngày ôn lại |
 | `study_days` | một ngày có học của một tài khoản | số bài đã nộp, số câu đã ôn, số câu đã thuộc |
@@ -155,6 +156,7 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 | `opens_at`, `closes_at` | mở ngay, vô thời hạn | thời gian mở bài |
 | `time_limit_minutes` | không giới hạn | số phút cho mỗi lượt |
 | `question_seconds` | chỉ có ở đấu trường | số giây cho mỗi câu, giao diện điền sẵn 30 |
+| `live` | tắt, chỉ có ở đấu trường | cả lớp thi cùng lúc trong phòng do Lecturer mở |
 | `max_attempts` | không giới hạn | số lần làm của mỗi người |
 | `allow_guests` | cho phép | tắt để bắt buộc đăng nhập |
 | `safekey` | không khóa | một mã chung cho cả lớp |
@@ -198,7 +200,7 @@ Các phần trong một gói không được chồng nhau: hai phần bất kỳ
 - **Chốt câu** là lúc học sinh bấm trả lời. Từ đó câu trả lời không đổi được nữa (`locked_at`), rồi server mới gửi đáp án và lời giải. Câu thuộc nhóm thì phần chung hiện lại ở mỗi câu.
 - **Luyện lại câu sai:** tạo một lượt mới trỏ về lượt cũ (`retry_of`), gồm đúng những câu chưa được trọn điểm, kể cả câu bỏ trống, và trộn lại phương án. Làm xong còn câu sai thì luyện tiếp được. Lượt này không tính vào `max_attempts`, không cần thêm joinkey, và không gửi email.
 - **Đổi chế độ** được cho tới khi có lượt làm đầu tiên. Đổi thì cấp mã mới theo tiền tố mới. Database chặn việc đổi sau đó.
-- **Đấu trường** làm lúc nào cũng được trong thời gian mở, không cần vào cùng lúc. Vì mỗi người chỉ có một lượt nên phải đăng nhập hoặc dùng joinkey.
+- **Đấu trường** làm lúc nào cũng được trong thời gian mở, không cần vào cùng lúc, trừ khi bật `live`: học sinh chỉ vào được khi Lecturer mở phòng, xem [live-api.md](live-api.md). Vì mỗi người chỉ có một lượt nên phải đăng nhập hoặc dùng joinkey.
 
 **Điểm đấu trường** của một câu:
 

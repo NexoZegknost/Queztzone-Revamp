@@ -24,6 +24,7 @@ type server struct {
 	appURL        string
 	send          sendFunc // nil: there is no mail server
 	cronSecret    string   // empty: nothing may start the email job
+	live          livePhases
 }
 
 func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient,
@@ -59,6 +60,8 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /api/exams/{code}/attempt/next", api(s.nextQuestion))
 	mux.HandleFunc("POST /api/exams/{code}/attempt/retry", api(s.retryAttempt))
 	mux.HandleFunc("GET /api/exams/{code}/leaderboard", api(s.getLeaderboard))
+	mux.HandleFunc("GET /api/exams/{code}/live", api(s.getLive))
+	mux.HandleFunc("POST /api/exams/{code}/live/answer", api(s.answerLive))
 	mux.HandleFunc("POST /api/exams/{code}/attempt/feedback", api(s.sendFeedback))
 	mux.HandleFunc("GET /api/attempts", api(s.listPastAttempts))
 	mux.HandleFunc("GET /api/attempts/{attempt}/result", api(s.getResult))
@@ -117,6 +120,12 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /api/manage/exams/{exam}/joinkeys", api(s.createJoinkeys))
 	mux.HandleFunc("POST /api/manage/attempts/{attempt}/extra-time", api(s.addExtraTime))
 	mux.HandleFunc("DELETE /api/manage/attempts/{attempt}", api(s.deleteAttempt))
+
+	mux.HandleFunc("GET /api/manage/exams/{exam}/live", api(s.getRoom))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/live", api(s.openRoom))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/live/next", api(s.nextLive))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/live/close", api(s.closeLive))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/live/end", api(s.endLive))
 
 	mux.HandleFunc("GET /api/manage/exams/{exam}/invitations", api(s.listInvitations))
 	mux.HandleFunc("POST /api/manage/exams/{exam}/invitations", api(s.addInvitations))

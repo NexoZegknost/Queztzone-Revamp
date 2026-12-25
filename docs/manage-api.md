@@ -73,6 +73,7 @@ Gói thiếu câu vẫn lưu được, vì Lecturer có thể soạn gói trư�
 type Settings = {
   mode: "exam" | "practice" | "arena"; // đổi thì cấp mã mới; đã có lượt làm thì lỗi 409 mode_fixed
   questionSeconds: number | null; // bắt buộc với "arena", chế độ khác phải là null
+  live: boolean; // cả lớp thi cùng lúc, chỉ với "arena", xem live-api.md; đổi được khi nào thì như mode
   title: string;
   packageId: string;
   description: string; // Markdown
