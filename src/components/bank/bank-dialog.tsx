@@ -7,6 +7,7 @@ import { DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api, errorText } from "@/lib/api";
 import type { Bank } from "@/lib/bank";
+import { newId } from "@/lib/storage";
 
 type Row = { id?: string; key: string; title: string };
 
@@ -93,7 +94,7 @@ export function BankForm({ bank, onSaved }: { bank?: Bank; onSaved: (id: string)
           <Button
             variant="outline"
             className="mt-2"
-            onClick={() => setRows([...rows, { key: crypto.randomUUID(), title: "" }])}
+            onClick={() => setRows([...rows, { key: newId(), title: "" }])}
           >
             Thêm chương
           </Button>

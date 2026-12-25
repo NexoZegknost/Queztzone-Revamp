@@ -2,7 +2,7 @@
 
 import { use, useLayoutEffect, useState, type ReactNode } from "react";
 import { useApi } from "@/hooks/use-api";
-import { blankQuestion, copyQuestion, type Bank, type SavedQuestion } from "@/lib/bank";
+import { blankBody, blankQuestion, copyQuestion, type Bank, type SavedQuestion } from "@/lib/bank";
 import { Editor } from "./editor";
 import { LoadError } from "./load-error";
 
@@ -65,6 +65,6 @@ function LoadBank({ bankId, from, as }: { bankId: string; from?: SavedQuestion; 
       : as === "group" || as === "copy"
         ? (from?.group ?? null)
         : null;
-  const initial = as === "copy" && from ? copyQuestion(from) : blankQuestion({ ...like, group });
+  const initial = as === "copy" && from ? copyQuestion(from) : blankQuestion({ ...like, group }, blankBody(from?.type));
   return <Editor bank={bank} initial={initial} siblings={group?.id ? from!.siblings : []} />;
 }

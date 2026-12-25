@@ -75,7 +75,7 @@ export const LEVELS = [
 export const newOption = (): Option => ({ id: newId(), text: "" });
 const newOptions = () => Array.from({ length: 4 }, newOption);
 
-export function blankBody(type: QuestionType): Body {
+export function blankBody(type: QuestionType = "multiple_choice"): Body {
   if (type === "true_false")
     return { type, content: { statements: newOptions(), fixedOrder: false }, answer: { statements: {} } };
   if (type === "numeric") return { type, content: { exact: false, decimals: null }, answer: { value: "" } };
@@ -84,7 +84,7 @@ export function blankBody(type: QuestionType): Body {
 
 export const blankQuestion = (
   like: Pick<BankQuestion, "chapterId" | "level" | "group"> = { chapterId: null, level: null, group: null },
-  body = blankBody("multiple_choice"),
+  body = blankBody(),
 ): BankQuestion => ({
   ...body,
   prompt: "",
