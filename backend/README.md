@@ -35,7 +35,7 @@ Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, là
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Máy chủ AI có API kiểu OpenAI, ví dụ `https://api.howtofix.si/v1` với model `deepseek-v4.1-flash`. Thiếu một trong ba thì các nút AI không hiện. Khóa này chỉ đặt ở server |
 
-Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã, nên khi chạy thật chỉ để Next.js gọi tới server này. Next.js chuyển nguyên header này từ người gọi, nên trước Next.js phải có một lớp ghi đè nó, như Vercel [vẫn làm](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
+Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã và số lượt làm mới. Next.js chuyển nguyên header này từ người gọi, nên dù chạy ở đâu, lớp đứng trước Next.js và server Go phải ghi đè nó, nếu không ai cũng giả được địa chỉ. Vercel [làm sẵn việc này](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
 
 ## Chạy thật trên Vercel và Supabase
 
@@ -61,7 +61,7 @@ Không commit chuỗi kết nối lên GitHub. Chạy thử cấu hình Vercel �
 
 ## Gửi email
 
-Việc gửi email chạy mỗi khi có yêu cầu này, khi chạy thật thì lịch trong `vercel.json` gọi 15 phút một lần:
+Việc gửi email chạy mỗi khi có yêu cầu này, khi chạy thật thì lịch trong `vercel.json` gọi 15 phút một lần. Gói Hobby có thể gọi trễ tới 15 phút, nên một email có thể mất khoảng 30 phút mới được gửi:
 
 ```bash
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:8080/api/jobs/emails
