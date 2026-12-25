@@ -81,6 +81,7 @@ erDiagram
 | `attempts` | lượt làm bài | chế độ, lượt gốc nếu là luyện lại, tài khoản (trống nếu là khách), tên, giờ bắt đầu, giờ nộp, thời gian làm, điểm, highlight, mã làm tiếp, thiết bị đang làm, giờ cộng thêm |
 | `attempt_questions` | một câu trong đề của một lượt làm | thứ tự, câu hỏi, thứ tự phương án, câu trả lời, giờ mở, giờ chốt, điểm, đánh dấu |
 | `failed_codes` | một lần nhập sai mã trong ngày gần nhất | địa chỉ IP, lúc nhập |
+| `attempt_starts` | một lượt làm bắt đầu trong ngày gần nhất | địa chỉ IP, lúc bắt đầu |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
 
 ## Ngân hàng câu hỏi

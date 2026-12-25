@@ -35,6 +35,7 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 | 409 | `submitted` | bài đã nộp, kể cả do hết giờ hoặc do vi phạm hai thiết bị |
 | 409 | `not_submitted` | xem kết quả khi chưa nộp |
 | 429 | `too_many_tries` | nhập sai mã quá nhiều lần, chờ 10 phút |
+| 429 | `too_many_starts` | một địa chỉ mạng đã bắt đầu 2.000 lượt trong 24 giờ |
 | 500 | `internal` | lỗi server |
 
 ## Đăng nhập

@@ -435,6 +435,10 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 		return nil, errWrongJoinkey
 	}
 
+	if err := s.checkStarts(r); err != nil {
+		return nil, err
+	}
+
 	var attemptID string
 	var learnerID, resumeCode *string
 	if learner != nil {
@@ -472,6 +476,9 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 			if err := useJoinkey(ctx, tx, exam.id, joinkey, attemptID); err != nil {
 				return err
 			}
+		}
+		if err := recordStart(ctx, tx, r); err != nil {
+			return err
 		}
 		paper, err := drawPaper(ctx, tx, exam, learnerID)
 		if err != nil {

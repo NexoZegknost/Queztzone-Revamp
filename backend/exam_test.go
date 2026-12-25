@@ -456,6 +456,33 @@ func TestEntry(t *testing.T) {
 	b.fail("POST", path+"/attempts", `{"name":"An","joinkey":"ABCD2345"}`, errTooManyTries)
 }
 
+func TestStartLimit(t *testing.T) {
+	a := newApp(t)
+	a.exec(`insert into public.attempt_starts (ip) select '127.0.0.1' from generate_series(1, $1::int)`, maxStartsPerDay-1)
+	a.browser().start(sampleCode, `{"name":"An"}`)
+	path, last := "/api/exams/"+sampleCode+"/attempts", a.browser()
+	last.fail("POST", path, `{"name":"Bình"}`, errTooManyStarts)
+	a.exec(`update public.attempt_starts set started_at = now() - interval '25 hours'`)
+	last.start(sampleCode, `{"name":"Bình"}`)
+}
+
+func TestClientIP(t *testing.T) {
+	for header, want := range map[string]string{
+		"":                              "192.0.2.1",
+		"not an address":                "192.0.2.1",
+		"203.0.113.9, 198.51.100.7":     "198.51.100.7",
+		"::ffff:198.51.100.7":           "198.51.100.7",
+		"2001:db8:1:2:aaaa:bbbb:c:d":    "2001:db8:1:2::",
+		"9.9.9.9, 2001:db8:1:2:3:4:5:6": "2001:db8:1:2::",
+	} {
+		r := httptest.NewRequest("GET", "/", nil) // from 192.0.2.1
+		r.Header.Set("X-Forwarded-For", header)
+		if got := clientIP(r); got != want {
+			t.Errorf("%q: got %q, want %q", header, got, want)
+		}
+	}
+}
+
 func TestPoints(t *testing.T) {
 	a := newApp(t)
 	b := a.browser()
