@@ -31,8 +31,8 @@ Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, là
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập bằng Google được |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Máy chủ gửi email (cổng 465, TLS), ví dụ `smtp.gmail.com`, cách tạo tài khoản ở [docs/email-design.md](../docs/email-design.md#việc-bạn-cần-làm-trên-google). Thiếu `SMTP_HOST` thì server chỉ in email ra log, còn khi `APP_URL` là `https://` thì từ chối gửi email, kể cả thư đặt lại mật khẩu |
 | `CRON_SECRET` | Chuỗi ngẫu nhiên từ 16 ký tự, để dịch vụ hẹn giờ gọi được việc gửi email. Thiếu thì không ai gọi được |
-| `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
-| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |
+| `IMAGES_DIR` | Thư mục ảnh và file nghe, mặc định `images` |
+| `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh và file nghe được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Nếu bucket giới hạn loại file thì cho phép `image/jpeg`, `audio/mpeg` và `audio/mp4`, mỗi file tới 4 MB. Khóa này chỉ đặt ở server |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Máy chủ AI có API kiểu OpenAI, ví dụ `https://api.howtofix.si/v1` với model `deepseek-v4.1-flash`. Thiếu một trong ba thì các nút AI không hiện. Khóa này chỉ đặt ở server |
 
 Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để giới hạn số lần nhập sai mã và số lượt làm mới. Next.js chuyển nguyên header này từ người gọi, nên dù chạy ở đâu, lớp đứng trước Next.js và server Go phải ghi đè nó, nếu không ai cũng giả được địa chỉ. Vercel [làm sẵn việc này](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
@@ -41,7 +41,7 @@ Server lấy địa chỉ IP của người dùng từ `X-Forwarded-For` để g
 
 [vercel.json](../vercel.json) chạy cả trang trong một dự án Vercel, bằng [Vercel Services](https://vercel.com/docs/services) (còn beta):
 
-- `/api`, `/auth` và `/images` đi thẳng tới server Go, các đường dẫn khác tới Next.js. Ở đây không cần Next.js đứng giữa, vì Vercel [ghi đè `X-Forwarded-For`](https://vercel.com/docs/headers/request-headers#x-forwarded-for) bằng địa chỉ thật của người gọi.
+- `/api`, `/auth`, `/images` và `/audio` đi thẳng tới server Go, các đường dẫn khác tới Next.js. Ở đây không cần Next.js đứng giữa, vì Vercel [ghi đè `X-Forwarded-For`](https://vercel.com/docs/headers/request-headers#x-forwarded-for) bằng địa chỉ thật của người gọi.
 - Next.js gọi server Go qua `BACKEND_URL` do Vercel tự đặt. Không tự thêm biến này trên Vercel.
 - Mỗi lần gộp vào `main`, Vercel chạy `migrate` rồi mới build và thay bản đang chạy. Bản cũ còn chạy trong lúc đó, nên migration mới phải để bản cũ dùng được. `migrate` lỗi thì bản cũ được giữ nguyên.
 - Các nhánh khác không được dựng bản xem trước, vì chúng sẽ dùng chung cơ sở dữ liệu thật và không đăng nhập Google được.

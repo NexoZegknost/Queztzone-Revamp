@@ -8,6 +8,8 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 | 400 | `incomplete_question` | đưa vào sử dụng một câu chưa đủ đề bài, phương án hoặc đáp án, hoặc nhóm chưa có phần dùng chung |
 | 400 | `invalid_image` | ảnh không phải JPEG, quá 2 MB hoặc quá 1600 px mỗi chiều |
 | 409 | `too_many_images` | tổng ảnh của Lecturer vượt 200 MB |
+| 400 | `invalid_audio` | file nghe không phải MP3 hay M4A, hoặc quá 4 MB |
+| 409 | `too_much_audio` | tổng file nghe của Lecturer vượt 100 MB |
 | 400 | `too_many_questions` | nhập quá 500 câu hoặc quá 4 MB một lượt |
 | 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |
@@ -176,6 +178,10 @@ type Response = {
 ## Ảnh
 
 `POST /api/images`: nội dung request là chính file JPEG, trả `{ path: "/images/<id>" }` để chèn vào Markdown. Trình duyệt thu nhỏ và đổi sang JPEG trước khi gửi.
+
+## File nghe
+
+`POST /api/audio`: nội dung request là chính file MP3 hoặc M4A, trả `{ path: "/audio/<id>.mp3" }` để chèn vào Markdown như ảnh. Server nhận dạng file bằng các byte đầu, không tin tên file.
 
 ## Gợi ý bằng AI
 

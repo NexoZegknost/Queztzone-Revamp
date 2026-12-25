@@ -7,6 +7,7 @@ import remarkMath from "remark-math";
 import { cn } from "@/lib/utils";
 import { blankSlots } from "@/lib/blank-slots";
 import { keepPunctuation } from "@/lib/keep-punctuation";
+import { AudioPlayer } from "@/components/audio-player";
 import { ZoomImage } from "@/components/zoom-image";
 
 const BlankContext = createContext<(id: string) => ReactNode>(() => null);
@@ -18,6 +19,9 @@ const slot = { "blank-slot": BlankSlot } as Components;
 export const readBlank = (id: string) => (
   <span className="rounded-md border border-dashed border-input px-2 whitespace-nowrap text-muted-foreground">({id}) …</span>
 );
+
+// File nghe viết như ảnh: ![tên](/audio/….mp3)
+const isAudio = (src: unknown): src is string => typeof src === "string" && src.startsWith("/audio/");
 
 const table: Components["table"] = ({ children }) => (
   <div
@@ -40,15 +44,21 @@ const block: Components = {
   a,
   // Hình có nút phóng to, mà nút không được nằm trong thẻ p.
   p: ({ children }) => <div>{children}</div>,
-  img: ({ src, alt }) => <ZoomImage src={String(src)} alt={alt ?? ""} />,
+  img: ({ src, alt }) =>
+    isAudio(src) ? <AudioPlayer src={src} name={alt ?? ""} /> : <ZoomImage src={String(src)} alt={alt ?? ""} />,
 };
 // Đáp án nằm trong label, nên chỉ dùng thẻ trong dòng và không có nút bên trong.
 const inline: Components = {
   ...slot,
   a: ({ children }) => <>{children}</>,
   p: ({ children }) => <span>{children}</span>,
-  // eslint-disable-next-line @next/next/no-img-element -- ảnh đã thu nhỏ sẵn và có thể nằm ở kho khác
-  img: ({ src, alt }) => <img src={src} alt={alt} className="inline-block max-h-60 rounded-lg bg-white" />,
+  img: ({ src, alt }) =>
+    isAudio(src) ? (
+      <AudioPlayer src={src} name={alt ?? ""} />
+    ) : (
+      // eslint-disable-next-line @next/next/no-img-element -- ảnh đã thu nhỏ sẵn và có thể nằm ở kho khác
+      <img src={src} alt={alt} className="inline-block max-h-60 rounded-lg bg-white" />
+    ),
 };
 
 /** Hiển thị Markdown, LaTeX, bảng và ảnh. Dùng cho đề, đáp án, lời giải và phần soạn của giáo viên. */

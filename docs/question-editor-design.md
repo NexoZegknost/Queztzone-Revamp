@@ -70,6 +70,12 @@ Dùng khi nhiều câu hỏi chung một đoạn văn, hình hoặc bảng số 
 - Chọn file hoặc dán ảnh thẳng vào ô. Nhận PNG, JPEG, WebP; ảnh được thu nhỏ còn tối đa 1600 px và đổi sang JPEG trước khi tải lên, nền trong suốt thành màu trắng.
 - Có ô mô tả hình, dùng cho trình đọc màn hình và khi ảnh không tải được.
 
+## File nghe
+
+- Có ở ô đề bài, phần dùng chung và giải thích. Phương án nằm trong nhãn bấm được nên không có nút này.
+- Nhận MP3 và M4A tới 4 MB, nghe thử trước khi chèn. File không được nén lại trong trình duyệt.
+- Học sinh nghe được nhiều lần, chưa giới hạn số lần nghe.
+
 ## Quy tắc
 
 - Câu mới là **nháp**. "Lưu nháp" không cần đủ nội dung; "Lưu và sử dụng" thì cần có đề bài, không còn phương án hoặc ý trống, có đủ đáp án và không có công thức lỗi. Chỉ câu đang dùng mới được bốc vào bài kiểm tra, và câu đang dùng chỉ lưu được khi đủ các điều kiện trên.

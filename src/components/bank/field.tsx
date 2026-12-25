@@ -1,11 +1,12 @@
 "use client";
 
-import { ImageIcon, SigmaIcon, TableIcon } from "lucide-react";
+import { HeadphonesIcon, ImageIcon, SigmaIcon, TableIcon } from "lucide-react";
 import { useId, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { textMathError } from "@/lib/math";
 import { formulaAt, formulasIn, gridFromTabs, splice, tableAt, tableToMarkdown } from "@/lib/question-text";
+import { AudioPanel } from "./audio-panel";
 import { FormulaPanel } from "./formula-panel";
 import { ImagePanel } from "./image-panel";
 import { TablePanel } from "./table-panel";
@@ -20,6 +21,7 @@ export type OpenPanel = { field: string; start: number; end: number; editing: bo
   | { kind: "math"; tex: string; block: boolean }
   | { kind: "table"; grid?: string[][] }
   | { kind: "image"; file?: File }
+  | { kind: "audio" }
 );
 
 /** Khung sửa công thức thứ n của ô, hoặc cả bảng chứa nó. */
@@ -60,6 +62,7 @@ export function Field({
   const inputId = useId();
   const open = panel?.field === id ? panel : null;
   const error = textMathError(value);
+  const hasAudio = [SHARED, PROMPT, EXPLANATION].includes(id);
 
   function insert(markdown: string, block: boolean, start: number, end: number) {
     const { text, caret } = splice(value, start, end, markdown, block);
@@ -73,6 +76,7 @@ export function Field({
   function openPanel(kind: OpenPanel["kind"], file?: File) {
     const { selectionStart: start, selectionEnd: end } = box.current!;
     const at = { field: id, start, end, editing: false };
+    if (kind === "audio") return onPanel({ ...at, kind });
     if (kind === "image") return onPanel({ ...at, kind, file });
     if (kind === "table") {
       const table = tableAt(value, start);
@@ -91,8 +95,9 @@ export function Field({
     onDone: (markdown: string, block: boolean) => insert(markdown, block, open.start, open.end),
   };
 
-  const tool = (kind: OpenPanel["kind"], text: string, Icon: typeof SigmaIcon) => (
+  const tool = (kind: OpenPanel["kind"], text: string, Icon: typeof SigmaIcon, hidden = false) => (
     <Button
+      hidden={hidden}
       variant="ghost"
       aria-label={text}
       title={text}
@@ -143,6 +148,8 @@ export function Field({
           {tool("math", "Công thức", SigmaIcon)}
           {tool("table", "Bảng", TableIcon)}
           {tool("image", "Hình ảnh", ImageIcon)}
+          {/* Phương án nằm trong nhãn bấm được, nên không đặt trình phát ở đó. */}
+          {tool("audio", "File nghe", HeadphonesIcon, !hasAudio)}
           {tools}
         </div>
       </div>
@@ -150,6 +157,7 @@ export function Field({
       {open?.kind === "math" && <FormulaPanel key={open.start} {...open} {...props!} />}
       {open?.kind === "table" && <TablePanel key={open.start} {...open} {...props!} />}
       {open?.kind === "image" && <ImagePanel {...open} {...props!} />}
+      {open?.kind === "audio" && <AudioPanel {...props!} />}
       {warning}
     </div>
   );

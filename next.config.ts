@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Trình duyệt gọi cùng tên miền nên cookie của backend dùng được mà không cần CORS.
   rewrites: () =>
-    ["/api/:path*", "/auth/:path*", "/images/:path*"].map((source) => ({
+    ["/api/:path*", "/auth/:path*", "/images/:path*", "/audio/:path*"].map((source) => ({
       source,
       destination: BACKEND_URL + source,
     })),

@@ -4,7 +4,7 @@ Giao tiếp giữa giao diện Next.js và server Go: đăng nhập, mở bài k
 
 ## Quy ước chung
 
-- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
+- Trình duyệt gọi cùng tên miền với trang. Next.js chuyển tiếp `/api/*`, `/auth/*`, `/images/*` và `/audio/*` tới server Go (mặc định `http://localhost:8080`) bằng `rewrites`.
 - Dữ liệu gửi và nhận đều là JSON. Thời điểm là chuỗi ISO 8601, khoảng thời gian là số giây.
 - Lượt làm của khách nằm trong cookie `httpOnly`, chỉ được gửi kèm các đường dẫn `/api/exams/{code}/…` của đúng bài đó. Vì vậy phải gọi các API này từ trình duyệt, không gọi từ Server Component, và luôn dùng `code` đúng như server trả về (chữ hoa, có gạch).
 - Người đã đăng nhập được nhận ra bằng cookie phiên, nên mở được lượt làm của mình trên mọi thiết bị. Các đường dẫn `…/attempt` chọn lượt chưa nộp trước, rồi tới lượt mới nhất. Khách đăng nhập giữa chừng vẫn làm tiếp lượt của khách.
@@ -398,9 +398,11 @@ type Response = {
 
 `durationSeconds` ở đấu trường là tổng thời gian trả lời, không tính lúc đọc lời giải.
 
-## Ảnh
+## Ảnh và file nghe
 
-`GET /images/{id}` trả về JPEG.
+`GET /images/{id}` trả về JPEG. `GET /audio/{id}.mp3` và `GET /audio/{id}.m4a` trả về file nghe.
+
+File nghe viết trong Markdown như ảnh: `![Bài nghe 1](/audio/<id>.mp3)`. Giao diện thấy đường dẫn bắt đầu bằng `/audio/` thì hiện trình phát, tên trong ngoặc vuông hiện phía trên.
 
 ## Dữ liệu mẫu
 
