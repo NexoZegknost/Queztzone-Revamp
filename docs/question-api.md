@@ -35,7 +35,7 @@ type Bank = { id: string; title: string; questionCount: number; chapters: Chapte
 | `q` | mã (`123`, `#123`) hoặc một đoạn trong đề bài, phần dùng chung |
 | `chapter` | `id` của chương, `none` là chưa xếp chương |
 | `level` | `1` đến `5`, `none` là chưa có mức độ |
-| `type` | `multiple_choice` |
+| `type` | `multiple_choice`, `true_false`, `numeric` |
 | `status` | `draft`, `active`, `archived`; bỏ trống là mọi câu chưa lưu trữ |
 | `offset` | bỏ qua bao nhiêu câu, mỗi lần trả tối đa 100 câu |
 
@@ -44,7 +44,7 @@ type Status = "draft" | "active" | "archived";
 type Response = {
   questions: {
     number: number;
-    type: "multiple_choice";
+    type: "multiple_choice" | "true_false" | "numeric";
     prompt: string;
     status: Status;
     level: number | null;
@@ -79,16 +79,30 @@ type Request = {
 
 ```ts
 type Question = {
-  type: "multiple_choice";
   prompt: string;
-  content: { options: { id: string; text: string }[]; multiple: boolean; fixedOrder: boolean }; // 2 đến 10 phương án
-  answer: { correct: string[] }; // id của phương án
   explanation: string;
   status: "draft" | "active"; // draft: được thiếu nội dung và đáp án
   level: number | null;
   chapterId: string | null; // bỏ qua nếu câu thuộc nhóm
   group: null | { id: string | null; prompt: string; chapterId: string | null; level: number | null };
-};
+} & (
+  | {
+      type: "multiple_choice";
+      content: { options: Option[]; multiple: boolean; fixedOrder: boolean }; // 2 đến 10 phương án
+      answer: { correct: string[] }; // id của phương án
+    }
+  | {
+      type: "true_false";
+      content: { statements: Option[]; fixedOrder: boolean }; // 1 đến 10 ý
+      answer: { statements: Record<string, boolean> }; // id của ý → đúng hay sai; active thì phải đủ mọi ý
+    }
+  | {
+      type: "numeric";
+      content: { exact: boolean; decimals: number | null }; // 0 đến 6, bắt buộc khi exact
+      answer: { value: string }; // nhận dấu phẩy, trả về dấu chấm; "" khi chưa có đáp án
+    }
+);
+type Option = { id: string; text: string };
 type SavedQuestion = Question & {
   number: number;
   bankId: string;
@@ -110,9 +124,9 @@ type Saved = {
 - **Nhóm:** khi tạo, `group.id` là `null` thì tạo nhóm mới, có `id` thì thêm câu vào nhóm đó. Lưu câu là lưu luôn phần dùng chung, chương và mức độ của nhóm. Chưa chuyển được câu có sẵn vào hay ra khỏi nhóm.
 - **Câu đã có người làm:** đổi loại câu, đề bài hay `content` thì tạo phiên bản mới cùng mã. Chỉ đổi đáp án thì chấm lại các bài đã nộp có phiên bản đang dùng. Đổi cả hai cùng lúc thì chỉ tạo phiên bản mới, bài cũ giữ nguyên điểm.
 - **Xóa:** câu chưa ai làm thì xóa hẳn, nhóm hết câu thì mất theo. Câu đã có người làm thì chuyển sang lưu trữ.
-- `id` của phương án do giao diện tạo, phải ngẫu nhiên và không trùng nhau trong câu.
+- `id` của phương án và của ý do giao diện tạo, phải ngẫu nhiên và không trùng nhau trong câu.
 
-Thêm loại câu mới trên server: thêm một nhánh vào `check` và `complete` trong `backend/questions.go`, và vào hàm chấm trong `backend/scoring.go`.
+Thêm loại câu mới trên server: thêm trường vào `questionContent`, `answerKey`, `answer` và một nhánh vào hàm chấm trong `backend/scoring.go`, rồi một nhánh vào `check` và `complete` trong `backend/questions.go`.
 
 ## Ảnh
 

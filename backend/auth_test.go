@@ -317,7 +317,7 @@ func TestSplitDraw(t *testing.T) {
 	a := newApp(t)
 	const path = "/api/exams/" + sampleCode
 	a.exec(`delete from public.package_parts where position = 2`)
-	a.exec(`update public.package_parts set draw = 'split', draw_count = 3, group_size = null, chapter_id = null,
+	a.exec(`update public.package_parts set type = null, draw = 'split', draw_count = 3, group_size = null, chapter_id = null,
 		level = null where position = 1`)
 	var singles int
 	if err := a.db.QueryRow(context.Background(), `select count(*) from public.questions

@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import type { Attempt, Exam } from "@/lib/api";
 import { AttemptSession, type Entry, type Snapshot } from "@/lib/attempt-session";
+import { missing } from "@/lib/answer";
 import { clock, points } from "@/lib/format";
 import {
   addHighlight,
@@ -37,7 +38,7 @@ import { groupLabel, sheetRows, splitPages } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 import { QuestionCard, SharedPrompt } from "./question";
 import { Rules } from "./rules";
-import { AnswerSheet, isDone, QuestionList } from "./sheet";
+import { AnswerSheet, QuestionList } from "./sheet";
 
 export function AttemptView({ params }: Pick<PageProps<"/bai/[code]/lam-bai">, "params">) {
   const { code } = use(params);
@@ -156,7 +157,7 @@ function Quiz({
   const single = display === "paged" && page.length === 1;
   const splitGroup = display === "grouped" ? groups.find((g) => g.id === questions[page[0]].groupId) : undefined;
   const disabled = phase !== "open" || state.submitting;
-  const done = questions.filter((q) => isDone(entries[q.position])).length;
+  const done = questions.filter((q) => !missing(q, entries[q.position].answer)).length;
 
   const onEntry = useCallback(
     (position: number, change: Partial<Entry>) => {
@@ -260,7 +261,7 @@ function Quiz({
   return (
     <>
       <header ref={trackHeight} className="sticky top-0 z-30 bg-background">
-        <div className="flex min-h-16 items-center gap-2 px-3 py-2.5 sm:gap-4 sm:px-5">
+        <div className="flex min-h-16 items-center gap-1.5 px-2 py-2.5 sm:gap-4 sm:px-5">
           <Link
             href="/"
             aria-label="Về trang chủ, đồng hồ vẫn chạy"
@@ -276,7 +277,7 @@ function Quiz({
                 render={
                   <Button
                     variant="secondary"
-                    className={cn("px-3.5 max-sm:text-[15px]", !splitGroup && "min-[900px]:hidden")}
+                    className={cn("px-3.5 max-sm:px-2.5 max-sm:text-[15px]", !splitGroup && "min-[900px]:hidden")}
                   />
                 }
               >
@@ -289,7 +290,7 @@ function Quiz({
             </Dialog>
           )}
           <Button
-            className="px-3.5 max-sm:text-[15px] sm:px-5"
+            className="px-2.5 max-sm:text-[15px] sm:px-5"
             disabled={disabled || checking}
             onClick={() => setChecking(true)}
           >
@@ -346,7 +347,7 @@ function Quiz({
               ? "min-[900px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
               : !paper
                 ? "min-[900px]:grid-cols-[minmax(0,1fr)_300px]"
-                : sheetRows(questions.length) > 20
+                : sheetRows(questions.filter((q) => q.type === "multiple_choice").length) > 20
                   ? "min-[900px]:grid-cols-[minmax(0,1fr)_428px]"
                   : "min-[900px]:grid-cols-[minmax(0,1fr)_260px]",
           )}
@@ -533,23 +534,24 @@ function Check({
   onSubmit: () => void;
 }) {
   const { entries, save, submitting, phase } = state;
-  const todo = attempt.questions.flatMap(({ position }, index) => {
+  const todo = attempt.questions.flatMap((question, index) => {
+    const { position } = question;
     const entry = entries[position];
-    const reasons = [!isDone(entry) && "Chưa trả lời", entry.marked && "Đã đánh dấu"].filter(Boolean);
+    const reasons = [missing(question, entry.answer), entry.marked && "Đã đánh dấu"].filter(Boolean);
     return reasons.length ? [{ position, index, reason: reasons.join(", ") }] : [];
   });
-  const blank = attempt.questions.filter((q) => !isDone(entries[q.position])).length;
+  const blank = attempt.questions.filter((q) => missing(q, entries[q.position].answer)).length;
   const maxPenalty = Math.max(0, ...attempt.questions.map((q) => q.penalty));
   return (
     <main className="mx-auto max-w-160 px-4 py-6">
       <h1 className="mb-1.5 text-[28px] font-bold text-balance">
-        {blank ? `Còn ${blank} câu chưa trả lời` : "Bạn đã trả lời hết các câu"}
+        {blank ? `Còn ${blank} câu chưa làm xong` : "Bạn đã trả lời hết các câu"}
       </h1>
       <p className="mb-5 text-muted-foreground">
-        Sau khi nộp, bạn không sửa được đáp án.
+        Sau khi nộp, bạn không sửa được câu trả lời.
         {exam.penalizeWrong &&
           maxPenalty > 0 &&
-          ` Câu sai bị trừ tối đa ${points(maxPenalty)} điểm, câu bỏ trống không bị trừ.`}
+          ` Câu trắc nghiệm sai bị trừ tối đa ${points(maxPenalty)} điểm, câu bỏ trống không bị trừ.`}
       </p>
       {todo.length > 0 && (
         <section className="mb-6">
