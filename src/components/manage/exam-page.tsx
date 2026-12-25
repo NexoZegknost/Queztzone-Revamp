@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { use } from "react";
+import { LoadError } from "@/components/bank/load-error";
+import { Fresh } from "@/components/fresh";
+import { useApi } from "@/hooks/use-api";
+import type { Me } from "@/lib/api";
+import { newSettings, type OwnExam, type Package } from "@/lib/manage";
+import { Attempts } from "./attempts";
+import { ExamForm } from "./exam-form";
+import { textLink } from "./fields";
+import { Joinkeys } from "./joinkeys";
+
+const TABS = [
+  ["", "Thiết lập"],
+  ["luot-lam", "Lượt làm"],
+  ["ma-lam-bai", "Mã làm bài"],
+] as const;
+
+const Loading = () => <p className="text-muted-foreground">Đang tải bài kiểm tra…</p>;
+
+export function ExamPage({ params, searchParams }: Pick<PageProps<"/bai-kiem-tra/[id]">, "params" | "searchParams">) {
+  const { id } = use(params);
+  const { muc, package: packageId } = use(searchParams);
+  return (
+    <Fresh key={`${id} ${muc}`}>
+      {id === "moi" ? <Settings wanted={String(packageId)} /> : <LoadExam id={id} tab={String(muc ?? "")} />}
+    </Fresh>
+  );
+}
+
+export type TabLinks = (guard?: Pick<Parameters<typeof Link>[0], "onNavigate">) => React.ReactNode;
+
+function LoadExam({ id, tab }: { id: string; tab: string }) {
+  const { data: exam, error, reload } = useApi<OwnExam>(`/manage/exams/${encodeURIComponent(id)}`);
+  if (error) return <LoadError error={error} reload={reload} />;
+  if (!exam) return <Loading />;
+  const tabs: TabLinks = (guard) => (
+    <nav aria-label="Các mục của bài" className="mb-5 flex gap-1 overflow-x-auto border-b">
+      {TABS.map(([value, label]) => (
+        <Link
+          key={value}
+          href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
+          aria-current={tab === value ? "page" : undefined}
+          {...guard}
+          className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-3.5 font-medium outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+  if (!tab) return <Settings id={id} saved={exam} reload={reload} tabs={tabs} />;
+  return (
+    <>
+      <Link href="/bai-kiem-tra" className={textLink}>
+        Bài kiểm tra
+      </Link>
+      <h1 className="mt-1 mb-3 text-[28px]/tight font-extrabold wrap-anywhere">{exam.title}</h1>
+      {tabs()}
+      {tab === "ma-lam-bai" ? <Joinkeys id={id} exam={exam} /> : <Attempts id={id} exam={exam} />}
+    </>
+  );
+}
+
+function Settings({
+  wanted,
+  ...props
+}: {
+  /** Gói chọn sẵn cho bài mới. */
+  wanted?: string;
+  id?: string;
+  saved?: OwnExam;
+  reload?: () => void;
+  tabs?: TabLinks;
+}) {
+  const packages = useApi<{ packages: Package[] }>("/packages");
+  const { data: me } = useApi<Me>("/me");
+  if (packages.error) return <LoadError error={packages.error} reload={packages.reload} />;
+  if (!packages.data) return <Loading />;
+  const list = packages.data.packages;
+  if (!list.length)
+    return (
+      <p>
+        Bài kiểm tra lấy câu hỏi từ một gói, mà bạn chưa có gói nào.{" "}
+        <Link href="/goi-cau-hoi/moi" className={textLink}>
+          Tạo gói câu hỏi
+        </Link>
+      </p>
+    );
+  const initial = props.saved ?? newSettings((list.find((p) => p.id === wanted) ?? list[0]).id);
+  return <ExamForm {...props} initial={initial} packages={list} owner={me?.name ?? ""} />;
+}
