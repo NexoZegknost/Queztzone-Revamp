@@ -29,6 +29,7 @@ export function usePages<K extends string, T extends { id: string }>(path: strin
   }, [path, key, pages, version]);
   return {
     items: state?.items,
+    total: state?.total,
     error: state?.error,
     reload: () => setVersion((n) => n + 1),
     more: state && pages * PAGE < state.total ? () => setPages(pages + 1) : undefined,

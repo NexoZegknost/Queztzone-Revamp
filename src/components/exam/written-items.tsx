@@ -11,8 +11,10 @@ const Item = ({ label, text, line }: { label: string; text: string; line?: boole
 );
 const lettered = (options: Option[]) => options.map(({ id, text }, i) => <Item key={id} label={`${letter(i)}.`} text={text} />);
 
-/** Câu nối cặp và câu sắp xếp trên giấy: học sinh viết chữ cái thay cho ô chọn và nút bấm. */
-export function WrittenItems({ question }: { question: Extract<Question, { type: "matching" | "ordering" }> }) {
+/** Câu nối cặp, sắp xếp và tự luận trên giấy: học sinh viết bằng bút thay cho ô chọn, nút bấm và ô nhập. */
+export function WrittenItems({ question }: { question: Extract<Question, { type: "matching" | "ordering" | "essay" }> }) {
+  if (question.type === "essay")
+    return Array.from({ length: 8 }, (_, i) => <div key={i} className="h-8 border-b border-dotted" />);
   if (question.type === "matching")
     return (
       <>

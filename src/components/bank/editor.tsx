@@ -432,13 +432,22 @@ export function Editor({
                   <MatchingFields value={value} onChange={changeBody} {...field} />
                 ) : value.type === "ordering" ? (
                   <OrderingFields value={value} onChange={changeBody} {...field} />
-                ) : (
+                ) : value.type === "fill_blank" ? (
                   <BlankFields prompt={value.prompt} value={value} onChange={changeBody} />
+                ) : (
+                  <p className="text-muted-foreground">
+                    Học sinh viết bài làm bằng chữ. Bạn chấm ở mục “Chấm tự luận” của bài kiểm tra, và bài chỉ có điểm khi
+                    bạn chấm xong. Đấu trường không dùng được dạng câu này.
+                  </p>
                 )}
                 <Field
                   id={EXPLANATION}
-                  label="Giải thích (không bắt buộc)"
-                  hint="Lời giải hiện cho học sinh khi được xem đáp án"
+                  label={value.type === "essay" ? "Lời giải mẫu (không bắt buộc)" : "Giải thích (không bắt buộc)"}
+                  hint={
+                    value.type === "essay"
+                      ? "Hiện cho bạn khi chấm, và cho học sinh khi được xem đáp án"
+                      : "Lời giải hiện cho học sinh khi được xem đáp án"
+                  }
                   rows={3}
                   value={value.explanation}
                   onChange={(explanation) => change({ explanation })}

@@ -1,4 +1,4 @@
-import { CheckIcon, ContrastIcon, MinusIcon, XIcon } from "lucide-react";
+import { CheckIcon, ClockIcon, ContrastIcon, MinusIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Content } from "@/components/content";
 import { cleanBlank, sameText } from "@/lib/answer";
@@ -90,6 +90,21 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
     );
   }
 
+  if (question.type === "essay")
+    return (
+      <>
+        <p className="rounded-lg bg-secondary px-3.5 py-2.5 whitespace-pre-wrap wrap-anywhere">
+          {answer?.essay ?? "Không có bài làm."}
+        </p>
+        {question.comment && (
+          <div className="mt-2 rounded-lg bg-accent px-3.5 py-2.5">
+            <h4 className="font-semibold">Nhận xét của giáo viên</h4>
+            <p className="whitespace-pre-wrap wrap-anywhere">{question.comment}</p>
+          </div>
+        )}
+      </>
+    );
+
   if (question.type === "fill_blank")
     return (
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -179,6 +194,7 @@ export const outcomes = {
   right: { icon: CheckIcon, text: "Đúng", color: "text-success", fill: "bg-success-muted" },
   partial: { icon: ContrastIcon, text: "Đúng một phần", color: "text-partial", fill: "bg-notice" },
   wrong: { icon: XIcon, text: "Sai", color: "text-destructive", fill: "bg-destructive-muted" },
+  ungraded: { icon: ClockIcon, text: "Chờ giáo viên chấm", color: "text-partial", fill: "bg-notice" },
   blank: { icon: MinusIcon, text: "Bỏ trống", color: "text-muted-foreground", fill: "bg-secondary" },
 };
 
@@ -194,8 +210,9 @@ export function OutcomeLine({ question }: { question: ResultQuestion }) {
       <span className="font-normal text-muted-foreground">#{question.number}</span>
       {question.points > 0 && ( // ôn tập thì không có điểm
         <span className="ml-auto">
-          {question.score > 0 && "+"}
-          {points(question.score)} điểm
+          {question.score === null
+            ? `Tối đa ${points(question.points)} điểm`
+            : `${question.score > 0 ? "+" : ""}${points(question.score)} điểm`}
         </span>
       )}
     </div>
@@ -206,7 +223,7 @@ export function Explanation({ question }: { question: ResultQuestion }) {
   if (!question.explanation) return null;
   return (
     <div className="mt-4">
-      <h4 className="mb-1 font-semibold">Giải thích</h4>
+      <h4 className="mb-1 font-semibold">{question.type === "essay" ? "Lời giải mẫu" : "Giải thích"}</h4>
       <Content text={question.explanation} />
     </div>
   );

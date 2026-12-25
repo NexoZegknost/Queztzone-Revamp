@@ -27,6 +27,7 @@ export function scoringRules(
       "Câu điền chỗ trống: mỗi ô đúng được một phần điểm bằng nhau. Phải viết đúng dấu, thừa khoảng trắng thì không sao.",
     has("matching") && "Câu nối cặp: mỗi cặp đúng được một phần điểm bằng nhau. Có thể có vế bên phải không dùng tới.",
     has("ordering") && "Câu sắp xếp: mỗi mục nằm đúng vị trí được một phần điểm bằng nhau.",
+    has("essay") && "Câu tự luận do giáo viên chấm. Bỏ trống thì được 0 điểm.",
     exam.totalPoints === null
       ? "Điểm của bài là tổng điểm các câu."
       : `Điểm của bài tính theo thang ${points(exam.totalPoints)}.`,
@@ -67,7 +68,11 @@ export function examRules(exam: Exam) {
   if (exam.mode === "exam")
     rules.push(
       "Bạn đổi được câu trả lời cho đến khi nộp bài.",
-      exam.showScore === "after_submit" ? "Có điểm ngay sau khi nộp." : "Điểm được công bố sau khi đề đóng.",
+      exam.showScore === "after_submit"
+        ? exam.questionTypes.includes("essay")
+          ? "Có điểm khi giáo viên chấm xong phần tự luận."
+          : "Có điểm ngay sau khi nộp."
+        : "Điểm được công bố sau khi đề đóng.",
       {
         after_submit: "Xem được đáp án và lời giải ngay sau khi nộp.",
         after_close: "Xem được đáp án và lời giải sau khi đề đóng.",

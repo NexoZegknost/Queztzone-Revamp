@@ -74,5 +74,6 @@ test("shortens a prompt for the list", () => {
   expect(summary("Xem\n\n![Đồ thị](/images/1)\n\n$$\nx^2\n$$\n\n| a |\n|---|\n| b |")).toBe(
     "Xem [Hình: Đồ thị] $x^2$ [Bảng]",
   );
+  expect(summary("Thủ đô là [[1]], năm [[10]].")).toBe("Thủ đô là (1)…, năm (10)….");
   expect(summary("![Bài 1](/audio/1.mp3) ![](/audio/2.m4a)")).toBe("[File nghe: Bài 1] [File nghe]");
 });

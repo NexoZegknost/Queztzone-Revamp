@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon } from "lucide-react";
+import { ClockIcon, LockIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
@@ -112,22 +112,23 @@ function Retry({ code, count }: { code: string; count: number }) {
 
 export function outcomeText(questions: ResultQuestion[]) {
   const count = (kind: string) => questions.filter((q) => q.outcome === kind).length;
-  return `Đúng ${count("right")}${count("partial") ? `, đúng một phần ${count("partial")}` : ""}, sai ${count("wrong")}, bỏ trống ${count("blank")} trên ${questions.length} câu.`;
+  return `Đúng ${count("right")}${count("partial") ? `, đúng một phần ${count("partial")}` : ""}, sai ${count("wrong")}, bỏ trống ${count("blank")}${count("ungraded") ? `, chờ chấm ${count("ungraded")}` : ""} trên ${questions.length} câu.`;
 }
 
 function Summary({ result, late, canRetry }: { result: Result; late?: number | null; canRetry?: boolean }) {
   const { code, title, mode, score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
-  const missed = questionCount - (questions?.filter((q) => q.outcome === "right").length ?? 0);
+  const count = (kind: string) => questions?.filter((q) => q.outcome === kind).length ?? 0;
+  const missed = questionCount - count("right") - count("ungraded");
   const retry = canRetry && mode === "practice" && missed > 0;
-  const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score), 0);
+  const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score ?? 0), 0);
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
   return (
     <section className="mb-8 flex flex-wrap items-center gap-x-7 gap-y-5 rounded-[18px] border bg-card p-4.5 sm:p-5.5">
       <div className="grid size-32 flex-none place-content-center rounded-3xl bg-[#cfe0ff] p-2 text-center text-[#10203c]">
         {score === null ? (
           <>
-            <LockIcon aria-hidden className="mx-auto size-10" />
-            <span className="mt-1 text-[15px] font-semibold">Chưa có điểm</span>
+            {result.ungraded ? <ClockIcon aria-hidden className="mx-auto size-10" /> : <LockIcon aria-hidden className="mx-auto size-10" />}
+            <span className="mt-1 text-[15px] font-semibold">{result.ungraded ? "Chờ chấm" : "Chưa có điểm"}</span>
           </>
         ) : (
           <>
@@ -147,7 +148,7 @@ function Summary({ result, late, canRetry }: { result: Result; late?: number | n
           {{
             time: "Hết giờ, bài đã tự nộp",
             devices: "Bài đã được nộp vì mở trên hai thiết bị",
-            none: mode === "practice" && !missed ? "Bạn đã làm đúng hết các câu" : "Đã nộp bài",
+            none: mode === "practice" && !missed && !result.ungraded ? "Bạn đã làm đúng hết các câu" : "Đã nộp bài",
           }[submittedBecause ?? "none"]}
         </h1>
         <div className="space-y-1 text-muted-foreground">
@@ -164,7 +165,15 @@ function Summary({ result, late, canRetry }: { result: Result; late?: number | n
           {!!late && (
             <p className="text-destructive">Có {late} câu gửi tới sau khi hết giờ nên không được tính.</p>
           )}
-          {score === null && <p>Điểm được công bố {afterClose}.</p>}
+          {result.ungraded > 0 && (
+            <p>
+              Còn {result.ungraded} câu tự luận chờ giáo viên chấm. Chấm xong thì bài mới có điểm
+              {result.guest && ", mở lại trang này trên đúng trình duyệt này để xem"}.
+            </p>
+          )}
+          {score === null && (!result.ungraded || result.showScore === "after_close") && (
+            <p>Điểm được công bố {afterClose}.</p>
+          )}
           {!questions && (
             <p>
               {result.showAnswers === "never"

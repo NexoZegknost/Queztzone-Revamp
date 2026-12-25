@@ -455,9 +455,14 @@ type Option struct {
 
 Hai vế phải hoặc hai mục có chữ giống hệt nhau được coi như một. Vế phải và các mục luôn được trộn, kể cả khi bài không trộn đáp án. Ba dạng này không bị trừ điểm khi sai.
 
-Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dạng tự luận (`essay`) đã có trong `check` nhưng chưa làm.
+Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện.
 
-Tự luận cần giáo viên chấm tay. Khi làm dạng này sẽ phải cho phép bài đã nộp nhưng chưa có tổng điểm. Điểm từng câu đã có chỗ lưu.
+**Tự luận (`essay`):** học sinh viết chữ thuần (`{"essay": "…"}`), tối đa 10.000 ký tự. Câu không có đáp án, lời giải mẫu nằm ở `explanation`. Lecturer chấm tay:
+
+- Câu có viết mà chưa chấm thì `attempt_questions.score` là `null`, và `attempts.score` cũng là `null` dù bài đã nộp. Câu bỏ trống tự được 0 điểm.
+- Chấm xong câu cuối cùng thì `attempts.score` được tính, `attempts.graded_at` ghi lúc đó và giữ nguyên khi sửa điểm về sau. Email báo điểm tính hạn từ `graded_at`.
+- Nhận xét nằm ở `attempt_questions.comment`, học sinh thấy khi được xem đáp án.
+- Đấu trường không dùng được dạng này, vì mỗi câu ở đó phải có điểm ngay.
 
 ## Chấm điểm
 

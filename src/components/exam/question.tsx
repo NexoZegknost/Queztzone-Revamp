@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { AnswerReview, Explanation, OutcomeLine } from "./answer-review";
 import { BlankInput } from "./blank-input";
 import { Choices } from "./choices";
+import { EssayField } from "./essay-field";
 import { Matching } from "./matching";
 import { NumberField } from "./number-field";
 import { Ordering } from "./ordering";
@@ -87,7 +88,7 @@ export const QuestionCard = memo(function QuestionCard({
           )}
         </h2>
         <div className="-mr-2 ml-auto flex">
-          {!paper && !locked && answer && question.type !== "numeric" && question.type !== "fill_blank" && (
+          {!paper && !locked && answer && !["numeric", "fill_blank", "essay"].includes(question.type) && (
             <Button
               variant="ghost"
               aria-label={`Bỏ chọn câu ${position}`}
@@ -146,7 +147,7 @@ export const QuestionCard = memo(function QuestionCard({
             onChange={mark}
             {...shared}
           />
-        ) : written && (question.type === "matching" || question.type === "ordering") ? (
+        ) : written && (question.type === "matching" || question.type === "ordering" || question.type === "essay") ? (
           <WrittenItems question={question} />
         ) : question.type === "matching" ? (
           <Matching
@@ -160,6 +161,12 @@ export const QuestionCard = memo(function QuestionCard({
             items={question.content.items}
             order={answer?.order ?? NONE}
             onChange={(order) => onEntry(position, { answer: order.length ? { order } : null })}
+            {...shared}
+          />
+        ) : question.type === "essay" ? (
+          <EssayField
+            text={answer?.essay ?? ""}
+            onChange={(essay) => onEntry(position, { answer: essay ? { essay } : null })}
             {...shared}
           />
         ) : question.type === "fill_blank" ? (

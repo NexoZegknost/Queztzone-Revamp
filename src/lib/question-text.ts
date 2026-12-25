@@ -130,7 +130,7 @@ export function choiceMention(text: string) {
   return (text.match(byLetter) ?? text.match(byPlace))?.[0] ?? "";
 }
 
-/** Nội dung gọn trong vài dòng cho danh sách câu hỏi: bảng và hình chỉ còn tên. */
+/** Nội dung gọn trong vài dòng cho danh sách câu hỏi: bảng và hình chỉ còn tên, chỗ trống [[1]] thành (1)…. */
 export function summary(text: string) {
   return blocksOf(text)
     .map((block) =>
@@ -140,5 +140,6 @@ export function summary(text: string) {
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, (image, alt) => {
       const kind = image.includes("](/audio/") ? "File nghe" : "Hình";
       return alt ? `[${kind}: ${alt}]` : `[${kind}]`;
-    });
+    })
+    .replace(/\[\[([1-9]|10)\]\]/g, "($1)…");
 }

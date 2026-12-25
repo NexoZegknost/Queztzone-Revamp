@@ -37,6 +37,7 @@ type pastAttempt struct {
 	DurationSeconds int        `json:"durationSeconds"`
 	Score           *float64   `json:"score"` // null: not released yet, as in getResult
 	MaxScore        float64    `json:"maxScore"`
+	Ungraded        int        `json:"ungraded"` // essays waiting for the Lecturer
 	ClosesAt        *time.Time `json:"closesAt"`
 }
 
@@ -55,13 +56,14 @@ func (s *server) listPastAttempts(_ http.ResponseWriter, r *http.Request) (any, 
 	rows, _ := s.db.Query(r.Context(), `
 		select a.id::text, e.title, a.mode, a.retry_of is not null, a.submitted_at, a.duration_seconds,
 		       case when e.show_score = 'after_submit' or public.exam_finished(e.id) then a.score::float8 end,
-		       a.max_score::float8, e.closes_at, count(*) over ()
+		       a.max_score::float8, e.closes_at,
+		       (select count(*) from public.attempt_questions where attempt_id = a.id and score is null), count(*) over ()
 		from public.attempts a join public.exams e on e.id = a.exam_id
 		where a.learner_id = $1::uuid and a.submitted_at is not null
 		order by a.submitted_at desc, a.id limit $2::int offset $3::bigint`, user.ID, pageSize, offset)
 	total := 0
 	attempts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (a pastAttempt, err error) {
-		err = row.Scan(&a.ID, &a.Title, &a.Mode, &a.Retry, &a.SubmittedAt, &a.DurationSeconds, &a.Score, &a.MaxScore, &a.ClosesAt, &total)
+		err = row.Scan(&a.ID, &a.Title, &a.Mode, &a.Retry, &a.SubmittedAt, &a.DurationSeconds, &a.Score, &a.MaxScore, &a.ClosesAt, &a.Ungraded, &total)
 		return a, err
 	})
 	return map[string]any{"attempts": attempts, "total": total}, err

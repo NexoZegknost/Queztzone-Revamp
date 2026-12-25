@@ -9,6 +9,7 @@ import { useApi } from "@/hooks/use-api";
 import type { Me } from "@/lib/api";
 import { newSettings, type OwnExam, type Package } from "@/lib/manage";
 import { Attempts } from "./attempts";
+import { Essays } from "./essays";
 import { ExamForm } from "./exam-form";
 import { Feedback } from "./feedback";
 import { textLink } from "./fields";
@@ -21,6 +22,7 @@ import { Submission } from "./submission";
 const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
+  ["cham-bai", "Chấm tự luận"],
   ["thong-ke", "Thống kê"],
   ["ma-lam-bai", "Mã làm bài"],
   ["xep-hang", "Bảng xếp hạng"],
@@ -49,7 +51,7 @@ function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: str
   if (!exam) return <Loading />;
   const tabs: TabLinks = (guard) => (
     <nav aria-label="Các mục của bài" className="mb-5 flex overflow-x-auto border-b sm:gap-1">
-      {TABS.filter(([value]) => value !== "xep-hang" || exam.mode === "arena").map(([value, label]) => (
+      {TABS.filter(([value]) => (value !== "xep-hang" || exam.mode === "arena") && (value !== "cham-bai" || exam.mode !== "arena")).map(([value, label]) => (
         <Link
           key={value}
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
@@ -74,6 +76,8 @@ function LoadExam({ id, tab, attempt }: { id: string; tab: string; attempt?: str
         <Submission examId={id} attemptId={attempt} />
       ) : tab === "thong-ke" ? (
         <Statistics id={id} title={exam.title} />
+      ) : tab === "cham-bai" ? (
+        <Essays id={id} />
       ) : tab === "ma-lam-bai" ? (
         <Joinkeys id={id} exam={exam} />
       ) : tab === "xep-hang" ? (

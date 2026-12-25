@@ -53,13 +53,15 @@ export function SharedQuestion({ value }: { value: SavedQuestion }) {
             className="text-xl font-semibold"
           />
         </div>
-        <p className="text-muted-foreground">
-          {value.type === "fill_blank"
-            ? `Đáp án đúng nằm trong các chỗ trống${value.content.caseSensitive ? ", có phân biệt chữ hoa và chữ thường" : ""}.`
-            : value.type === "ordering"
-              ? "Thứ tự đúng:"
-              : "Đáp án đúng:"}
-        </p>
+        {value.type !== "essay" && (
+          <p className="text-muted-foreground">
+            {value.type === "fill_blank"
+              ? `Đáp án đúng nằm trong các chỗ trống${value.content.caseSensitive ? ", có phân biệt chữ hoa và chữ thường" : ""}.`
+              : value.type === "ordering"
+                ? "Thứ tự đúng:"
+                : "Đáp án đúng:"}
+          </p>
+        )}
         {value.type === "multiple_choice" ? (
           <Choices content={value.content} selected={value.answer.correct} {...shown} />
         ) : value.type === "true_false" ? (
@@ -80,7 +82,7 @@ export function SharedQuestion({ value }: { value: SavedQuestion }) {
         ) : null}
         {value.explanation.trim() && (
           <div className="rounded-[14px] bg-accent p-4">
-            <h2 className="mb-1 font-semibold">Giải thích</h2>
+            <h2 className="mb-1 font-semibold">{value.type === "essay" ? "Lời giải mẫu" : "Giải thích"}</h2>
             <Content text={value.explanation} />
           </div>
         )}

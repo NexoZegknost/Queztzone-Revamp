@@ -140,22 +140,22 @@ func TestArena(t *testing.T) {
 	if again := next(); again.Position != 1 || *again.SecondsLeft > 30 {
 		t.Errorf("reloading gives time back: %+v", again)
 	}
-	if got := lock(1, a.answers([]question{q})[0].Answer).Question; got.Outcome != "right" || !near(got.Score, 187.5) {
+	if got := lock(1, a.answers([]question{q})[0].Answer).Question; got.Outcome != "right" || !near(*got.Score, 187.5) {
 		t.Errorf("right after 30 of 60 seconds: %+v", got.QuestionResult)
 	}
 	q = next()
-	if got := lock(2, a.answers([]question{q}, 2)[0].Answer).Question; got.Outcome != "wrong" || got.Score != 0 {
+	if got := lock(2, a.answers([]question{q}, 2)[0].Answer).Question; got.Outcome != "wrong" || *got.Score != 0 {
 		t.Errorf("wrong: %+v", got.QuestionResult)
 	}
 	q = next()
 	ago(3, 63)
-	if got := lock(3, a.answers([]question{q})[0].Answer).Question; got.Outcome != "blank" || got.Answer != nil || got.Score != 0 {
+	if got := lock(3, a.answers([]question{q})[0].Answer).Question; got.Outcome != "blank" || got.Answer != nil || *got.Score != 0 {
 		t.Errorf("too late: %+v", got)
 	}
 	q = next()
 	ago(4, 61) // late, but within the 2 seconds for the network
 	last := lock(4, a.answers([]question{q})[0].Answer)
-	if !last.Submitted || last.Question.Outcome != "right" || !near(last.Question.Score, 125) {
+	if !last.Submitted || last.Question.Outcome != "right" || !near(*last.Question.Score, 125) {
 		t.Errorf("last question: %+v", last)
 	}
 	var res result

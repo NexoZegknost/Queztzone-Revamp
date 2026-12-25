@@ -282,7 +282,7 @@ func TestTakeExam(t *testing.T) {
 	if *res.Score != 8.18 || res.MaxScore != 10 || res.Unanswered != 1 || res.SubmittedBecause != nil { // 9 of 11
 		t.Errorf("result: %+v", res)
 	}
-	if len(res.Questions) != 11 || res.Questions[0].Score != 1 || res.Questions[1].Score != 0 ||
+	if len(res.Questions) != 11 || *res.Questions[0].Score != 1 || *res.Questions[1].Score != 0 ||
 		len(res.Questions[0].Key.Correct) == 0 || res.Questions[0].Number == 0 {
 		t.Errorf("review: %+v", res.Questions)
 	}
