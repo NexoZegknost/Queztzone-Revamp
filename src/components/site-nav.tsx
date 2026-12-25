@@ -1,35 +1,51 @@
 "use client";
 
-import { HouseIcon, LogInIcon, MenuIcon } from "lucide-react";
+import { DatabaseIcon, HouseIcon, LogInIcon, MenuIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { useApi } from "@/hooks/use-api";
+import type { Me } from "@/lib/api";
 
 const links = [
   { href: "/", label: "Trang chủ", icon: HouseIcon },
   { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon },
-] as const;
+];
+const teaching = [{ href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon }];
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { data: me } = useApi<Me>("/me");
+  const item = ({ href, label, icon: Icon }: (typeof links)[number]) => (
+    <Link
+      key={href}
+      href={href}
+      onClick={onNavigate}
+      aria-current={pathname === href ? "page" : undefined}
+      className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 font-medium outline-ring hover:bg-accent focus-visible:outline-2 aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground"
+    >
+      <Icon aria-hidden className="size-5.5" />
+      {label}
+    </Link>
+  );
   return (
     <nav aria-label="Menu chính" className="flex flex-col gap-1">
-      {links.map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          onClick={onNavigate}
-          aria-current={pathname === href ? "page" : undefined}
-          className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 font-medium outline-ring hover:bg-accent focus-visible:outline-2 aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground"
-        >
-          <Icon aria-hidden className="size-5.5" />
-          {label}
-        </Link>
-      ))}
+      {links.map(item)}
+      {me?.role === "lecturer" && (
+        <>
+          <p className="mx-1 mt-2.5 border-t px-2.5 pt-4 pb-1.5 text-sm font-semibold text-muted-foreground">Giảng dạy</p>
+          {teaching.map(item)}
+        </>
+      )}
     </nav>
   );
+}
+
+/** Các trang giảng dạy có ô tìm riêng nên ẩn ô tìm đề. */
+export function HideWhenTeaching({ children }: { children: ReactNode }) {
+  return usePathname().startsWith("/ngan-hang") ? <div className="flex-1" /> : children;
 }
 
 /** Menu trên màn hình hẹp. */

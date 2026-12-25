@@ -1,0 +1,143 @@
+# API gói câu hỏi và bài kiểm tra
+
+Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗi như [api.md](api.md), quy tắc như [data-model.md](data-model.md). Mọi đường dẫn đều cần phiên của một Lecturer (`401 not_signed_in`, `403 lecturer_only`), và dữ liệu của người khác thì trả `404` như không tồn tại.
+
+| HTTP | `error` | Khi nào |
+|---|---|---|
+| 400 | `invalid_title` | tên trống hoặc dài quá 200 ký tự |
+| 400 | `parts_overlap` | hai phần của gói lấy trùng câu hỏi, `message` nói rõ phần nào |
+| 404 | `bank_not_found`, `package_not_found`, `exam_not_found`, `attempt_not_found` | không có, hoặc của Lecturer khác |
+| 409 | `package_used` | xóa gói đang dùng trong bài kiểm tra |
+| 409 | `not_drawable` | mở một bài mà gói chưa đủ câu |
+| 409 | `submitted`, `attempt_running` | thêm giờ cho lượt đã nộp, xóa lượt đang làm |
+| 409 | `too_many_joinkeys` | quá 2.000 mã làm bài cho một bài |
+
+## Gói câu hỏi
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/packages` | | `{ packages: Package[] }`, mới nhất trước |
+| `GET /api/packages/{id}` | | `Package` |
+| `GET /api/packages/{id}/questions` | | `{ questions: { number, prompt, points }[] }`, mọi câu gói có thể bốc, để đặt điểm từng câu |
+| `POST /api/banks/{bank}/packages` | `{ title, parts }` | `{ id }` |
+| `PUT /api/packages/{id}` | `{ title, parts }` | `{}` |
+| `DELETE /api/packages/{id}` | | `{}` |
+| `POST /api/banks/{bank}/packages/try` | `{ parts }` | `Tried`, không lưu gì |
+
+```ts
+type Part = {
+  chapterId: string | null; // null: mọi chương
+  level: number | null; // null: mọi mức độ
+  type: "multiple_choice" | "true_false" | "numeric" | null; // null: mọi dạng, luôn null khi bốc nhóm
+  draw: "all" | "random" | "split";
+  groupSize: number | null; // null: câu đơn
+  drawCount: number | null; // số câu hoặc số nhóm, null khi draw là "all"
+  points: number; // điểm mỗi câu
+};
+// Tính theo ngân hàng lúc này, cùng điều kiện với lúc bốc thật.
+type Drawable = {
+  partUnits: number[]; // số câu hoặc nhóm phù hợp với từng phần
+  questionCount: number; // số câu của một đề
+  splitAttempts: number | null; // số lần làm không trùng câu, null khi không có phần "split"
+  types: string[]; // các dạng câu gói có thể bốc
+  problem: string; // lý do không bốc được đề, trống nếu bốc được
+};
+type Package = Drawable & { id: string; bankId: string; title: string; examCount: number; parts: Part[] };
+type Tried = Drawable & {
+  bankTypes: string[]; // các dạng câu có trong ngân hàng
+  papers: [number[], number[]] | null; // mã câu của hai lần làm liên tiếp, null khi có problem
+};
+```
+
+Gói thiếu câu vẫn lưu được, vì Lecturer có thể soạn gói trước rồi thêm câu sau. Bài dùng gói đó thì chưa mở được. Bài đã mở mà ngân hàng bớt câu thì vẫn sửa được các thiết lập khác.
+
+## Bài kiểm tra
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams` | | `{ exams: ListedExam[] }`, mới nhất trước |
+| `POST /api/manage/exams` | `ExamInput` | `{ id }` |
+| `GET /api/manage/exams/{id}` | | `Settings & { points, code, attemptCount }` |
+| `PUT /api/manage/exams/{id}` | `ExamInput` | `{}` |
+| `DELETE /api/manage/exams/{id}` | | `{}`, xóa luôn mọi lượt làm |
+
+```ts
+type Settings = {
+  title: string;
+  packageId: string;
+  description: string; // Markdown
+  rules: string; // Markdown
+  infoFields: ("owner" | "opens_at" | "closes_at" | "max_attempts" | "time_limit" | "rules")[]; // đúng thứ tự này
+  access: "private" | "restricted" | "public";
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  opensAt: string | null;
+  closesAt: string | null;
+  timeLimitMinutes: number | null;
+  maxAttempts: number | null; // có thì phải tắt allowGuests hoặc bật requireJoinkey
+  allowGuests: boolean;
+  safekey: string | null;
+  requireJoinkey: boolean;
+  showScore: "after_submit" | "after_close"; // "after_close" cần có closesAt
+  showAnswers: "after_submit" | "after_close" | "never"; // không sớm hơn showScore
+  display: "full" | "paged" | "grouped" | "paper";
+  questionsPerPage: number | null; // chỉ có khi display là "paged"
+  scoring: "fair" | "free";
+  multiplyByLevel: boolean; // chỉ với "fair"
+  trueFalseScale: "even" | "thpt_2025";
+  totalPoints: number | null; // null: cộng điểm các câu
+  penalizeWrong: boolean;
+  penaltyRate: number | null; // phần điểm của câu, null: 1 / số phương án
+};
+type ExamInput = Settings & {
+  points: { number: number; points: number }[]; // với "free": những câu có điểm khác điểm của gói
+  newCode: boolean; // cấp mã bài mới, mã và link cũ hết tác dụng
+};
+type ListedExam = ExamSummary & { // như api.md
+  id: string;
+  access: Settings["access"];
+  state: "not_open" | "open" | "closed";
+  maxAttempts: number | null;
+  attemptCount: number;
+};
+```
+
+`PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`. Chưa có `mode` và `emailScores`, vì luyện tập, đấu trường và email chưa chạy được.
+
+## Lượt làm
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/attempts?q=&offset=` | | `{ attempts: ListedAttempt[], total }`, mới bắt đầu trước, mỗi lần tối đa 100 lượt |
+| `POST /api/manage/attempts/{id}/extra-time` | `{ minutes }`, 1 đến 1.440 | `{}`, cộng thêm vào số phút đã cho |
+| `DELETE /api/manage/attempts/{id}` | | `{}` |
+
+`q` tìm theo tên hoặc email. Mở danh sách thì các lượt đã hết giờ mà chưa nộp được nộp và chấm luôn.
+
+```ts
+type ListedAttempt = {
+  id: string;
+  learnerName: string;
+  email: string | null; // null: khách
+  startedAt: string;
+  submittedAt: string | null;
+  durationSeconds: number | null;
+  score: number | null; // Lecturer luôn thấy điểm, kể cả khi bài đang ẩn điểm
+  maxScore: number;
+  answered: number;
+  questionCount: number;
+  secondsLeft: number | null; // null: không giới hạn, hoặc đã nộp
+  extraMinutes: number;
+  deviceConflicts: number; // từ 2 trở lên: bị nộp vì mở trên thiết bị thứ hai
+  resumeCode: string | null; // mã làm tiếp của khách, null khi đã nộp
+};
+```
+
+## Mã làm bài
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/joinkeys` | | `{ joinkeys: { code, usedAt, usedBy }[] }`, mã chưa dùng trước |
+| `POST /api/manage/exams/{id}/joinkeys` | `{ count }`, 1 đến 500 | `{}` |
+
+`usedBy` là tên người làm, `null` khi mã chưa dùng hoặc lượt làm đã bị xóa.
