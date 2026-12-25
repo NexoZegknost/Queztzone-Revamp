@@ -55,6 +55,7 @@ type examInfo struct {
 	safekey                                *string
 	shuffleQuestions, shuffleOptions       bool
 	multiplyByLevel                        bool
+	hiddenReason                           *string
 }
 
 type attemptSummary struct {
@@ -78,7 +79,7 @@ select e.code, e.title, e.mode, u.name, parts.question_count,
        array(select distinct unnest(string_to_array(parts.types, ',')) order by 1), e.true_false_scale,
        e.show_score, e.show_answers,
        e.id::text, e.package_id::text, p.bank_id::text, e.access, e.scoring, e.safekey,
-       e.shuffle_questions, e.shuffle_options, e.multiply_by_level,
+       e.shuffle_questions, e.shuffle_options, e.multiply_by_level, e.hidden_reason,
        e.live, exists (select 1 from public.live_rooms where exam_id = e.id and ended_at is null)
 from public.exams e
 join public.users u on u.id = e.owner_id
@@ -122,7 +123,7 @@ func scanExam(row pgx.CollectableRow) (examInfo, error) {
 		&e.QuestionTypes, &e.TrueFalseScale,
 		&e.ShowScore, &e.ShowAnswers,
 		&e.id, &e.packageID, &e.bankID, &e.access, &e.scoring, &e.safekey,
-		&e.shuffleQuestions, &e.shuffleOptions, &e.multiplyByLevel,
+		&e.shuffleQuestions, &e.shuffleOptions, &e.multiplyByLevel, &e.hiddenReason,
 		&e.Live, &e.RoomOpen)
 	return e, err
 }
@@ -186,9 +187,15 @@ func (s *server) getExam(_ http.ResponseWriter, r *http.Request) (any, error) {
 			InUseElsewhere: a.usedByOther(r.URL.Query().Get("deviceId")),
 		}
 		return tx.QueryRow(r.Context(), `
-			select count(*) filter (where aq.answer is not null and (q.type <> 'true_false'
-			         or (select count(*) from jsonb_object_keys(aq.answer -> 'statements'))
-			            = jsonb_array_length(q.content -> 'statements'))), count(*)
+			select count(*) filter (where aq.answer is not null and case q.type
+			         when 'true_false' then (select count(*) from jsonb_object_keys(aq.answer -> 'statements'))
+			           = jsonb_array_length(q.content -> 'statements')
+			         when 'fill_blank' then (select count(*) from jsonb_object_keys(aq.answer -> 'blanks'))
+			           = jsonb_array_length(q.content -> 'blanks')
+			         when 'matching' then (select count(*) from jsonb_object_keys(aq.answer -> 'pairs'))
+			           = jsonb_array_length(q.content -> 'left')
+			         when 'ordering' then jsonb_array_length(aq.answer -> 'order') = jsonb_array_length(q.content -> 'items')
+			         else true end), count(*)
 			from public.attempt_questions aq join public.questions q on q.id = aq.question_id
 			where aq.attempt_id = $1::uuid`, a.id).Scan(&exam.Attempt.Answered, &exam.Attempt.QuestionCount)
 	})

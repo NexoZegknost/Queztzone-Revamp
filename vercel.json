@@ -16,7 +16,7 @@
     }
   },
   "rewrites": [
-    { "source": "/(api|auth|images)/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(api|auth|images|audio)/(.*)", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ],
   "schedules": {

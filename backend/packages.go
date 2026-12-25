@@ -17,7 +17,7 @@ var (
 	errPackageUsed     = &apiError{409, "package_used", "Gói đang được dùng trong bài kiểm tra nên chưa xóa được."}
 )
 
-var questionTypes = []string{"multiple_choice", "true_false", "numeric"}
+var questionTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering"}
 
 type packagePart struct {
 	ChapterID *string `json:"chapterId"` // null: every chapter
@@ -78,16 +78,13 @@ func checkParts(parts []packagePart) error {
 // poolSQL counts what each part can draw, with the same rules as drawSQL in attempts.go.
 const poolSQL = `
 select count(unit.size)::int, coalesce(sum(unit.size), 0)::int,
-       array_remove(array[case when bool_or(unit.choice) then 'multiple_choice' end,
-         case when bool_or(unit.truefalse) then 'true_false' end,
-         case when bool_or(unit.number) then 'numeric' end], null),
+       array(select distinct unnest(string_to_array(string_agg(unit.types, ','), ',')) order by 1),
        coalesce(bool_or(unit.multiple), false),
        case when $2::boolean then coalesce(jsonb_agg(unit.numbers) filter (where unit.size > 0), '[]') end
 from jsonb_to_recordset($1::jsonb) as p
   (n integer, bank uuid, "chapterId" uuid, level integer, type text, draw text, "groupSize" integer)
 left join lateral (
-  select count(*) as size, bool_or(q.type = 'multiple_choice') as choice, bool_or(q.type = 'true_false') as truefalse,
-         bool_or(q.type = 'numeric') as number, bool_or((q.content ->> 'multiple')::boolean) as multiple,
+  select count(*) as size, string_agg(distinct q.type, ',') as types, bool_or((q.content ->> 'multiple')::boolean) as multiple,
          jsonb_agg(q.number order by q.group_position) as numbers
   from public.questions q
   left join public.question_groups g on g.id = q.group_id
@@ -272,6 +269,27 @@ type pricedQuestion struct {
 	Points float64 `json:"points"`
 }
 
+// packagePoints returns the points of every question the package can draw, by question number.
+func packagePoints(ctx context.Context, db querier, p listedPackage) (map[int64]float64, error) {
+	var parts []bankPart
+	for _, part := range p.Parts {
+		parts = append(parts, bankPart{Bank: p.BankID, packagePart: part})
+	}
+	pools, err := loadPools(ctx, db, parts, true)
+	if err != nil {
+		return nil, err
+	}
+	points := map[int64]float64{}
+	for i, pool := range pools {
+		for _, unit := range pool.numbers {
+			for _, number := range unit {
+				points[number] = p.Parts[i].Points
+			}
+		}
+	}
+	return points, nil
+}
+
 // getPackageQuestions lists every question a package can draw, to give them points one by one.
 func (s *server) getPackageQuestions(_ http.ResponseWriter, r *http.Request) (any, error) {
 	owner, err := s.lecturer(r)
@@ -283,23 +301,13 @@ func (s *server) getPackageQuestions(_ http.ResponseWriter, r *http.Request) (an
 	if err != nil {
 		return nil, err
 	}
-	var parts []bankPart
-	for _, part := range p.Parts {
-		parts = append(parts, bankPart{Bank: p.BankID, packagePart: part})
-	}
-	pools, err := loadPools(ctx, s.db, parts, true)
+	points, err := packagePoints(ctx, s.db, p)
 	if err != nil {
 		return nil, err
 	}
-	points := map[int64]float64{}
 	numbers := []int64{}
-	for i, pool := range pools {
-		for _, unit := range pool.numbers {
-			for _, number := range unit {
-				numbers = append(numbers, number)
-				points[number] = p.Parts[i].Points
-			}
-		}
+	for number := range points {
+		numbers = append(numbers, number)
 	}
 	rows, _ := s.db.Query(ctx, `select number, prompt from public.questions
 		where number = any($1::bigint[]) and status = 'active' order by number`, numbers)

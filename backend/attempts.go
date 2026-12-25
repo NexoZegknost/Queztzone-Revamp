@@ -321,11 +321,9 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 		}
 		count, lastUnit := 0, ""
 		for _, q := range drawn {
-			items := q.content.Options
-			if q.kind == "true_false" {
-				items = q.content.Statements
-			}
-			if len(items) == 0 && q.kind != "numeric" {
+			// Only one of them has items. The left side of a matching question keeps its order.
+			items := slices.Concat(q.content.Options, q.content.Statements, q.content.Right, q.content.Items)
+			if len(items) == 0 && q.kind != "numeric" && q.kind != "fill_blank" {
 				return nil, fmt.Errorf("question %s cannot be used: type %q", q.id, q.kind)
 			}
 			points := p.points
@@ -657,6 +655,8 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string, position int) (
 			&q.Points, &q.Penalty, &q.Answer, &q.Marked, &q.SecondsLeft)
 		q.Content.Options = ordered(q.Content.Options, order)
 		q.Content.Statements = ordered(q.Content.Statements, order)
+		q.Content.Right = ordered(q.Content.Right, order)
+		q.Content.Items = ordered(q.Content.Items, order)
 		q.Content.FixedOrder = false // not for learners
 		return q, err
 	})
@@ -803,9 +803,17 @@ func cleanAnswer(a *answer) (*answer, bool) {
 	if a == nil {
 		return nil, true
 	}
-	valid := len(a.Selected) <= 10 && len(a.Statements) <= 10
-	for _, text := range append(slices.AppendSeq([]string{a.Text}, maps.Keys(a.Statements)), a.Selected...) {
+	valid := len(a.Selected) <= 10 && len(a.Statements) <= 10 && len(a.Blanks) <= 10 && len(a.Pairs) <= 10 && len(a.Order) <= 10
+	short := slices.Concat([]string{a.Text}, a.Selected, a.Order, slices.Collect(maps.Keys(a.Statements)),
+		slices.Collect(maps.Keys(a.Blanks)), slices.Collect(maps.Keys(a.Pairs)), slices.Collect(maps.Values(a.Pairs)))
+	for _, text := range short {
 		valid = valid && len(text) <= 64 && !strings.ContainsRune(text, 0)
+	}
+	for id, text := range a.Blanks {
+		valid = valid && utf8.RuneCountInString(text) <= maxBlankLength && !strings.ContainsRune(text, 0)
+		if strings.TrimSpace(text) == "" {
+			delete(a.Blanks, id)
+		}
 	}
 	if a.blank() {
 		a = nil

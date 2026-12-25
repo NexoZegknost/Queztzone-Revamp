@@ -8,6 +8,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 | 400 | `parts_overlap` | hai phần của gói lấy trùng câu hỏi, `message` nói rõ phần nào |
 | 404 | `bank_not_found`, `package_not_found`, `exam_not_found`, `attempt_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `package_used` | xóa gói đang dùng trong bài kiểm tra |
+| 409 | `exam_hidden` | mở một bài đang bị quản trị viên ẩn, `hiddenReason` của bài là lý do |
 | 409 | `not_drawable` | mở một bài mà gói chưa đủ câu |
 | 409 | `submitted`, `attempt_running` | thêm giờ cho lượt đã nộp, xóa lượt đang làm |
 | 409 | `too_many_joinkeys` | quá 2.000 mã làm bài cho một bài |
@@ -32,7 +33,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 type Part = {
   chapterId: string | null; // null: mọi chương
   level: number | null; // null: mọi mức độ
-  type: "multiple_choice" | "true_false" | "numeric" | null; // null: mọi dạng, luôn null khi bốc nhóm
+  type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | null; // null: mọi dạng, luôn null khi bốc nhóm
   draw: "all" | "random" | "split";
   groupSize: number | null; // null: câu đơn
   drawCount: number | null; // số câu hoặc số nhóm, null khi draw là "all"
@@ -70,6 +71,7 @@ Gói thiếu câu vẫn lưu được, vì Lecturer có thể soạn gói trư�
 type Settings = {
   mode: "exam" | "practice" | "arena"; // đổi thì cấp mã mới; đã có lượt làm thì lỗi 409 mode_fixed
   questionSeconds: number | null; // bắt buộc với "arena", chế độ khác phải là null
+  live: boolean; // cả lớp thi cùng lúc, chỉ với "arena", xem live-api.md; đổi được khi nào thì như mode
   title: string;
   packageId: string;
   description: string; // Markdown
