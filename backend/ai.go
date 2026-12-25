@@ -99,7 +99,8 @@ func (c *aiClient) ask(ctx context.Context, instructions, question string) (stri
 }
 
 // The site only reads formulas between dollar signs. The first pair keeps a line break such as \\[2pt].
-var formulaMarks = strings.NewReplacer(`\\`, `\\`, `\(`, `$`, `\)`, `$`, `\[`, `$$`, `\]`, `$$`, "\x00", "")
+// Images become links, so an answer cannot make the browser load an address of its choice.
+var formulaMarks = strings.NewReplacer(`\\`, `\\`, `\(`, `$`, `\)`, `$`, `\[`, `$$`, `\]`, `$$`, "![", "[", "\x00", "")
 
 func cleanAIText(text string) string {
 	if _, answer, found := strings.Cut(text, "</think>"); found { // some models show their reasoning first

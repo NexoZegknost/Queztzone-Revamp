@@ -12,8 +12,9 @@ import (
 func TestCleanAIText(t *testing.T) {
 	for text, want := range map[string]string{
 		"<think>\nhmm\n</think>\n Vì \\(x=1\\).": "Vì $x=1$.",
-		`\[\frac12\]`:                           `$$\frac12$$`,
-		`$\begin{matrix}1\\[2pt]2\end{matrix}$`: `$\begin{matrix}1\\[2pt]2\end{matrix}$`,
+		"![x](https://example.com/a.png)":        "[x](https://example.com/a.png)",
+		`\[\frac12\]`:                            `$$\frac12$$`,
+		`$\begin{matrix}1\\[2pt]2\end{matrix}$`:  `$\begin{matrix}1\\[2pt]2\end{matrix}$`,
 	} {
 		if got := cleanAIText(text); got != want {
 			t.Errorf("%q: got %q, want %q", text, got, want)
