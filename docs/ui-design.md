@@ -10,7 +10,7 @@ Tài liệu này gồm phần giao diện dùng chung cho cả trang (màu, ch�
 
 ## Màu
 
-Light là nền trắng, màu nhấn xanh dương. Dark là nền xanh đậm, màu nhấn vàng. Giá trị nằm ở `src/app/globals.css` (Light, Dark) và `src/app/noel.css`. Dark dùng lớp `.dark`, Noel dùng cả `.dark` và `.noel`. Thẻ, popover và menu dùng cùng một màu nền.
+Light là nền trắng, màu nhấn xanh dương. Dark là nền xanh đậm, màu nhấn vàng. Giá trị nằm ở `src/app/globals.css` (Light, Dark) và `src/app/noel.css`. Dark dùng lớp `.dark`, Noel dùng cả `.dark` và `.noel`. Tết là theme sáng, dùng lớp `.tet`, màu ở `src/app/tet.css`, màu nào không đặt thì theo Light. Thẻ, popover và menu dùng cùng một màu nền.
 
 | Biến shadcn | Light | Dark | Noel | Dùng cho |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@ Màu minh họa, giống nhau ở mọi theme: xanh dương nhạt `#cfe0ff`, xa
 
 ## Các theme
 
-- Lần đầu vào trang, theme theo cài đặt của máy. Người dùng đổi trong nút bánh răng cạnh nút tài khoản (Sáng, Tối, Noel), lựa chọn được nhớ lại trên trình duyệt đó.
+- Lần đầu vào trang, theme theo cài đặt của máy. Người dùng đổi trong nút bánh răng cạnh nút tài khoản (Sáng, Tối, Noel, Tết), lựa chọn được nhớ lại trên trình duyệt đó.
 - Hình trong câu hỏi luôn nằm trên nền trắng, vì phần lớn hình trong đề vẽ nét đen.
 - Công thức lấy màu chữ xung quanh nên tự đổi theo theme.
 - Đề giấy và phiếu trả lời luôn là giấy trắng chữ đen ở mọi theme, chỉ phần nền quanh tờ giấy đổi màu.
@@ -58,6 +58,13 @@ Màu minh họa, giống nhau ở mọi theme: xanh dương nhạt `#cfe0ff`, xa
 - Tuyết rơi phía sau nội dung nên không che câu hỏi.
 - Xe tuần lộc kéo ngang ở các dòng "Đang tải…" (lớp `loading`), và chạy qua cuối màn hình một lần khi mở bài làm, lặp lại khi còn chờ mở hoặc nộp bài (lớp `flyby`). Xe không chặn thao tác bấm và không làm chậm việc mở bài.
 - Tuyết và xe tắt được trong nút bánh răng, và tự tắt khi máy bật giảm chuyển động.
+
+### Tết
+
+- Nền kem, dây đèn lồng ở đầu trang, cây mai, bánh chưng, dưa hấu và bao lì xì ở góc trái (cuối trang trên màn hình hẹp).
+- Nút chính đỏ viền vàng như bao lì xì, nút phụ viền vàng, logo gắn hoa mai. Đáp án đang chọn dùng màu nâu vàng, không dùng đỏ, để không nhầm với câu sai.
+- Hoa mai, hoa đào rơi thay cho tuyết, lân chạy thay cho xe tuần lộc, ở đúng những chỗ của Noel và tắt được như Noel. Khung và chuyển động dùng chung trong `noel.css`.
+- Không tự bật theo ngày, và hình không theo con giáp nên năm nào cũng dùng được.
 
 ## Chữ và hình khối
 

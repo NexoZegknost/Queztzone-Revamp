@@ -1,4 +1,5 @@
-/* Theme Noel: đêm trong rừng thông. Đi cùng lớp .dark, nên màu nào không đặt ở đây thì theo Dark. */
+/* Theme Noel: đêm trong rừng thông. Đi cùng lớp .dark, nên màu nào không đặt ở đây thì theo Dark.
+   Các phần :is(.noel, .tet) dùng chung với theme Tết, tet.css chỉ đổi hình và màu. */
 .noel {
   --background: #0a2a20;
   --foreground: #f6fbf7;
@@ -33,7 +34,7 @@
 }
 
 /* Dây đèn, cây thông và hộp quà nằm dưới nội dung nên không che chữ. */
-.noel::before {
+:is(.noel, .tet)::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -41,17 +42,17 @@
   height: 28px;
   background: url("./noel/lights.svg") repeat-x center top;
 }
-.noel body > header:not(.sticky) {
+:is(.noel, .tet) body > header:not(.sticky) {
   padding-top: 30px;
 }
-.noel::after {
+:is(.noel, .tet)::after {
   content: "";
   display: block;
   height: 110px;
   background: url("./noel/gifts.svg") no-repeat center bottom / auto 100%;
 }
 @media (min-width: 900px) {
-  .noel::after {
+  :is(.noel, .tet)::after {
     position: fixed;
     bottom: 0;
     left: 0;
@@ -63,7 +64,7 @@
 
 /* Trong lúc làm bài, thẻ câu hỏi che gần hết hình này, chỉ màn hình rất rộng mới đủ chỗ. */
 @media (max-width: 1699px) {
-  .noel:has(.flyby)::after {
+  :is(.noel, .tet):has(.flyby)::after {
     display: none;
   }
 }
@@ -94,10 +95,10 @@
     background-clip: padding-box, border-box !important;
   }
 }
-.noel .logo {
+:is(.noel, .tet) .logo {
   position: relative;
 }
-.noel .logo::before,
+:is(.noel, .tet) .logo::before,
 .noel .group\/button.bg-primary.size-11::before {
   content: "";
   position: absolute;
@@ -107,7 +108,7 @@
   border-radius: 0;
   background: url("./noel/hat.svg") no-repeat center / contain;
 }
-.noel .logo::before {
+:is(.noel, .tet) .logo::before {
   inset: -5px auto auto 4px;
 }
 
@@ -117,8 +118,8 @@
 
 /* Phần chuyển động tắt theo cài đặt của máy hoặc của người dùng (.still). */
 @media (prefers-reduced-motion: no-preference) {
-  .noel:not(.still) body::before,
-  .noel:not(.still) body::after {
+  :is(.noel, .tet):not(.still) body::before,
+  :is(.noel, .tet):not(.still) body::after {
     content: "";
     position: fixed;
     inset: -640px -24px 0;
@@ -130,14 +131,14 @@
       fall-far 26s linear infinite,
       sway 7s ease-in-out infinite alternate;
   }
-  .noel:not(.still) body::after {
+  :is(.noel, .tet):not(.still) body::after {
     opacity: 0.6;
     background-image: url("./noel/snow-near.svg");
     animation-name: fall-near, sway;
     animation-duration: 18s, 5s;
   }
 
-  .noel:not(.still) .loading::before {
+  :is(.noel, .tet):not(.still) .loading::before {
     content: "";
     display: block;
     height: 100px;
@@ -147,7 +148,7 @@
     animation: sleigh-wait 5s linear -1.8s infinite;
   }
 
-  .noel:not(.still) .flyby {
+  :is(.noel, .tet):not(.still) .flyby {
     display: block;
     position: fixed;
     bottom: 6vh;
@@ -159,7 +160,7 @@
     background: url("./noel/sleigh.svg") no-repeat center / contain;
     animation: flyby 4.5s linear both;
   }
-  .noel:not(.still) .flyby[data-waiting="true"] {
+  :is(.noel, .tet):not(.still) .flyby[data-waiting="true"] {
     animation-iteration-count: infinite;
   }
 }
