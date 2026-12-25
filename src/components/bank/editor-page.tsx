@@ -7,7 +7,7 @@ import { blankBody, blankQuestion, copyQuestion, type Bank, type SavedQuestion }
 import { Editor } from "./editor";
 import { LoadError } from "./load-error";
 
-const Loading = () => <p className="p-5 text-muted-foreground">Đang tải câu hỏi…</p>;
+const Loading = () => <p className="loading p-5 text-muted-foreground">Đang tải câu hỏi…</p>;
 const Failed = (props: { error: unknown; reload: () => void }) => (
   <main className="px-4 py-14">
     <LoadError {...props} />

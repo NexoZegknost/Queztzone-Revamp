@@ -24,7 +24,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
         <Illustration />
       </section>
       <h2 className="mb-3 text-[17px] font-semibold">Đề công khai</h2>
-      <Suspense fallback={<p className="text-muted-foreground">Đang tải danh sách đề…</p>}>
+      <Suspense fallback={<p className="loading text-muted-foreground">Đang tải danh sách đề…</p>}>
         <PublicExams searchParams={searchParams} />
       </Suspense>
     </>
@@ -99,19 +99,19 @@ function conditions({ opensAt, closesAt, needsSafekey, needsJoinkey, needsSignIn
 }
 
 function Illustration() {
-  const line = (width: string) => <i className="h-2.25 rounded-full bg-[#c9cdea]" style={{ width }} />;
+  const line = (width: string) => <i className="h-2.25 rounded-full bg-[#c9d6ea]" style={{ width }} />;
   return (
-    <div aria-hidden className="relative h-52 flex-[1_1_18rem] overflow-hidden rounded-[14px] bg-[#c5c2ff] max-sm:hidden">
-      <div className="absolute -top-10 -right-8 size-38 rounded-full bg-[#8f8bff]" />
+    <div aria-hidden className="relative h-52 flex-[1_1_18rem] overflow-hidden rounded-[14px] bg-[#cfe0ff] max-sm:hidden">
+      <div className="absolute -top-10 -right-8 size-38 rounded-full bg-[#6fa0ff]" />
       <div className="absolute -bottom-15 -left-10 size-42 rounded-full bg-[#ffd27a]" />
-      <div className="absolute inset-x-[14%] top-8 flex -rotate-5 flex-col gap-3 rounded-[18px] bg-white p-5 shadow-[0_10px_0_#a5a1f5]">
-        <i className="h-3 w-[70%] rounded-full bg-[#17183b]" />
+      <div className="absolute inset-x-[14%] top-8 flex -rotate-5 flex-col gap-3 rounded-[18px] bg-white p-5 shadow-[0_10px_0_#a9c5f7]">
+        <i className="h-3 w-[70%] rounded-full bg-[#10203c]" />
         {["55%", "68%", "42%"].map((width, i) => (
           <div
             key={width}
-            className="flex items-center gap-3 rounded-lg bg-[#eef0fb] px-3 py-2.25 nth-3:bg-[#bdf0da]"
+            className="flex items-center gap-3 rounded-lg bg-[#eef3fc] px-3 py-2.25 nth-3:bg-[#bdf0da]"
           >
-            <i className={`size-5 rounded-md ${i === 1 ? "bg-[#0b7a58]" : "bg-[#c9cdea]"}`} />
+            <i className={`size-5 rounded-md ${i === 1 ? "bg-[#0b7a58]" : "bg-[#c9d6ea]"}`} />
             {line(width)}
           </div>
         ))}

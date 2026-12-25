@@ -16,7 +16,7 @@ export function Feedback({ id }: { id: string }) {
   const [marked, setMarked] = useState<Record<string, boolean>>({});
   const [failure, setFailure] = useState("");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!items) return <p className="text-muted-foreground">Đang tải góp ý…</p>;
+  if (!items) return <p className="loading text-muted-foreground">Đang tải góp ý…</p>;
 
   async function mark(id: string, read: boolean) {
     setFailure("");

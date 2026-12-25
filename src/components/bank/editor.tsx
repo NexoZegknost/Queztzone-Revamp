@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { Notice } from "@/components/notice";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SettingsMenu } from "@/components/settings-menu";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { api, errorText, type QuestionType } from "@/lib/api";
@@ -216,7 +216,7 @@ export function Editor({
             <p className="truncate text-[19px]/6 font-bold">{bank.title}</p>
             <p className="text-sm text-muted-foreground">Ngân hàng câu hỏi</p>
           </div>
-          <ThemeToggle />
+          <SettingsMenu />
           <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1">
             {value.status !== "active" && (
               <Button variant="outline" disabled={busy} onClick={() => save("draft")}>

@@ -10,7 +10,7 @@ import { dateTime, duration, modeNames, points } from "@/lib/format";
 export function PastAttempts() {
   const { items, error, reload, more } = usePages<"attempts", PastAttempt>("/attempts", "attempts");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!items) return <p className="text-muted-foreground">Đang tải các bài đã làm…</p>;
+  if (!items) return <p className="loading text-muted-foreground">Đang tải các bài đã làm…</p>;
   return (
     <>
       <h1 className="mb-5 text-[28px]/tight font-extrabold">Bài đã làm</h1>

@@ -1,0 +1,201 @@
+/* Theme Noel: đêm trong rừng thông. Đi cùng lớp .dark, nên màu nào không đặt ở đây thì theo Dark. */
+.noel {
+  --background: #0a2a20;
+  --foreground: #f6fbf7;
+  --card: #123c2e;
+  --card-foreground: #f6fbf7;
+  --popover: #123c2e;
+  --popover-foreground: #f6fbf7;
+  /* Nút chính màu đỏ được đặt riêng bên dưới, để đáp án đang chọn không đỏ như câu sai. */
+  --primary: #ffd257;
+  --primary-foreground: #2a1d00;
+  --secondary: #23543f;
+  --secondary-foreground: #f6fbf7;
+  --muted: #23543f;
+  --muted-foreground: #b9d3c5;
+  --accent: #2c5f49;
+  --accent-foreground: #f6fbf7;
+  --border: #3d6f58;
+  --input: #7fa893;
+  --ring: #ffdc7a;
+  --sidebar: #0a2a20;
+  --sidebar-foreground: #f6fbf7;
+  --sidebar-primary: #ffd257;
+  --sidebar-primary-foreground: #2a1d00;
+  --sidebar-accent: #23543f;
+  --sidebar-accent-foreground: #ffdc7a;
+  --sidebar-border: #3d6f58;
+  --sidebar-ring: #ffdc7a;
+  --success: #8ff0c4;
+  --success-muted: #1c6a4b;
+  --destructive: #ffb0b8;
+  --destructive-muted: #5a2430;
+}
+
+/* Dây đèn, cây thông và hộp quà nằm dưới nội dung nên không che chữ. */
+.noel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 28px;
+  background: url("./noel/lights.svg") repeat-x center top;
+}
+.noel body > header:not(.sticky) {
+  padding-top: 30px;
+}
+.noel::after {
+  content: "";
+  display: block;
+  height: 110px;
+  background: url("./noel/gifts.svg") no-repeat center bottom / auto 100%;
+}
+@media (min-width: 900px) {
+  .noel::after {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: -1;
+    width: 232px;
+    height: 194px;
+  }
+}
+
+/* Trong lúc làm bài, thẻ câu hỏi che gần hết hình này, chỉ màn hình rất rộng mới đủ chỗ. */
+@media (max-width: 1699px) {
+  .noel:has(.flyby)::after {
+    display: none;
+  }
+}
+
+/* Nút: đỏ phủ tuyết, nút phụ viền kẹo gậy. */
+@layer components {
+  .noel .group\/button.bg-primary {
+    --primary: #c8182f;
+    --primary-foreground: #ffffff;
+    position: relative;
+    box-shadow: 0 3px 0 #7d0c1c;
+  }
+  .noel .group\/button.bg-primary::before {
+    content: "";
+    position: absolute;
+    inset: -5px 14px auto;
+    height: 12px;
+    border-radius: 6px 6px 0 0;
+    background: url("./noel/snowcap.svg") repeat-x;
+    pointer-events: none;
+  }
+  .noel .group\/button.bg-secondary {
+    border-width: 2px;
+    background-image:
+      linear-gradient(var(--secondary), var(--secondary)), repeating-linear-gradient(-45deg, #ffffff 0 7px, #d4213d 7px 14px);
+    background-origin: border-box;
+    /* Nút có sẵn bg-clip-padding, làm mất phần kẻ sọc nằm dưới viền. */
+    background-clip: padding-box, border-box !important;
+  }
+}
+.noel .logo {
+  position: relative;
+}
+.noel .logo::before,
+.noel .group\/button.bg-primary.size-11::before {
+  content: "";
+  position: absolute;
+  inset: -12px auto auto 8px;
+  width: 32px;
+  height: 24px;
+  border-radius: 0;
+  background: url("./noel/hat.svg") no-repeat center / contain;
+}
+.noel .logo::before {
+  inset: -5px auto auto 4px;
+}
+
+.flyby {
+  display: none;
+}
+
+/* Phần chuyển động tắt theo cài đặt của máy hoặc của người dùng (.still). */
+@media (prefers-reduced-motion: no-preference) {
+  .noel:not(.still) body::before,
+  .noel:not(.still) body::after {
+    content: "";
+    position: fixed;
+    inset: -640px -24px 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.45;
+    background: url("./noel/snow-far.svg");
+    animation:
+      fall-far 26s linear infinite,
+      sway 7s ease-in-out infinite alternate;
+  }
+  .noel:not(.still) body::after {
+    opacity: 0.6;
+    background-image: url("./noel/snow-near.svg");
+    animation-name: fall-near, sway;
+    animation-duration: 18s, 5s;
+  }
+
+  .noel:not(.still) .loading::before {
+    content: "";
+    display: block;
+    height: 100px;
+    margin-bottom: 0.5rem;
+    background: url("./noel/sleigh.svg") no-repeat 0 0 / 347px 100px;
+    /* Bắt đầu khi xe đã vào khung, vì phần lớn lần chờ rất ngắn. */
+    animation: sleigh-wait 5s linear -1.8s infinite;
+  }
+
+  .noel:not(.still) .flyby {
+    display: block;
+    position: fixed;
+    bottom: 6vh;
+    left: 0;
+    z-index: 20;
+    width: min(420px, 75vw);
+    aspect-ratio: 520 / 150;
+    pointer-events: none;
+    background: url("./noel/sleigh.svg") no-repeat center / contain;
+    animation: flyby 4.5s linear both;
+  }
+  .noel:not(.still) .flyby[data-waiting="true"] {
+    animation-iteration-count: infinite;
+  }
+}
+
+/* Mỗi lần rơi đúng một ô nền nên vòng lặp không giật. */
+@keyframes fall-far {
+  to {
+    transform: translateY(480px);
+  }
+}
+@keyframes fall-near {
+  to {
+    transform: translateY(640px);
+  }
+}
+@keyframes sway {
+  from {
+    translate: -20px 0;
+  }
+  to {
+    translate: 20px 0;
+  }
+}
+@keyframes sleigh-wait {
+  from {
+    background-position-x: -347px;
+  }
+  to {
+    background-position-x: calc(100% + 347px);
+  }
+}
+@keyframes flyby {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
+}

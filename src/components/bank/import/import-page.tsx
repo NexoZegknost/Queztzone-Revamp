@@ -22,7 +22,7 @@ export function ImportPage() {
   const { data, error, reload } = useApi<{ banks: Bank[] }>("/banks");
   const wanted = useSearchParams().get("bank");
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!data) return <p className="text-muted-foreground">Đang tải ngân hàng câu hỏi…</p>;
+  if (!data) return <p className="loading text-muted-foreground">Đang tải ngân hàng câu hỏi…</p>;
   const bank = data.banks.find((b) => b.id === wanted) ?? (wanted ? undefined : data.banks[0]);
   if (!bank)
     return (

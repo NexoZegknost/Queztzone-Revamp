@@ -12,7 +12,7 @@ export function AccountSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>();
   if (error) return <LoadError error={error} reload={reload} />;
-  if (!me) return <p className="text-muted-foreground">Đang tải cài đặt…</p>;
+  if (!me) return <p className="loading text-muted-foreground">Đang tải cài đặt…</p>;
 
   async function save(enabled: boolean) {
     setBusy(true);
