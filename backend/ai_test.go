@@ -12,6 +12,9 @@ import (
 func TestCleanAIText(t *testing.T) {
 	for text, want := range map[string]string{
 		"<think>\nhmm\n</think>\n Vì \\(x=1\\).": "Vì $x=1$.",
+		"!![x](https://example.com/a.png)":       "[x](https://example.com/a.png)",
+		"!\x00![x](https://example.com/a.png)":   "[x](https://example.com/a.png)",
+		"!\x00[x](https://example.com/a.png)":    "[x](https://example.com/a.png)",
 		"![x](https://example.com/a.png)":        "[x](https://example.com/a.png)",
 		`\[\frac12\]`:                            `$$\frac12$$`,
 		`$\begin{matrix}1\\[2pt]2\end{matrix}$`:  `$\begin{matrix}1\\[2pt]2\end{matrix}$`,
@@ -31,11 +34,13 @@ func TestParseSuggestions(t *testing.T) {
 		t.Fatalf("got %d questions: %+v", len(got), got)
 	}
 	q := got[0]
-	if q.Prompt != `Tính $\frac{4}{2}$` || q.Explanation != "Chia.\n\nXong." || len(q.Content.Options) != 2 ||
-		q.Content.Options[1].Text != "2" || len(q.Answer.Correct) != 1 || q.Answer.Correct[0] != q.Content.Options[1].ID {
-		t.Errorf("got %+v", q)
+	const content = `{"fixedOrder":false,"multiple":false,"options":[{"id":"o1","text":"1"},{"id":"o2","text":"2"}]}`
+	if q.Prompt != `Tính $\frac{4}{2}$` || q.Explanation != "Chia.\n\nXong." ||
+		string(q.Content) != content || string(q.Answer) != `{"correct":["o2"]}` {
+		t.Errorf("got %s %s %+v", q.Content, q.Answer, q)
 	}
-	if got := parseSuggestions(strings.Replace(good, "SAI", "ĐÚNG", 1), true); len(got) != 1 || len(got[0].Answer.Correct) != 2 {
+	got = parseSuggestions(strings.Replace(good, "SAI", "ĐÚNG", 1), true)
+	if len(got) != 1 || string(got[0].Answer) != `{"correct":["o1","o2"]}` {
 		t.Errorf("several right answers: got %+v", got)
 	}
 }
