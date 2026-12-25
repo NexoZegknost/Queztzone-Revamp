@@ -234,6 +234,9 @@ type Response = { changesSaved: boolean };
 
 ```ts
 type Result = {
+  code: string;
+  title: string;
+  guest: boolean; // lượt của khách, chỉ xem lại được trên trình duyệt này
   learnerName: string;
   startedAt: string;
   submittedAt: string;
@@ -264,6 +267,34 @@ type ResultQuestion = Question & {
 
 Với `after_close`, đáp án và điểm mở khi bài đã đóng **và** không còn ai đang làm, nên có thể muộn hơn `closesAt` một chút.
 
+### `POST /api/exams/{code}/attempt/feedback`
+
+Gửi `{ message, position }` tới Lecturer sau khi nộp bài, trả về `{}`. `message` tối đa 2.000 ký tự, `position` là số thứ tự câu trong đề, `null` là góp ý về cả bài. Mỗi lượt gửi tối đa 20 góp ý, quá thì trả `409 too_much_feedback`. Bài chưa nộp thì trả `409 not_submitted`.
+
+## Bài đã làm
+
+Cần đăng nhập, khách nhận `401 not_signed_in`. Tài khoản khác hoặc `id` sai thì trả `404 attempt_not_found`.
+
+| Đường dẫn | Trả về |
+|---|---|
+| `GET /api/attempts?offset=` | `{ attempts: PastAttempt[], total }`, các lượt đã nộp, mới nộp trước, mỗi lần tối đa 100 lượt |
+| `GET /api/attempts/{id}/result` | `Result` của đúng lượt đó |
+| `POST /api/attempts/{id}/feedback` | như góp ý ở trên |
+
+```ts
+type PastAttempt = {
+  id: string;
+  title: string;
+  submittedAt: string;
+  durationSeconds: number;
+  score: number | null; // null: điểm chưa được công bố
+  maxScore: number;
+  closesAt: string | null;
+};
+```
+
+Mở danh sách thì các lượt đã hết giờ mà chưa nộp được nộp và chấm luôn.
+
 ## Ảnh
 
 `GET /images/{id}` trả về JPEG.
@@ -280,4 +311,4 @@ Với `after_close`, đáp án và điểm mở khi bài đã đóng **và** kh�
 
 ## Chưa có
 
-Danh sách bài đã làm, góp ý, chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.
+Chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.

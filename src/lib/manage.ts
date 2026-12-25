@@ -54,7 +54,19 @@ export type Settings = Pick<
 };
 export type OwnExam = Settings & { code: string; attemptCount: number };
 export type ListedExam = ExamSummary &
-  Pick<Exam, "state" | "maxAttempts"> & { id: string; access: Settings["access"]; attemptCount: number };
+  Pick<Exam, "state" | "maxAttempts"> & { id: string; access: Settings["access"]; attemptCount: number; newFeedback: number };
+
+export type ListedFeedback = {
+  id: string;
+  learnerName: string;
+  email: string | null;
+  startedAt: string;
+  position: number | null; // null: về cả bài
+  number: number | null;
+  message: string;
+  createdAt: string;
+  read: boolean;
+};
 
 export type ListedAttempt = {
   id: string;

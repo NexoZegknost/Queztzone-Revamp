@@ -84,7 +84,20 @@ export type ResultQuestion = Placed & { number: number; score: number; explanati
     | (Numeric & { key: { value: string } })
   );
 
+export type PastAttempt = {
+  id: string;
+  title: string;
+  submittedAt: string;
+  durationSeconds: number;
+  score: number | null; // null: chưa công bố
+  maxScore: number;
+  closesAt: string | null;
+};
+
 export type Result = {
+  code: string;
+  title: string;
+  guest: boolean;
   learnerName: string;
   startedAt: string;
   submittedAt: string;

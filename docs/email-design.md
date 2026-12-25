@@ -73,12 +73,12 @@ Chào Nguyễn Văn A,
 
 Bạn được 8,5/10 điểm bài "Kiểm tra chương 1", nộp lúc 20:15 ngày 25/12/2026.
 
-Xem lại bài làm: https://…
+Xem lại bài làm: https://…/bai-da-lam/<lượt làm>
 
 Tắt email thông báo: https://…/settings
 ```
 
-Có nhiều lượt thì mỗi lượt một dòng:
+Có nhiều lượt thì mỗi lượt một dòng, và liên kết dẫn tới danh sách `/bai-da-lam`:
 
 ```text
 Bạn đã làm bài "Kiểm tra chương 1" 2 lượt:
@@ -209,7 +209,7 @@ Repository công khai, nên giá trị thật chỉ nằm trong `.env` ở máy 
 | `SMTP_PASSWORD` | bí mật, mật khẩu ứng dụng |
 | `CRON_SECRET` | bí mật, chuỗi ngẫu nhiên từ 16 ký tự |
 
-Thiếu `SMTP_HOST` thì server in email ra log thay vì gửi. Lúc phát triển không cần tài khoản nào và không gửi nhầm cho người thật.
+Thiếu `SMTP_HOST` thì server in email ra log thay vì gửi. Khi `APP_URL` bắt đầu bằng `https://` thì việc gửi trả `503`, để không mất email khi quên cài đặt. Lúc phát triển không cần tài khoản nào và không gửi nhầm cho người thật.
 
 Dùng `net/smtp`, `net/mail` và `mime` có sẵn trong Go, không thêm thư viện. Không dùng `smtp.SendMail` vì hàm đó không có giới hạn thời gian. Tên và tiêu đề phải đi qua `mail.Address` và `mime.QEncoding`, để tên người dùng hay tên bài kiểm tra không chèn thêm được người nhận.
 

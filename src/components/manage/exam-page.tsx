@@ -9,6 +9,7 @@ import type { Me } from "@/lib/api";
 import { newSettings, type OwnExam, type Package } from "@/lib/manage";
 import { Attempts } from "./attempts";
 import { ExamForm } from "./exam-form";
+import { Feedback } from "./feedback";
 import { textLink } from "./fields";
 import { Invitations } from "./invitations";
 import { Joinkeys } from "./joinkeys";
@@ -18,6 +19,7 @@ const TABS = [
   ["luot-lam", "Lượt làm"],
   ["ma-lam-bai", "Mã làm bài"],
   ["nguoi-duoc-moi", "Người được mời"],
+  ["gop-y", "Góp ý"],
 ] as const;
 
 const Loading = () => <p className="text-muted-foreground">Đang tải bài kiểm tra…</p>;
@@ -39,14 +41,14 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
   if (error) return <LoadError error={error} reload={reload} />;
   if (!exam) return <Loading />;
   const tabs: TabLinks = (guard) => (
-    <nav aria-label="Các mục của bài" className="mb-5 flex gap-1 overflow-x-auto border-b">
+    <nav aria-label="Các mục của bài" className="mb-5 flex overflow-x-auto border-b sm:gap-1">
       {TABS.map(([value, label]) => (
         <Link
           key={value}
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
           aria-current={tab === value ? "page" : undefined}
           {...guard}
-          className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-2.5 sm:px-3.5 font-medium outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"
+          className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-1.5 font-medium sm:px-3.5 outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"
         >
           {label}
         </Link>
@@ -65,6 +67,8 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
         <Joinkeys id={id} exam={exam} />
       ) : tab === "nguoi-duoc-moi" ? (
         <Invitations id={id} exam={exam} />
+      ) : tab === "gop-y" ? (
+        <Feedback id={id} />
       ) : (
         <Attempts id={id} exam={exam} />
       )}

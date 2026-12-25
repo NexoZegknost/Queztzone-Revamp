@@ -22,8 +22,8 @@ type server struct {
 	images        imageStore
 	ai            *aiClient // nil: AI is not configured
 	appURL        string
-	send          sendFunc
-	cronSecret    string // empty: nothing may start the email job
+	send          sendFunc // nil: there is no mail server
+	cronSecret    string   // empty: nothing may start the email job
 }
 
 func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient,
@@ -47,6 +47,10 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/exams/{code}/attempt", api(s.saveAttempt))
 	mux.HandleFunc("POST /api/exams/{code}/attempt/submit", api(s.submitAttempt))
 	mux.HandleFunc("GET /api/exams/{code}/attempt/result", api(s.getResult))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/feedback", api(s.sendFeedback))
+	mux.HandleFunc("GET /api/attempts", api(s.listPastAttempts))
+	mux.HandleFunc("GET /api/attempts/{attempt}/result", api(s.getResult))
+	mux.HandleFunc("POST /api/attempts/{attempt}/feedback", api(s.sendFeedback))
 
 	mux.HandleFunc("GET /api/banks", api(s.listBanks))
 	mux.HandleFunc("POST /api/banks", api(s.createBank))
@@ -78,6 +82,8 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/manage/exams/{exam}", api(s.updateExam))
 	mux.HandleFunc("DELETE /api/manage/exams/{exam}", api(s.deleteExam))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/attempts", api(s.listAttempts))
+	mux.HandleFunc("GET /api/manage/exams/{exam}/feedback", api(s.listFeedback))
+	mux.HandleFunc("PUT /api/manage/feedback/{feedback}", api(s.markFeedback))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/joinkeys", api(s.listJoinkeys))
 	mux.HandleFunc("POST /api/manage/exams/{exam}/joinkeys", api(s.createJoinkeys))
 	mux.HandleFunc("POST /api/manage/attempts/{attempt}/extra-time", api(s.addExtraTime))

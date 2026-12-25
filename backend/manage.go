@@ -230,6 +230,7 @@ func (s *server) listOwnExams(_ http.ResponseWriter, r *http.Request) (any, erro
 		State        string `json:"state"`
 		MaxAttempts  *int   `json:"maxAttempts"`
 		AttemptCount int    `json:"attemptCount"`
+		NewFeedback  int    `json:"newFeedback"`
 	}
 	ctx := r.Context()
 	rows, _ := s.db.Query(ctx, examSQL+`e.owner_id = $1::uuid order by e.created_at desc, e.id`, owner.ID)
@@ -240,17 +241,22 @@ func (s *server) listOwnExams(_ http.ResponseWriter, r *http.Request) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	rows, _ = s.db.Query(ctx, `select a.exam_id::text, count(*) from public.attempts a
+	rows, _ = s.db.Query(ctx, `
+		select a.exam_id::text, count(*), coalesce(sum((
+		  select count(*) from public.feedback where attempt_id = a.id and read_at is null)), 0)
+		from public.attempts a
 		join public.exams e on e.id = a.exam_id where e.owner_id = $1::uuid group by a.exam_id`, owner.ID)
-	counts, id, count := map[string]int{}, "", 0
-	if _, err := pgx.ForEachRow(rows, []any{&id, &count}, func() error {
-		counts[id] = count
+	var id string
+	var count, unread int
+	counts := map[string][2]int{}
+	if _, err := pgx.ForEachRow(rows, []any{&id, &count, &unread}, func() error {
+		counts[id] = [2]int{count, unread}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	for i := range exams {
-		exams[i].AttemptCount = counts[exams[i].ID]
+		exams[i].AttemptCount, exams[i].NewFeedback = counts[exams[i].ID][0], counts[exams[i].ID][1]
 	}
 	return map[string]any{"exams": exams}, nil
 }
@@ -308,11 +314,12 @@ type listedAttempt struct {
 	ResumeCode      *string    `json:"resumeCode"`      // null once submitted
 }
 
-// submitExpired submits the attempts whose learners left before their time ran out, at one exam or at all of them.
+// submitExpired submits the attempts whose learners left before their time ran out.
 // shortcut: one transaction each, 200 per call, the email job continues 15 minutes later.
-func (s *server) submitExpired(ctx context.Context, examID *string) error {
+// where picks the attempts and may use public.attempts as a.
+func (s *server) submitExpired(ctx context.Context, where string, args ...any) error {
 	rows, _ := s.db.Query(ctx, `select a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where ($1::uuid is null or e.id = $1::uuid) and a.submitted_at is null and `+expiredSQL+` limit 200`, examID)
+		where `+where+` and a.submitted_at is null and `+expiredSQL+` limit 200`, args...)
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return err
@@ -332,6 +339,18 @@ func (s *server) submitExpired(ctx context.Context, examID *string) error {
 	return ctx.Err()
 }
 
+func readOffset(r *http.Request) (int, error) {
+	text := r.URL.Query().Get("offset")
+	if text == "" {
+		return 0, nil
+	}
+	offset, err := strconv.Atoi(text)
+	if err != nil || offset < 0 {
+		return 0, errInvalidRequest
+	}
+	return offset, nil
+}
+
 func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, error) {
 	owner, err := s.lecturer(r)
 	if err != nil {
@@ -341,11 +360,9 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 	if !uuidPattern.MatchString(id) {
 		return nil, errExamNotFound
 	}
-	offset := 0
-	if text := r.URL.Query().Get("offset"); text != "" {
-		if offset, err = strconv.Atoi(text); err != nil || offset < 0 {
-			return nil, errInvalidRequest
-		}
+	offset, err := readOffset(r)
+	if err != nil {
+		return nil, err
 	}
 	if !utf8.ValidString(search) || strings.ContainsRune(search, 0) {
 		return nil, errInvalidRequest
@@ -359,7 +376,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 	if !owned {
 		return nil, errExamNotFound
 	}
-	if err := s.submitExpired(ctx, &id); err != nil {
+	if err := s.submitExpired(ctx, "a.exam_id = $1::uuid", id); err != nil {
 		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, `

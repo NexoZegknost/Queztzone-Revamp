@@ -41,6 +41,9 @@ export function AccountMenu() {
           <p className="text-muted-foreground">{me.role === "lecturer" ? "Lecturer" : "Learner"}</p>
         </div>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/bai-da-lam" />} className="min-h-11 px-2.5 text-base">
+          Bài đã làm
+        </DropdownMenuItem>
         {me.role === "learner" && (
           <DropdownMenuItem render={<Link href={`/welcome?next=${next}`} />} className="min-h-11 px-2.5 text-base">
             Trở thành Lecturer

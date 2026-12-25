@@ -105,6 +105,7 @@ type ListedExam = ExamSummary & { // như api.md
   state: "not_open" | "open" | "closed";
   maxAttempts: number | null;
   attemptCount: number;
+  newFeedback: number; // số góp ý chưa đọc
 };
 ```
 
@@ -168,3 +169,24 @@ type Invitation = {
 ```
 
 Khi nào thư được gửi và các hạn mức nằm ở [email-design.md](email-design.md).
+
+## Góp ý
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/feedback?offset=` | | `{ feedback: ListedFeedback[], total }`, chưa đọc trước rồi mới gửi trước, mỗi lần tối đa 100 góp ý |
+| `PUT /api/manage/feedback/{id}` | `{ read }` | `{}`, sai `id` thì trả `404 feedback_not_found` |
+
+```ts
+type ListedFeedback = {
+  id: string;
+  learnerName: string;
+  email: string | null; // null: khách
+  startedAt: string; // giờ bắt đầu của lượt làm
+  position: number | null; // số thứ tự câu trong đề của người làm, null: về cả bài
+  number: number | null; // mã câu hỏi, hiện là #123
+  message: string; // chữ thường, không phải Markdown
+  createdAt: string;
+  read: boolean;
+};
+```

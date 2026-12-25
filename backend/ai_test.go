@@ -104,13 +104,14 @@ func TestAISuggestions(t *testing.T) {
 	}
 	var request struct {
 		Model    string
+		Stream   *bool
 		Messages []struct{ Role, Content string }
 	}
 	if err := json.Unmarshal([]byte((*sent)[0]), &request); err != nil {
 		t.Fatal(err)
 	}
 	const want = "[[PHẦN DÙNG CHUNG]]\nĐoạn chung\n[[CÂU]]\nTính $1+1$\n[[SAI]]\n1\n[[ĐÚNG]]\n2\n"
-	if request.Model != "test-model" || len(request.Messages) != 2 || request.Messages[1].Content != want {
+	if request.Model != "test-model" || request.Stream == nil || *request.Stream || len(request.Messages) != 2 || request.Messages[1].Content != want {
 		t.Errorf("provider got %+v", request)
 	}
 

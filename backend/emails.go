@@ -23,7 +23,10 @@ const (
 	emailSendTimeout = 10 * time.Second
 )
 
-var errWrongSecret = &apiError{401, "wrong_secret", "Sai mã bí mật."}
+var (
+	errWrongSecret  = &apiError{401, "wrong_secret", "Sai mã bí mật."}
+	errNoMailServer = &apiError{503, "no_mail_server", "Server chưa có SMTP_HOST."}
+)
 
 // outgoing is an email already marked as sent. undo clears the mark.
 type outgoing struct {
@@ -39,10 +42,13 @@ func (s *server) sendEmails(_ http.ResponseWriter, r *http.Request) (any, error)
 	if s.cronSecret == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(want)) == 0 {
 		return nil, errWrongSecret
 	}
+	if s.send == nil {
+		return nil, errNoMailServer
+	}
 	// A scheduler that hangs up must not stop the run between marking an email and sending it.
 	ctx := context.WithoutCancel(r.Context())
 	stop := time.Now().Add(maxEmailRunTime)
-	if err := s.submitExpired(ctx, nil); err != nil {
+	if err := s.submitExpired(ctx, "true"); err != nil {
 		return nil, err
 	}
 	if _, err := s.db.Exec(ctx, `delete from public.sent_emails where sent_at < now() - interval '2 days'`); err != nil {
@@ -309,9 +315,9 @@ func (s *server) nextScore(ctx context.Context, tx pgx.Tx) (*outgoing, error) {
 	if len(attempts) == 0 {
 		return nil, pgx.ErrNoRows
 	}
-	var name, email, title, code string
-	err = tx.QueryRow(ctx, `select u.name, u.email, e.title, e.code from public.users u, public.exams e
-		where u.id = $1::uuid and e.id = $2::uuid`, attempts[0].LearnerID, attempts[0].ExamID).Scan(&name, &email, &title, &code)
+	var name, email, title string
+	err = tx.QueryRow(ctx, `select u.name, u.email, e.title from public.users u, public.exams e
+		where u.id = $1::uuid and e.id = $2::uuid`, attempts[0].LearnerID, attempts[0].ExamID).Scan(&name, &email, &title)
 	if err != nil {
 		return nil, err
 	}
@@ -322,12 +328,14 @@ func (s *server) nextScore(ctx context.Context, tx pgx.Tx) (*outgoing, error) {
 		lines += fmt.Sprintf("- %s: %s/%s điểm\n", emailTime(a.SubmittedAt), emailPoints(a.Score), emailPoints(a.MaxScore))
 	}
 	result := fmt.Sprintf("Bạn đã làm bài \"%s\" %d lượt:\n\n%s", title, len(attempts), lines)
+	page := "/bai-da-lam"
 	if a := attempts[0]; len(attempts) == 1 {
+		page += "/" + a.ID
 		result = fmt.Sprintf("Bạn được %s/%s điểm bài \"%s\", nộp lúc %s.\n",
 			emailPoints(a.Score), emailPoints(a.MaxScore), title, emailTime(a.SubmittedAt))
 	}
 	return &outgoing{mail.Address{Name: name, Address: email}, "Kết quả: " + title,
-		fmt.Sprintf("Chào %s,\n\n%s\nXem lại bài làm: %s/bai/%s/ket-qua\n%s", emailText(name), result, s.appURL, code, s.settingsLine()),
+		fmt.Sprintf("Chào %s,\n\n%s\nXem lại bài làm: %s\n%s", emailText(name), result, s.appURL+page, s.settingsLine()),
 		`update public.attempts set result_emailed_at = null where id = any($1::uuid[])`, []any{ids}}, nil
 }
 

@@ -105,6 +105,11 @@ func TestEmailJobSecret(t *testing.T) {
 	if _, err := open.sendEmails(nil, req); err != errWrongSecret {
 		t.Fatalf("without CRON_SECRET: %v", err)
 	}
+	open.cronSecret = "x"
+	req.Header.Set("Authorization", "Bearer x")
+	if _, err := open.sendEmails(nil, req); err != errNoMailServer {
+		t.Fatalf("without a mail server: %v", err)
+	}
 }
 
 func TestScoreEmail(t *testing.T) {
@@ -119,7 +124,7 @@ func TestScoreEmail(t *testing.T) {
 	a.runEmails(500)
 	a.outbox.fail = nil
 	sent := a.wantEmails("@example.com\nKết quả: Kiểm tra chương 1\nChào Bình,\n\nBạn được ")
-	if !strings.Contains(sent[0], "http://localhost:3000/bai/"+sampleCode+"/ket-qua\n") ||
+	if !strings.Contains(sent[0], "http://localhost:3000/bai-da-lam/"+a.text(`select id::text from public.attempts`)+"\n") ||
 		!strings.Contains(sent[0], "http://localhost:3000/settings\n") {
 		t.Fatal(sent[0])
 	}
@@ -139,7 +144,8 @@ func TestScoreEmail(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if len(a.outbox.sent) != 1 || !strings.Contains(a.outbox.sent[0], "chương 1\" 2 lượt:\n\n- ") {
+	if len(a.outbox.sent) != 1 || !strings.Contains(a.outbox.sent[0], "chương 1\" 2 lượt:\n\n- ") ||
+		!strings.Contains(a.outbox.sent[0], "http://localhost:3000/bai-da-lam\n") {
 		t.Fatalf("%q", a.outbox.sent)
 	}
 	a.outbox.sent = nil
