@@ -263,11 +263,9 @@ func (s *server) listQuestions(_ http.ResponseWriter, r *http.Request) (any, err
 	if !utf8.ValidString(search) || strings.ContainsRune(search, 0) {
 		return nil, errInvalidRequest
 	}
-	offset := 0
-	if text := query.Get("offset"); text != "" {
-		if offset, err = strconv.Atoi(text); err != nil || offset < 0 {
-			return nil, errInvalidRequest
-		}
+	offset, err := readOffset(r)
+	if err != nil {
+		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, bankQuestionsSQL+`
 		select number, type, prompt, status, level, shown_chapter_id::text, group_id::text, count(*) over ()

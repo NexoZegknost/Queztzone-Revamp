@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardListIcon, DatabaseIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
+import { ClipboardListIcon, DatabaseIcon, HistoryIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -9,10 +9,9 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { useApi } from "@/hooks/use-api";
 import type { Me } from "@/lib/api";
 
-const links = [
-  { href: "/", label: "Trang chủ", icon: HouseIcon },
-  { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon },
-];
+const home = { href: "/", label: "Trang chủ", icon: HouseIcon };
+const past = { href: "/bai-da-lam", label: "Bài đã làm", icon: HistoryIcon };
+const resume = { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon };
 const teaching = [
   { href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon },
   { href: "/goi-cau-hoi", label: "Gói câu hỏi", icon: PackageIcon },
@@ -21,8 +20,8 @@ const teaching = [
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { data: me } = useApi<Me>("/me");
-  const item = ({ href, label, icon: Icon }: (typeof links)[number]) => (
+  const { data: me, error } = useApi<Me>("/me");
+  const item = ({ href, label, icon: Icon }: typeof home) => (
     <Link
       key={href}
       href={href}
@@ -36,7 +35,9 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   );
   return (
     <nav aria-label="Menu chính" className="flex flex-col gap-1">
-      {links.map(item)}
+      {item(home)}
+      {me && item(past)}
+      {!!error && item(resume)}
       {me?.role === "lecturer" && (
         <>
           <p className="mx-1 mt-2.5 border-t px-2.5 pt-4 pb-1.5 text-sm font-semibold text-muted-foreground">Giảng dạy</p>

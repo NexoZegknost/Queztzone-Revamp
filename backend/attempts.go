@@ -63,7 +63,11 @@ const expiredSQL = `coalesce(now() >= ` + deadlineSQL + ` + interval '10 seconds
 
 // findAttempt returns the attempt this browser may open: the guest attempt in its cookie, or one of the signed-in
 // account. An unsubmitted attempt comes first, then the guest one while unsubmitted, then the newest.
+// A path with an attempt id opens that one, and only for its account.
 func (s *server) findAttempt(r *http.Request) (id string, err error) {
+	if id := r.PathValue("attempt"); id != "" {
+		return s.findPastAttempt(r, id)
+	}
 	var guestID *string
 	if cookie, err := r.Cookie("attempt"); err == nil && uuidPattern.MatchString(cookie.Value) {
 		guestID = &cookie.Value
@@ -817,6 +821,9 @@ func (s *server) submitAttempt(_ http.ResponseWriter, r *http.Request) (any, err
 ///////// Result /////////
 
 type result struct {
+	Code             string     `json:"code"`
+	Title            string     `json:"title"`
+	Guest            bool       `json:"guest"`
 	LearnerName      string     `json:"learnerName"`
 	StartedAt        time.Time  `json:"startedAt"`
 	SubmittedAt      time.Time  `json:"submittedAt"`
@@ -841,7 +848,7 @@ func (s *server) getResult(_ http.ResponseWriter, r *http.Request) (any, error) 
 			return errNotSubmitted
 		}
 		response = result{
-			LearnerName: a.learnerName, StartedAt: a.startedAt, SubmittedAt: *a.submittedAt,
+			Guest: a.resumeCode != nil, LearnerName: a.learnerName, StartedAt: a.startedAt, SubmittedAt: *a.submittedAt,
 			DurationSeconds: *a.durationSeconds, MaxScore: a.maxScore, Groups: []group{},
 		}
 		reason := ""
@@ -855,11 +862,11 @@ func (s *server) getResult(_ http.ResponseWriter, r *http.Request) (any, error) 
 		}
 		var finished bool
 		err := tx.QueryRow(ctx, `
-			select show_score, show_answers, closes_at, public.exam_finished(id),
+			select code, title, show_score, show_answers, closes_at, public.exam_finished(id),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid and answer is null)
 			from public.exams where id = $1::uuid`, a.examID, a.id).Scan(
-			&response.ShowScore, &response.ShowAnswers, &response.ClosesAt, &finished,
+			&response.Code, &response.Title, &response.ShowScore, &response.ShowAnswers, &response.ClosesAt, &finished,
 			&response.QuestionCount, &response.Unanswered)
 		if err != nil {
 			return err

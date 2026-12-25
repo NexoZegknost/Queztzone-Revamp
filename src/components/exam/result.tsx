@@ -3,21 +3,24 @@
 import { CheckIcon, ContrastIcon, LockIcon, MinusIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
+import { LoadError } from "@/components/bank/load-error";
 import { Content } from "@/components/content";
 import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
-import { errorCode, errorText, examPath, type Exam, type Result, type ResultQuestion } from "@/lib/api";
+import { errorCode, errorText, examPath, type Result, type ResultQuestion } from "@/lib/api";
 import { dateTime, duration, points } from "@/lib/format";
 import { groupLabel } from "@/lib/layout";
 import { forgetAttempt, readStore } from "@/lib/storage";
 import { AnswerReview } from "./answer-review";
+import { FeedbackForm } from "./feedback-form";
 
 export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "params">) {
   const { code } = use(params);
-  const { data: result, error, reload } = useApi<Result>(`${examPath(code)}/attempt/result`);
-  const { data: exam } = useApi<Exam>(examPath(code));
+  const path = `${examPath(code)}/attempt`;
+  const { data: result, error, reload } = useApi<Result>(`${path}/result`);
 
+  const [late] = useState(() => readStore<number>(`late:${code}`));
   useEffect(() => {
     if (result) forgetAttempt(code);
   }, [result, code]);
@@ -49,10 +52,24 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
     );
   }
   if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  return <Details result={result} path={path} late={late} />;
+}
+
+/** Một lượt đã nộp của tài khoản, mở từ "Bài đã làm". */
+export function PastResult({ params }: Pick<PageProps<"/bai-da-lam/[id]">, "params">) {
+  const path = `/attempts/${encodeURIComponent(use(params).id)}`;
+  const { data: result, error, reload } = useApi<Result>(`${path}/result`);
+  if (error) return <LoadError error={error} reload={reload} />;
+  if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
+  return <Details result={result} path={path} />;
+}
+
+function Details({ result, path, late }: { result: Result; path: string; late?: number | null }) {
   return (
     <div className="mx-auto max-w-210">
-      <Summary code={code} title={exam?.title ?? ""} result={result} />
+      <Summary result={result} late={late} />
       {result.questions && <Review groups={result.groups} questions={result.questions} />}
+      <FeedbackForm path={path} questionCount={result.questionCount} />
     </div>
   );
 }
@@ -61,9 +78,8 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
 const verdict = ({ answer, score, points }: ResultQuestion) =>
   !answer ? "blank" : score >= points ? "right" : score > 0 ? "partial" : "wrong";
 
-function Summary({ code, title, result }: { code: string; title: string; result: Result }) {
-  const { score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
-  const [late] = useState(() => readStore<number>(`late:${code}`));
+function Summary({ result, late }: { result: Result; late?: number | null }) {
+  const { code, title, score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
   const count = (kind: string) => questions?.filter((q) => verdict(q) === kind).length;
   const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score), 0);
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
@@ -114,7 +130,7 @@ function Summary({ code, title, result }: { code: string; title: string; result:
             <p>
               {result.showAnswers === "never"
                 ? "Giáo viên không công bố đáp án của đề này."
-                : `Xem được đáp án ${afterClose}. Mở lại trang này trên đúng trình duyệt này để xem.`}
+                : `Xem được đáp án ${afterClose}. ${result.guest ? "Mở lại trang này trên đúng trình duyệt này để xem." : "Xem lại ở mục Bài đã làm."}`}
             </p>
           )}
         </div>
