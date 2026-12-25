@@ -3,7 +3,7 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AccountMenu } from "@/components/account-menu";
-import { MobileNav, SiteNav } from "@/components/site-nav";
+import { HideWhenTeaching, MobileNav, SiteNav } from "@/components/site-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Input } from "@/components/ui/input";
 
@@ -31,19 +31,23 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
           </svg>
           <span className="max-[430px]:sr-only">Queztzone</span>
         </Link>
-        <Form action="/" role="search" className="relative order-last mx-auto basis-full sm:order-none sm:max-w-150 sm:flex-1">
-          <SearchIcon
-            aria-hidden
-            className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted-foreground"
-          />
-          <Input
-            type="search"
-            name="q"
-            aria-label="Tìm đề công khai"
-            placeholder="Tìm đề công khai"
-            className="h-11 pl-11"
-          />
-        </Form>
+        <Suspense>
+          <HideWhenTeaching>
+            <Form action="/" role="search" className="relative order-last mx-auto basis-full sm:order-none sm:max-w-150 sm:flex-1">
+              <SearchIcon
+                aria-hidden
+                className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted-foreground"
+              />
+              <Input
+                type="search"
+                name="q"
+                aria-label="Tìm đề công khai"
+                placeholder="Tìm đề công khai"
+                className="h-11 pl-11"
+              />
+            </Form>
+          </HideWhenTeaching>
+        </Suspense>
         <div className="ml-auto flex items-center gap-2 sm:ml-0">
           <ThemeToggle />
           <Suspense>
