@@ -17,7 +17,7 @@ Trên PowerShell, thay dòng `export` bằng `$env:DATABASE_URL = 'postgres://po
 Mở http://localhost:8080/healthz: `ok` nghĩa là đã nối được cơ sở dữ liệu.
 
 - `migrate` chạy các file mới trong `migrations/`. Chạy lại sau mỗi lần kéo bản mới về. Không sửa file đã gộp vào `main`, muốn đổi bảng thì thêm file có số kế tiếp.
-- `seed` thêm hai bài mẫu, mã `EX-MAUTHU234567` và `EX-MAUGAY234567` (mã khóa `1234`).
+- `seed` thêm ba bài mẫu, mã `EX-MAUTHU234567`, `EX-MAUBAD234567` (đủ ba dạng câu) và `EX-MAUGAY234567` (mã khóa `1234`).
 
 Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, làm bài) và [docs/question-api.md](../docs/question-api.md) (ngân hàng câu hỏi).
 

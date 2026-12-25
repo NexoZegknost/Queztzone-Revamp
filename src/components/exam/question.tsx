@@ -9,8 +9,11 @@ import type { Entry } from "@/lib/attempt-session";
 import { points } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Choices } from "./choices";
+import { NumberField } from "./number-field";
+import { Statements } from "./statements";
 
 const NONE: string[] = [];
+const NOTHING: Record<string, boolean> = {};
 
 export const QuestionCard = memo(function QuestionCard({
   question,
@@ -25,13 +28,23 @@ export const QuestionCard = memo(function QuestionCard({
   disabled: boolean;
   paper?: boolean;
 }) {
-  const { position, content } = question;
-  const selected = entry.answer?.selected ?? NONE;
+  const { position } = question;
+  const { answer } = entry;
   const promptId = `de-${position}`;
   const choose = useCallback(
     (ids: string[]) => onEntry(position, { answer: ids.length ? { selected: ids } : null }),
     [onEntry, position],
   );
+  const mark = useCallback(
+    (statements: Record<string, boolean>) =>
+      onEntry(position, { answer: Object.keys(statements).length ? { statements } : null }),
+    [onEntry, position],
+  );
+  const write = useCallback(
+    (text: string) => onEntry(position, { answer: text ? { text } : null }),
+    [onEntry, position],
+  );
+  const shared = { disabled, paper, labelledBy: promptId };
   const flag = (
     <Button
       variant="ghost"
@@ -58,7 +71,7 @@ export const QuestionCard = memo(function QuestionCard({
           <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
         </h2>
         <div className="-mr-2 ml-auto flex">
-          {!paper && selected.length > 0 && (
+          {!paper && answer && question.type !== "numeric" && (
             <Button
               variant="ghost"
               aria-label={`Bỏ chọn câu ${position}`}
@@ -75,18 +88,27 @@ export const QuestionCard = memo(function QuestionCard({
       <div id={promptId} data-mark={`q${position}`}>
         <Content text={question.prompt} className={paper ? "" : "text-xl font-semibold sm:text-[22px]/8"} />
       </div>
-      {content.multiple && (
+      {question.type === "multiple_choice" && question.content.multiple && (
         <p className={cn("mt-2", paper ? "italic" : "text-muted-foreground")}>Chọn tất cả đáp án đúng.</p>
       )}
       <div className={paper ? "mt-1.5" : "mt-4.5"}>
-        <Choices
-          content={content}
-          selected={selected}
-          onChange={choose}
-          disabled={disabled}
-          paper={paper}
-          labelledBy={promptId}
-        />
+        {question.type === "multiple_choice" ? (
+          <Choices
+            content={question.content}
+            selected={answer?.selected ?? NONE}
+            onChange={choose}
+            {...shared}
+          />
+        ) : question.type === "true_false" ? (
+          <Statements
+            statements={question.content.statements}
+            chosen={answer?.statements ?? NOTHING}
+            onChange={mark}
+            {...shared}
+          />
+        ) : (
+          <NumberField content={question.content} text={answer?.text ?? ""} onChange={write} {...shared} />
+        )}
       </div>
     </article>
   );

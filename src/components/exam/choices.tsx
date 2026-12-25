@@ -54,7 +54,7 @@ export const Choices = memo(function Choices({
   paper,
   labelledBy,
 }: {
-  content: Question["content"];
+  content: Extract<Question, { type: "multiple_choice" }>["content"];
   selected: string[];
   onChange: (selected: string[]) => void;
   disabled: boolean;

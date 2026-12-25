@@ -898,13 +898,13 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 	}
 	for i := range questions {
 		questions[i].QuestionResult = answers[i]
-		if content := questions[i].Content; content.Exact {
-			// Show the answer the way the learner had to write it.
+		if places := questions[i].Content.Decimals; places != nil {
+			// Show the rounded answer, which is what the learner is compared with.
 			value, _, ok := parseNumber(answers[i].Key.Value)
-			if !ok || content.Decimals == nil {
+			if !ok {
 				return fmt.Errorf("question %d has no usable answer key", answers[i].Number)
 			}
-			answers[i].Key.Value = roundTo(value, *content.Decimals).FloatString(*content.Decimals)
+			answers[i].Key.Value = roundTo(value, *places).FloatString(*places)
 		}
 	}
 	return nil

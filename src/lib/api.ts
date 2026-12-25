@@ -26,6 +26,8 @@ export type Exam = ExamSummary & {
   penalizeWrong: boolean;
   penaltyRate: number | null;
   hasMultipleAnswers: boolean;
+  questionTypes: QuestionType[];
+  trueFalseScale: "even" | "thpt_2025";
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
   attemptsUsed: number | null; // null với khách
@@ -40,19 +42,25 @@ export type Exam = ExamSummary & {
   };
 };
 
-export type Answer = { selected: string[] };
+/** Mỗi dạng câu chỉ dùng trường của mình. */
+export type Answer = { selected?: string[]; statements?: Record<string, boolean>; text?: string };
 export type Group = { id: string; prompt: string };
-export type Question = {
+export type Option = { id: string; text: string };
+
+type MultipleChoice = { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } };
+type TrueFalse = { type: "true_false"; content: { statements: Option[] } };
+type Numeric = { type: "numeric"; content: { exact?: boolean; decimals?: number } };
+type Placed = {
   position: number;
   groupId: string | null;
-  type: "multiple_choice";
   prompt: string;
-  content: { options: { id: string; text: string }[]; multiple: boolean };
   points: number;
   penalty: number;
   answer: Answer | null;
   marked: boolean;
 };
+export type Question = Placed & (MultipleChoice | TrueFalse | Numeric);
+export type QuestionType = Question["type"];
 
 export type Attempt = {
   learnerName: string;
@@ -70,12 +78,11 @@ export type Opened =
   | { status: "submitted"; attempt: null }
   | { status: "opened" | "warned"; attempt: Attempt };
 
-export type ResultQuestion = Question & {
-  number: number;
-  score: number;
-  key: { correct: string[] };
-  explanation: string;
-};
+export type ResultQuestion = Placed & { number: number; score: number; explanation: string } & (
+    | (MultipleChoice & { key: { correct: string[] } })
+    | (TrueFalse & { key: { statements: Record<string, boolean> } })
+    | (Numeric & { key: { value: string } })
+  );
 
 export type Result = {
   learnerName: string;

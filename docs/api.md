@@ -1,6 +1,6 @@
 # API làm bài
 
-Giao tiếp giữa giao diện Next.js và server Go: đăng nhập, mở bài kiểm tra trắc nghiệm, làm, lưu, nộp và xem kết quả. Lý do của các quy tắc nằm trong [data-model.md](data-model.md) và [auth-design.md](auth-design.md).
+Giao tiếp giữa giao diện Next.js và server Go: đăng nhập, mở bài kiểm tra, làm, lưu, nộp và xem kết quả. Lý do của các quy tắc nằm trong [data-model.md](data-model.md) và [auth-design.md](auth-design.md).
 
 ## Quy ước chung
 
@@ -106,6 +106,8 @@ type Exam = ExamSummary & {
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
+  questionTypes: ("multiple_choice" | "true_false" | "numeric")[]; // các dạng câu có thể gặp
+  trueFalseScale: "even" | "thpt_2025";
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
   attemptsUsed: number | null; // số lượt tài khoản đã bắt đầu; null với khách
@@ -113,7 +115,7 @@ type Exam = ExamSummary & {
     submitted: boolean;
     guest: boolean; // lượt của khách, kể cả khi sau đó đã đăng nhập
     learnerName: string;
-    answered: number;
+    answered: number; // câu đúng sai chỉ được đếm khi đã chọn đủ các ý
     questionCount: number;
     secondsLeft: number | null; // null: không giới hạn
     inUseElsewhere: boolean; // thiết bị khác vẫn đang mở bài này
@@ -176,16 +178,26 @@ type Attempt = {
 type Question = {
   position: number; // từ 1
   groupId: string | null; // các câu cùng nhóm luôn đứng liền nhau
-  type: "multiple_choice";
   prompt: string;
-  content: { options: { id: string; text: string }[]; multiple: boolean }; // đã trộn
   points: number;
   penalty: number; // điểm bị trừ nếu sai, 0 nếu không trừ
   answer: Answer | null; // null: bỏ trống
   marked: boolean;
+} & (
+  // phương án và ý đã trộn; trường không có nghĩa là false, hoặc không đặt
+  | { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } }
+  | { type: "true_false"; content: { statements: Option[] } }
+  | { type: "numeric"; content: { exact?: boolean; decimals?: number } }
+);
+type Option = { id: string; text: string };
+type Answer = {
+  selected?: string[]; // trắc nghiệm: id của phương án
+  statements?: Record<string, boolean>; // đúng sai: id của ý → lựa chọn, ý bỏ trống thì không có
+  text?: string; // trả lời ngắn: đúng những gì học sinh gõ
 };
-type Answer = { selected: string[] }; // id của phương án
 ```
+
+Câu trả lời ngắn chưa phải là một số thì server lưu là bỏ trống.
 
 ### `PUT /api/exams/{code}/attempt`
 
@@ -239,7 +251,11 @@ type Result = {
 type ResultQuestion = Question & {
   number: number; // mã câu hỏi, hiện là #123
   score: number; // âm nếu bị trừ điểm
-  key: { correct: string[] };
+  key: {
+    correct?: string[];
+    statements?: Record<string, boolean>; // đủ mọi ý
+    value?: string; // dấu chấm thập phân, đã làm tròn nếu câu có decimals
+  };
   explanation: string; // có thể rỗng
 };
 ```
@@ -252,13 +268,14 @@ Với `after_close`, đáp án và điểm mở khi bài đã đóng **và** kh�
 
 ## Dữ liệu mẫu
 
-`go run . seed` tạo hai bài từ cùng một ngân hàng:
+`go run . seed` tạo ba bài từ cùng một ngân hàng:
 
 | Mã | Đặc điểm |
 |---|---|
 | `EX-MAUTHU234567` | công khai, cả bài một trang, 45 phút, xem đáp án ngay |
 | `EX-MAUGAY234567` | hạn chế, đề giấy, 30 phút, mã khóa `1234`, trừ điểm câu sai, không công khai đáp án |
+| `EX-MAUBAD234567` | công khai, đủ ba dạng câu, 30 phút, câu đúng sai tính theo đề THPT 2025 |
 
 ## Chưa có
 
-Danh sách bài đã làm, góp ý, câu đúng sai và trả lời ngắn, chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.
+Danh sách bài đã làm, góp ý, chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.
