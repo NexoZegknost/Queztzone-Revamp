@@ -57,7 +57,7 @@ export function NumberField({
           onChange={(event) => onChange(event.target.value)}
           className={cn(
             "font-semibold tabular-nums",
-            small ? "h-10 px-2.5 min-[900px]:h-8 min-[900px]:text-sm" : !paper && "text-lg",
+            small ? "h-10 px-2.5 min-[900px]:h-8 pointer-fine:min-[900px]:text-sm" : !paper && "text-lg",
           )}
         />
         <Button

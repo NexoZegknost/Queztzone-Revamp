@@ -179,6 +179,8 @@ function Quiz({
   const pageIndex = pages.findIndex((page) => page.includes(current));
   const page = pages[pageIndex];
   const paper = display === "paper";
+  // Đồng hồ có thêm số giờ nên màn hình 360 px không còn chỗ cho số câu.
+  const long = (exam.timeLimitMinutes ?? 0) >= 60;
   const single = display === "paged" && page.length === 1;
   const splitGroup = display === "grouped" ? groups.find((g) => g.id === questions[page[0]].groupId) : undefined;
   const practice = exam.mode === "practice";
@@ -306,7 +308,7 @@ function Quiz({
   return (
     <>
       <header ref={trackHeight} className="sticky top-0 z-30 bg-background">
-        <div className="flex min-h-16 items-center gap-1.5 px-2 py-2.5 sm:gap-4 sm:px-5">
+        <div className="flex min-h-16 items-center justify-end gap-1.5 px-2 py-2.5 max-sm:flex-wrap sm:gap-4 sm:px-5">
           <Link
             href="/"
             aria-label="Về trang chủ, đồng hồ vẫn chạy"
@@ -322,11 +324,15 @@ function Quiz({
                 render={
                   <Button
                     variant="secondary"
-                    className={cn("px-3.5 max-sm:px-2.5 max-sm:text-[15px]", !splitGroup && "min-[900px]:hidden")}
+                    className={cn("gap-1 px-3.5 max-sm:px-2.5 max-sm:text-[15px]", !splitGroup && "min-[900px]:hidden")}
                   />
                 }
               >
-                {paper ? "Phiếu" : "Câu"} {done}/{questions.length}
+                {paper ? "Phiếu" : "Câu"}
+                {long && !paper && <span className="min-[390px]:hidden">hỏi</span>}
+                <span className={cn(long && "max-[389px]:sr-only")}>
+                  {done}/{questions.length}
+                </span>
               </DialogTrigger>
               <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-auto pt-14 text-base sm:max-w-120">
                 <DialogTitle className="sr-only">{paper ? "Phiếu trả lời" : "Danh sách câu hỏi"}</DialogTitle>
@@ -495,15 +501,16 @@ function Clock({ startedAt, endsAt }: { startedAt: number; endsAt: number | null
   }, []);
   const left = endsAt === null ? null : Math.max(0, Math.ceil((endsAt - now) / 1000));
   const cell = (name: string, value: string, urgent = false) => (
-    <div className={cn(urgent && "text-destructive")}>
-      <span className={cn("block text-[13px] leading-tight whitespace-nowrap", !urgent && "text-muted-foreground")}>
+    <div className={cn("flex items-baseline justify-between gap-1 sm:block", urgent && "text-destructive")}>
+      <span className={cn("text-[13px] leading-tight whitespace-nowrap sm:block", !urgent && "text-muted-foreground")}>
         {name}
       </span>
       <b className="block text-base leading-tight sm:text-[19px]">{value}</b>
     </div>
   );
   return (
-    <div role="timer" className="ml-auto flex gap-2.5 text-right tabular-nums sm:gap-5">
+    // Trên điện thoại hai dòng xếp chồng, vì bài trên 1 giờ thì hai cột đẩy nút nộp bài ra ngoài màn hình.
+    <div role="timer" className="ml-auto text-right tabular-nums sm:flex sm:gap-5">
       {cell("Đã làm", clock((now - startedAt) / 1000))}
       {left !== null && cell("Còn lại", clock(left), left <= 60)}
       {left === 60 && (
