@@ -1,0 +1,81 @@
+/* Theme Tết: nền kem, đỏ và vàng mai. Là theme sáng, nên màu nào không đặt ở đây thì theo Light. Khung và chuyển động ở noel.css. */
+.tet {
+  --background: #fff7e8;
+  --foreground: #3a1210;
+  --card: #fffdf8;
+  --card-foreground: #3a1210;
+  --popover: #fffdf8;
+  --popover-foreground: #3a1210;
+  /* Nút chính màu đỏ được đặt riêng bên dưới, để đáp án đang chọn không đỏ như câu sai. */
+  --primary: #8f5600;
+  --primary-foreground: #ffffff;
+  --secondary: #fcebcd;
+  --secondary-foreground: #3a1210;
+  --muted: #fcebcd;
+  --muted-foreground: #6f4a3c;
+  --accent: #f9deb0;
+  --accent-foreground: #3a1210;
+  --border: #ebd3a6;
+  --input: #a07a4a;
+  --ring: #9a5b00;
+  --sidebar: #fff7e8;
+  --sidebar-foreground: #3a1210;
+  --sidebar-primary: #8f5600;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #fcebcd;
+  --sidebar-accent-foreground: #a3131a;
+  --sidebar-border: #ebd3a6;
+  --sidebar-ring: #9a5b00;
+}
+
+.tet::before {
+  background-image: url("./tet/lanterns.svg");
+}
+.tet::after {
+  background-image: url("./tet/mai.svg");
+}
+
+/* Nút: đỏ viền vàng như bao lì xì. */
+@layer components {
+  .tet .group\/button.bg-primary {
+    --primary: #c4161c;
+    position: relative;
+    box-shadow:
+      inset 0 0 0 2px #ffd257,
+      0 3px 0 #7d0c1c;
+  }
+  .tet .group\/button.bg-secondary {
+    box-shadow: inset 0 0 0 1.5px #d99a1c;
+  }
+}
+.tet .logo::before,
+.tet .group\/button.bg-primary.size-11::before {
+  content: "";
+  position: absolute;
+  inset: -5px auto auto 26px;
+  width: 20px;
+  height: 20px;
+  background: url("./tet/blossom.svg") no-repeat center / contain;
+}
+/* Logo đỏ như nút chính. */
+.tet .logo {
+  --primary: #c4161c;
+}
+.tet .logo::before {
+  inset: 0 auto auto 18px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tet:not(.still) body::before {
+    opacity: 0.55;
+    background-image: url("./tet/petals-far.svg");
+  }
+  .tet:not(.still) body::after {
+    opacity: 0.7;
+    background-image: url("./tet/petals-near.svg");
+  }
+  .tet:not(.still) .loading::before,
+  .tet:not(.still) .flyby {
+    background-image: url("./tet/lion.svg");
+  }
+}
