@@ -1,7 +1,10 @@
 // Kiểu dữ liệu theo docs/api.md.
+export type Mode = "exam" | "practice" | "arena";
+
 export type ExamSummary = {
   code: string;
   title: string;
+  mode: Mode;
   owner: string;
   questionCount: number;
   timeLimitMinutes: number | null;
@@ -22,6 +25,7 @@ export type Exam = ExamSummary & {
   maxAttempts: number | null;
   display: "full" | "paged" | "grouped" | "paper";
   questionsPerPage: number | null;
+  questionSeconds: number | null; // chỉ có ở đấu trường
   totalPoints: number | null;
   penalizeWrong: boolean;
   penaltyRate: number | null;
@@ -58,6 +62,7 @@ type Placed = {
   penalty: number;
   answer: Answer | null;
   marked: boolean;
+  secondsLeft?: number; // chỉ có ở câu đang mở của đấu trường
 };
 export type Question = Placed & (MultipleChoice | TrueFalse | Numeric);
 export type QuestionType = Question["type"];
@@ -71,22 +76,33 @@ export type Attempt = {
   previousClientId: string | null;
   highlights: unknown[];
   groups: Group[];
-  questions: Question[];
+  questions: (Question | ResultQuestion)[]; // câu đã chốt có kèm đáp án; đấu trường chỉ gồm các câu đã mở
 };
 
 export type Opened =
   | { status: "submitted"; attempt: null }
   | { status: "opened" | "warned"; attempt: Attempt };
 
-export type ResultQuestion = Placed & { number: number; score: number; explanation: string } & (
+export type Outcome = "right" | "partial" | "wrong" | "blank";
+export type ResultQuestion = Placed & {
+  number: number;
+  score: number;
+  outcome: Outcome;
+  explanation: string;
+} & (
     | (MultipleChoice & { key: { correct: string[] } })
     | (TrueFalse & { key: { statements: Record<string, boolean> } })
     | (Numeric & { key: { value: string } })
   );
 
+/** Câu đã chốt ở luyện tập và đấu trường. */
+export const isLocked = (question: Question | ResultQuestion): question is ResultQuestion => "outcome" in question;
+
 export type PastAttempt = {
   id: string;
   title: string;
+  mode: Mode;
+  retry: boolean; // luyện lại các câu sai của một lượt trước
   submittedAt: string;
   durationSeconds: number;
   score: number | null; // null: chưa công bố
@@ -97,6 +113,8 @@ export type PastAttempt = {
 export type Result = {
   code: string;
   title: string;
+  mode: Mode;
+  retry: boolean;
   guest: boolean;
   learnerName: string;
   startedAt: string;

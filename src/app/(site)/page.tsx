@@ -6,7 +6,7 @@ import { Unfinished } from "@/components/unfinished";
 import { buttonVariants } from "@/components/ui/button";
 import type { ExamSummary } from "@/lib/api";
 import { BACKEND_URL } from "@/lib/backend";
-import { dateTime } from "@/lib/format";
+import { dateTime, modeNames } from "@/lib/format";
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
@@ -67,6 +67,7 @@ async function PublicExams({ searchParams }: Pick<PageProps<"/">, "searchParams"
           <article key={exam.code} className="flex flex-col items-start rounded-[18px] border bg-card p-5.5">
             <h3 className="text-lg font-bold">{exam.title}</h3>
             <p className="mt-1 text-muted-foreground">
+              {exam.mode !== "exam" && <b className="font-semibold">{modeNames[exam.mode]}. </b>}
               {exam.questionCount} câu
               {exam.timeLimitMinutes && `, ${exam.timeLimitMinutes} phút`}. {exam.owner}
             </p>

@@ -775,7 +775,8 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 		Score     float64 `json:"score"`
 	}
 	rows, _ := tx.Query(ctx, `
-		select aq.attempt_id::text, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale
+		select aq.attempt_id::text, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale,
+		       `+speedSQL+`
 		from public.attempt_questions aq
 		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
@@ -783,11 +784,13 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 		where aq.question_id = $1::uuid and a.submitted_at is not null`, questionID)
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (result scored, err error) {
 		var q answeredQuestion
-		err = row.Scan(&result.AttemptID, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale)
+		var speed float64
+		err = row.Scan(&result.AttemptID, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale, &speed)
 		if err != nil {
 			return result, err
 		}
 		result.Score, err = q.score()
+		result.Score *= speed
 		return result, err
 	})
 	if err != nil || len(scores) == 0 {

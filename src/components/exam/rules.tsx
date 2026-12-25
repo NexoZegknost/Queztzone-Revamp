@@ -30,22 +30,35 @@ export function examRules(exam: Exam) {
         ` Câu bỏ trống${mixed ? " và các dạng câu khác" : ""} không bị trừ. Tổng điểm có thể âm.`,
     );
   } else rules.push("Câu sai không bị trừ điểm.");
+  if (exam.mode === "arena")
+    rules.push(
+      `Mỗi câu có ${exam.questionSeconds} giây. Hết giờ thì câu trả lời đang chọn được chốt, và đồng hồ vẫn chạy khi bạn rời trang.`,
+      "Trả lời càng nhanh càng nhiều điểm: đúng ngay được trọn điểm của câu, đúng ở giây cuối được một nửa.",
+      "Chốt câu nào thì biết ngay đáp án của câu đó. Không quay lại câu đã qua và không làm lại bài.",
+      "Họ tên, điểm và thời gian của bạn hiện trên bảng xếp hạng cho những người đã làm xong.",
+    );
+  if (exam.mode === "practice")
+    rules.push(
+      "Chốt câu nào thì biết ngay đúng sai và lời giải của câu đó, sau đó không đổi được câu trả lời nữa.",
+      "Làm xong, bạn luyện lại được riêng các câu chưa đúng.",
+    );
   if (exam.timeLimitMinutes)
     rules.push(
       `Bạn có ${exam.timeLimitMinutes} phút. Đồng hồ vẫn chạy khi bạn rời trang, hết giờ thì bài tự nộp.`,
     );
   if (exam.closesAt)
     rules.push(`Đề đóng lúc ${dateTime(exam.closesAt)}. Bài đang làm lúc đó sẽ tự nộp.`);
-  rules.push(
-    "Chỉ làm trên một thiết bị. Mở bài ở thiết bị thứ hai thì được nhắc một lần, lần sau bài bị nộp ngay.",
-    "Bạn đổi được câu trả lời cho đến khi nộp bài.",
-    exam.showScore === "after_submit" ? "Có điểm ngay sau khi nộp." : "Điểm được công bố sau khi đề đóng.",
-    {
-      after_submit: "Xem được đáp án và lời giải ngay sau khi nộp.",
-      after_close: "Xem được đáp án và lời giải sau khi đề đóng.",
-      never: "Đáp án của đề này không được công bố.",
-    }[exam.showAnswers],
-  );
+  rules.push("Chỉ làm trên một thiết bị. Mở bài ở thiết bị thứ hai thì được nhắc một lần, lần sau bài bị nộp ngay.");
+  if (exam.mode === "exam")
+    rules.push(
+      "Bạn đổi được câu trả lời cho đến khi nộp bài.",
+      exam.showScore === "after_submit" ? "Có điểm ngay sau khi nộp." : "Điểm được công bố sau khi đề đóng.",
+      {
+        after_submit: "Xem được đáp án và lời giải ngay sau khi nộp.",
+        after_close: "Xem được đáp án và lời giải sau khi đề đóng.",
+        never: "Đáp án của đề này không được công bố.",
+      }[exam.showAnswers],
+    );
   return rules;
 }
 

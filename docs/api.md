@@ -77,9 +77,9 @@ Tối đa 50 bài công khai chưa đóng, mới nhất trước. `q` tìm trong
 
 ```ts
 type ExamSummary = {
-  code: string; // "EX-MAUTHU234567"
+  code: string; // "EX-MAUTHU234567"; luyện tập là PR-…, đấu trường là CT-…
   title: string;
-  mode: "exam";
+  mode: "exam" | "practice" | "arena";
   owner: string; // tên Lecturer
   questionCount: number;
   timeLimitMinutes: number | null;
@@ -105,6 +105,7 @@ type Exam = ExamSummary & {
   maxAttempts: number | null;
   display: "full" | "paged" | "grouped" | "paper";
   questionsPerPage: number | null; // chỉ có khi display là "paged"
+  questionSeconds: number | null; // chỉ có ở đấu trường
   totalPoints: number | null; // null: cộng điểm thô
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án
@@ -175,7 +176,9 @@ type Attempt = {
   previousClientId: string | null; // chỉ gửi phần chưa lưu trong localStorage nếu trùng clientId của lần mở trước
   highlights: unknown[]; // do giao diện tự quy định, server giữ nguyên
   groups: { id: string; prompt: string }[];
-  questions: Question[]; // đã theo đúng thứ tự hiển thị
+  // Đã theo đúng thứ tự hiển thị. Câu đã chốt (luyện tập, đấu trường) có thêm các trường của ResultQuestion.
+  // Đấu trường chỉ gồm các câu đã mở.
+  questions: (Question | ResultQuestion)[];
 };
 
 type Question = {
@@ -186,6 +189,7 @@ type Question = {
   penalty: number; // điểm bị trừ nếu sai, 0 nếu không trừ
   answer: Answer | null; // null: bỏ trống
   marked: boolean;
+  secondsLeft?: number; // chỉ có ở câu đang mở của đấu trường
 } & (
   // phương án và ý đã trộn; trường không có nghĩa là false, hoặc không đặt
   | { type: "multiple_choice"; content: { options: Option[]; multiple?: boolean } }
@@ -219,6 +223,7 @@ type Response = { revision: number; secondsLeft: number | null };
 - Mỗi lúc chỉ gửi một lần lưu. Mất phản hồi thì gộp thay đổi mới rồi gửi lại với `revision` lớn hơn.
 - `secondsLeft` có thể tăng khi Lecturer cộng giờ.
 - Khi rời trang, dùng `fetch` với `keepalive: true`.
+- Câu đã chốt giữ nguyên câu trả lời, `changes` chỉ còn đổi được `marked`.
 - Cả request tối đa 256 KB, riêng `highlights` tối đa 32 KB.
 
 ### `POST /api/exams/{code}/attempt/submit`
@@ -237,6 +242,8 @@ type Response = { changesSaved: boolean };
 type Result = {
   code: string;
   title: string;
+  mode: "exam" | "practice" | "arena";
+  retry: boolean; // luyện lại các câu sai của một lượt trước
   guest: boolean; // lượt của khách, chỉ xem lại được trên trình duyệt này
   learnerName: string;
   startedAt: string;
@@ -256,7 +263,8 @@ type Result = {
 
 type ResultQuestion = Question & {
   number: number; // mã câu hỏi, hiện là #123
-  score: number; // âm nếu bị trừ điểm
+  score: number; // âm nếu bị trừ điểm; đấu trường đã tính tốc độ và quy về thang của bài
+  outcome: "right" | "partial" | "wrong" | "blank"; // không phụ thuộc tốc độ
   key: {
     correct?: string[];
     statements?: Record<string, boolean>; // đủ mọi ý
@@ -286,6 +294,8 @@ Cần đăng nhập, khách nhận `401 not_signed_in`. Tài khoản khác hoặ
 type PastAttempt = {
   id: string;
   title: string;
+  mode: "exam" | "practice" | "arena";
+  retry: boolean; // luyện lại các câu sai của một lượt trước
   submittedAt: string;
   durationSeconds: number;
   score: number | null; // null: điểm chưa được công bố
@@ -296,20 +306,60 @@ type PastAttempt = {
 
 Mở danh sách thì các lượt đã hết giờ mà chưa nộp được nộp và chấm luôn.
 
+## Luyện tập và đấu trường
+
+Mở, lưu, nộp và xem kết quả như trên, thêm các đường dẫn dưới đây. Ba đường dẫn `POST` trả `invalid_request` khi gọi sai chế độ, `next` và `lock` trả `other_device` hoặc `submitted` như khi lưu.
+
+### `POST /api/exams/{code}/attempt/next`
+
+Chỉ cho đấu trường. Mở câu đầu tiên chưa chốt và bắt đầu tính giờ câu đó. Gọi lại thì trả đúng câu đang mở, giờ vẫn chạy tiếp.
+
+```ts
+type Request = { clientId: string };
+type Response = { groups: { id: string; prompt: string }[]; question: Question };
+```
+
+### `POST /api/exams/{code}/attempt/lock`
+
+Chốt một câu, chấm ngay và trả đáp án cùng lời giải. Chốt câu cuối cùng thì bài tự nộp. Gọi lại thì trả đúng kết quả cũ.
+
+```ts
+type Request = { clientId: string; position: number; answer: Answer | null }; // null: bỏ qua câu
+type Response = { question: ResultQuestion; submitted: boolean };
+```
+
+Ở đấu trường, câu trả lời tới trễ hơn `questionSeconds` quá 2 giây bị chốt là bỏ trống.
+
+### `POST /api/exams/{code}/attempt/retry`
+
+Chỉ cho luyện tập đã nộp. Tạo lượt mới gồm các câu chưa được trọn điểm và trộn lại phương án, trả về như `POST …/attempts`. Lỗi `closed` nếu bài không còn mở. Bấm hai lần vẫn chỉ có một lượt.
+
+### `GET /api/exams/{code}/leaderboard`
+
+Chỉ cho đấu trường, dành cho người đã nộp và Lecturer của bài. Người chưa nộp nhận `not_submitted`, người chưa làm nhận `no_attempt`.
+
+```ts
+type Response = {
+  // 100 hạng đầu, cộng thêm lượt của người đang xem
+  attempts: { place: number; learnerName: string; score: number; durationSeconds: number; mine: boolean }[];
+  total: number; // số người đã nộp
+};
+```
+
+`durationSeconds` ở đấu trường là tổng thời gian trả lời, không tính lúc đọc lời giải.
+
 ## Ảnh
 
 `GET /images/{id}` trả về JPEG.
 
 ## Dữ liệu mẫu
 
-`go run . seed` tạo ba bài từ cùng một ngân hàng:
+`go run . seed` tạo năm bài từ cùng một ngân hàng:
 
 | Mã | Đặc điểm |
 |---|---|
 | `EX-MAUTHU234567` | công khai, cả bài một trang, 45 phút, xem đáp án ngay |
 | `EX-MAUGAY234567` | hạn chế, đề giấy, 30 phút, mã khóa `1234`, trừ điểm câu sai, không công khai đáp án |
 | `EX-MAUBAD234567` | công khai, đủ ba dạng câu, 30 phút, câu đúng sai tính theo đề THPT 2025 |
-
-## Chưa có
-
-Chế độ luyện tập và đấu trường. Bài thuộc hai chế độ đó trả về `not_found`.
+| `PR-MAULUYEN2345` | công khai, luyện tập |
+| `CT-MAUDAU234567` | công khai, đấu trường, phải đăng nhập, mỗi câu 60 giây, thang 1.000 |

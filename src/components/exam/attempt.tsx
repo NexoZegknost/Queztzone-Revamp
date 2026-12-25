@@ -22,7 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import type { Attempt, Exam } from "@/lib/api";
+import { isLocked, type Attempt, type Exam } from "@/lib/api";
 import { AttemptSession, type Entry, type Snapshot } from "@/lib/attempt-session";
 import { missing } from "@/lib/answer";
 import { clock, points } from "@/lib/format";
@@ -36,7 +36,9 @@ import {
 } from "@/lib/highlight";
 import { groupLabel, sheetRows, splitPages } from "@/lib/layout";
 import { cn } from "@/lib/utils";
-import { QuestionCard, SharedPrompt } from "./question";
+import { Arena } from "./arena";
+import { Feedback, QuestionCard, SharedPrompt } from "./question";
+import { ResumeCode } from "./resume-code";
 import { Rules } from "./rules";
 import { AnswerSheet, QuestionList } from "./sheet";
 
@@ -53,11 +55,16 @@ function AttemptPage({ code }: { code: string }) {
 
   useEffect(() => session.start(), [session]);
   useEffect(() => {
-    if (phase === "submitted") router.replace(`/bai/${code}/ket-qua`);
-  }, [phase, router, code]);
+    // Next.js giữ lại trang cũ. Quay lại để làm lượt mới thì `phase` vẫn là của lượt trước, còn session đã mở lại.
+    if (phase === "submitted" && session.getSnapshot().phase === phase) router.replace(`/bai/${code}/ket-qua`);
+  }, [phase, session, router, code]);
 
   if (exam && attempt && (phase === "open" || phase === "expired"))
-    return <Quiz session={session} state={state} exam={exam} attempt={attempt} />;
+    return exam.mode === "arena" ? (
+      <Arena session={session} state={state} exam={exam} attempt={attempt} />
+    ) : (
+      <Quiz session={session} state={state} exam={exam} attempt={attempt} />
+    );
 
   const home = (
     <Link href="/" className={buttonVariants({ variant: "secondary" })}>
@@ -156,8 +163,9 @@ function Quiz({
   const paper = display === "paper";
   const single = display === "paged" && page.length === 1;
   const splitGroup = display === "grouped" ? groups.find((g) => g.id === questions[page[0]].groupId) : undefined;
-  const disabled = phase !== "open" || state.submitting;
-  const done = questions.filter((q) => !missing(q, entries[q.position].answer)).length;
+  const practice = exam.mode === "practice";
+  const disabled = phase !== "open" || state.submitting || state.locking || state.finished;
+  const done = questions.filter((q) => (practice ? isLocked(q) : !missing(q, entries[q.position].answer))).length;
 
   const onEntry = useCallback(
     (position: number, change: Partial<Entry>) => {
@@ -212,10 +220,29 @@ function Quiz({
           onEntry={onEntry}
           disabled={disabled}
           paper={paper}
-        />
+        >
+          {practice && (
+            <Feedback question={question}>
+              <Button
+                disabled={disabled || !!missing(question, entries[question.position].answer)}
+                onClick={() => session.lockAnswer(question.position)}
+              >
+                {state.locking ? "Đang chấm…" : "Chốt câu trả lời"}
+              </Button>
+              <p role="alert" className="font-medium text-destructive">
+                {state.lockError}
+              </p>
+            </Feedback>
+          )}
+        </QuestionCard>
       </div>
     );
   });
+  const seeResult = (
+    <Link href={`/bai/${exam.code}/ket-qua`} className={buttonVariants({ className: "px-2.5 max-sm:text-[15px] sm:px-5" })}>
+      Xem kết quả
+    </Link>
+  );
 
   const sheetProps = { questions, entries, current, onJump };
   const navigator = (
@@ -226,7 +253,7 @@ function Quiz({
         </div>
       ) : (
         <div className="rounded-[18px] border bg-card p-4.5">
-          <QuestionList {...sheetProps} />
+          <QuestionList {...sheetProps} practice={practice} />
         </div>
       )}
       <div className="mt-2 flex flex-wrap">
@@ -289,13 +316,17 @@ function Quiz({
               </DialogContent>
             </Dialog>
           )}
-          <Button
-            className="px-2.5 max-sm:text-[15px] sm:px-5"
-            disabled={disabled || checking}
-            onClick={() => setChecking(true)}
-          >
-            Nộp bài
-          </Button>
+          {state.finished ? (
+            seeResult
+          ) : (
+            <Button
+              className="px-2.5 max-sm:text-[15px] sm:px-5"
+              disabled={disabled || checking}
+              onClick={() => setChecking(true)}
+            >
+              {practice ? "Kết thúc" : "Nộp bài"}
+            </Button>
+          )}
         </div>
         <div
           role="progressbar"
@@ -393,6 +424,8 @@ function Quiz({
                   <Button onClick={() => onJump(pages[pageIndex + 1][0])}>
                     {single ? "Câu tiếp" : "Trang tiếp"}
                   </Button>
+                ) : state.finished ? (
+                  seeResult
                 ) : (
                   <Button disabled={disabled} onClick={() => setChecking(true)}>
                     Kiểm tra và nộp
@@ -488,36 +521,6 @@ function SaveStatus({ save, children }: { save: Snapshot["save"]; children: Reac
   );
 }
 
-function ResumeCode({ code, onClose }: { code: string; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 border-b bg-card px-5 py-4">
-      <div className="flex-[1_1_16rem]">
-        <p>
-          Mã làm tiếp của bạn: <b className="text-[19px] tracking-wider whitespace-nowrap">{code}</b>
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Ghi lại mã này. Bạn cần mã để làm tiếp nếu phải đổi máy hoặc đổi trình duyệt.
-        </p>
-      </div>
-      <div className="flex gap-2">
-        <Button
-          variant="secondary"
-          onClick={() =>
-            navigator.clipboard?.writeText(code).then(
-              () => setCopied(true),
-              () => {},
-            )
-          }
-        >
-          {copied ? "Đã chép" : "Chép mã"}
-        </Button>
-        <Button onClick={onClose}>Đã ghi lại</Button>
-      </div>
-    </div>
-  );
-}
-
 function Check({
   exam,
   state,
@@ -534,10 +537,12 @@ function Check({
   onSubmit: () => void;
 }) {
   const { entries, save, submitting, phase } = state;
+  const practice = exam.mode === "practice";
   const todo = attempt.questions.flatMap((question, index) => {
+    if (isLocked(question)) return [];
     const { position } = question;
     const entry = entries[position];
-    const reasons = [missing(question, entry.answer), entry.marked && "Đã đánh dấu"].filter(Boolean);
+    const reasons = [missing(question, entry.answer) || (practice && "Chưa chốt"), entry.marked && "Đã đánh dấu"].filter(Boolean);
     return reasons.length ? [{ position, index, reason: reasons.join(", ") }] : [];
   });
   const blank = attempt.questions.filter((q) => missing(q, entries[q.position].answer)).length;
@@ -549,6 +554,7 @@ function Check({
       </h1>
       <p className="mb-5 text-muted-foreground">
         Sau khi nộp, bạn không sửa được câu trả lời.
+        {practice && " Câu đã trả lời mà chưa chốt vẫn được chấm, câu bỏ trống vẫn luyện lại được."}
         {exam.penalizeWrong &&
           maxPenalty > 0 &&
           ` Câu trắc nghiệm sai bị trừ tối đa ${points(maxPenalty)} điểm, câu bỏ trống không bị trừ.`}

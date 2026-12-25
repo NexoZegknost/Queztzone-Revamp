@@ -1,13 +1,14 @@
 "use client";
 
 import { FlagIcon } from "lucide-react";
-import { memo, useCallback } from "react";
+import { memo, useCallback, type ReactNode } from "react";
 import { Content } from "@/components/content";
 import { Button } from "@/components/ui/button";
-import type { Group, Question } from "@/lib/api";
+import { isLocked, type Group, type Question, type ResultQuestion } from "@/lib/api";
 import type { Entry } from "@/lib/attempt-session";
 import { points } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { AnswerReview, Explanation, OutcomeLine } from "./answer-review";
 import { Choices } from "./choices";
 import { NumberField } from "./number-field";
 import { Statements } from "./statements";
@@ -21,14 +22,20 @@ export const QuestionCard = memo(function QuestionCard({
   onEntry,
   disabled,
   paper = false,
+  markable = true,
+  children,
 }: {
-  question: Question;
+  question: Question | ResultQuestion;
   entry: Entry;
   onEntry: (position: number, change: Partial<Entry>) => void;
   disabled: boolean;
   paper?: boolean;
+  markable?: boolean;
+  /** Phần dưới câu trả lời, ở luyện tập và đấu trường. */
+  children?: ReactNode;
 }) {
   const { position } = question;
+  const locked = isLocked(question);
   const { answer } = entry;
   const promptId = `de-${position}`;
   const choose = useCallback(
@@ -44,7 +51,7 @@ export const QuestionCard = memo(function QuestionCard({
     (text: string) => onEntry(position, { answer: text ? { text } : null }),
     [onEntry, position],
   );
-  const shared = { disabled, paper, labelledBy: promptId };
+  const shared = { disabled: disabled || locked, paper, labelledBy: promptId };
   const flag = (
     <Button
       variant="ghost"
@@ -71,7 +78,7 @@ export const QuestionCard = memo(function QuestionCard({
           <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
         </h2>
         <div className="-mr-2 ml-auto flex">
-          {!paper && answer && question.type !== "numeric" && (
+          {!paper && !locked && answer && question.type !== "numeric" && (
             <Button
               variant="ghost"
               aria-label={`Bỏ chọn câu ${position}`}
@@ -82,7 +89,7 @@ export const QuestionCard = memo(function QuestionCard({
               Bỏ chọn
             </Button>
           )}
-          {flag}
+          {markable && flag}
         </div>
       </div>
       <div id={promptId} data-mark={`q${position}`}>
@@ -91,7 +98,7 @@ export const QuestionCard = memo(function QuestionCard({
       {question.type === "multiple_choice" && question.content.multiple && (
         <p className={cn("mt-2", paper ? "italic" : "text-muted-foreground")}>Chọn tất cả đáp án đúng.</p>
       )}
-      <div className={paper ? "mt-1.5" : "mt-4.5"}>
+      <div className={cn(paper ? "mt-1.5" : "mt-4.5", locked && question.type !== "multiple_choice" && "hidden")}>
         {question.type === "multiple_choice" ? (
           <Choices
             content={question.content}
@@ -110,9 +117,30 @@ export const QuestionCard = memo(function QuestionCard({
           <NumberField content={question.content} text={answer?.text ?? ""} onChange={write} {...shared} />
         )}
       </div>
+      {children}
     </article>
   );
 });
+
+/** Nút chốt câu, rồi đúng sai, đáp án và lời giải khi câu đã chốt. */
+export function Feedback({ question, children }: { question: Question | ResultQuestion; children: ReactNode }) {
+  return (
+    <>
+      {!isLocked(question) && <div className="mt-4.5 flex flex-wrap items-center gap-3">{children}</div>}
+      <div role="status">
+        {isLocked(question) && (
+          <div className="mt-4.5 border-t pt-4">
+            <div className="mb-3">
+              <OutcomeLine question={question} />
+            </div>
+            <AnswerReview question={question} />
+            <Explanation question={question} />
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
 
 /** Phần đề dùng chung cho nhiều câu. */
 export const SharedPrompt = memo(function SharedPrompt({

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use } from "react";
 import { LoadError } from "@/components/bank/load-error";
+import { Leaderboard } from "@/components/exam/leaderboard";
 import { Fresh } from "@/components/fresh";
 import { useApi } from "@/hooks/use-api";
 import type { Me } from "@/lib/api";
@@ -18,6 +19,7 @@ const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
   ["ma-lam-bai", "Mã làm bài"],
+  ["xep-hang", "Bảng xếp hạng"],
   ["nguoi-duoc-moi", "Người được mời"],
   ["gop-y", "Góp ý"],
 ] as const;
@@ -42,7 +44,7 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
   if (!exam) return <Loading />;
   const tabs: TabLinks = (guard) => (
     <nav aria-label="Các mục của bài" className="mb-5 flex overflow-x-auto border-b sm:gap-1">
-      {TABS.map(([value, label]) => (
+      {TABS.filter(([value]) => value !== "xep-hang" || exam.mode === "arena").map(([value, label]) => (
         <Link
           key={value}
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
@@ -65,6 +67,8 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
       {tabs()}
       {tab === "ma-lam-bai" ? (
         <Joinkeys id={id} exam={exam} />
+      ) : tab === "xep-hang" ? (
+        <Leaderboard code={exam.code} />
       ) : tab === "nguoi-duoc-moi" ? (
         <Invitations id={id} exam={exam} />
       ) : tab === "gop-y" ? (

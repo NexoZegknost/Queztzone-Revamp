@@ -30,5 +30,7 @@ export const dateTime = (iso: string) =>
     year: "numeric",
   });
 
+export const modeNames = { exam: "Kiểm tra", practice: "Luyện tập", arena: "Đấu trường" };
+
 /** Mã nhập tay: không phân biệt chữ hoa, dấu gạch và khoảng trắng. */
 export const plainCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, "");

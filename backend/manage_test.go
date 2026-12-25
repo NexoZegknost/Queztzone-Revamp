@@ -115,7 +115,7 @@ func TestPackages(t *testing.T) {
 	b.call("GET", "/api/packages", "", 200, &list)
 	if len(list.Packages) != 3 || list.Packages[0].Title != "B" || len(list.Packages[0].Parts) != 1 ||
 		list.Packages[0].Parts[0].Points != 0.5 || list.Packages[0].QuestionCount != 2 || list.Packages[0].PartUnits[0] != 5 ||
-		list.Packages[1].ExamCount != 2 || list.Packages[1].QuestionCount != 11 {
+		list.Packages[1].ExamCount != 3 || list.Packages[1].QuestionCount != 11 {
 		t.Fatalf("list: %+v", list.Packages)
 	}
 	var questions struct{ Questions []pricedQuestion }
@@ -147,7 +147,7 @@ func newSettings() examInput {
 	return examInput{examSettings: examSettings{
 		Title: "Giữa kỳ", PackageID: samplePackage, InfoFields: []string{"owner"}, Access: "restricted",
 		AllowGuests: true, ShowScore: "after_submit", ShowAnswers: "after_submit", Display: "full",
-		Scoring: "fair", TrueFalseScale: "even", EmailScores: &on,
+		Scoring: "fair", TrueFalseScale: "even", Mode: "exam", EmailScores: &on,
 	}}
 }
 
@@ -179,7 +179,7 @@ func TestExamSettings(t *testing.T) {
 		TimeLimitMinutes: number(45), MaxAttempts: number(2), AllowGuests: true, Safekey: &key, RequireJoinkey: true,
 		ShowScore: "after_close", ShowAnswers: "never", Display: "paged", QuestionsPerPage: number(5), Scoring: "fair",
 		MultiplyByLevel: true, TrueFalseScale: "thpt_2025", TotalPoints: &ten, PenalizeWrong: true, PenaltyRate: &rate,
-		EmailScores: &off,
+		Mode: "exam", EmailScores: &off,
 	}
 	b.call("PUT", path+"/"+saved.ID, toJSON(settings), 200, nil)
 	if got := b.exam(saved.ID); toJSON(got.examSettings) != toJSON(settings.examSettings) || got.Code != e.Code {
@@ -261,7 +261,7 @@ func TestManageAttempts(t *testing.T) {
 	}) bool {
 		return e.Code == sampleCode
 	})
-	if len(exams.Exams) != 3 || i < 0 || exams.Exams[i].AttemptCount != 2 {
+	if len(exams.Exams) != 5 || i < 0 || exams.Exams[i].AttemptCount != 2 {
 		t.Fatalf("exams: %+v", exams)
 	}
 	id := exams.Exams[i].ID
