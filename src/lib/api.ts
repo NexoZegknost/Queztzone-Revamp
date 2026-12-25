@@ -129,8 +129,8 @@ export async function api<T>(
       method,
       keepalive,
       cache: "no-store",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || body instanceof Blob ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("offline", "Không có kết nối mạng. Kiểm tra mạng rồi thử lại.");

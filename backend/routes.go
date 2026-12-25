@@ -58,6 +58,24 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /api/ai/explanation", api(s.suggestExplanation))
 	mux.HandleFunc("POST /api/ai/similar", api(s.suggestSimilar))
 
+	mux.HandleFunc("POST /api/banks/{bank}/packages/try", api(s.tryParts))
+	mux.HandleFunc("POST /api/banks/{bank}/packages", api(s.createPackage))
+	mux.HandleFunc("GET /api/packages", api(s.listPackages))
+	mux.HandleFunc("GET /api/packages/{package}", api(s.getPackage))
+	mux.HandleFunc("PUT /api/packages/{package}", api(s.updatePackage))
+	mux.HandleFunc("DELETE /api/packages/{package}", api(s.deletePackage))
+	mux.HandleFunc("GET /api/packages/{package}/questions", api(s.getPackageQuestions))
+	mux.HandleFunc("GET /api/manage/exams", api(s.listOwnExams))
+	mux.HandleFunc("POST /api/manage/exams", api(s.createExam))
+	mux.HandleFunc("GET /api/manage/exams/{exam}", api(s.getOwnExam))
+	mux.HandleFunc("PUT /api/manage/exams/{exam}", api(s.updateExam))
+	mux.HandleFunc("DELETE /api/manage/exams/{exam}", api(s.deleteExam))
+	mux.HandleFunc("GET /api/manage/exams/{exam}/attempts", api(s.listAttempts))
+	mux.HandleFunc("GET /api/manage/exams/{exam}/joinkeys", api(s.listJoinkeys))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/joinkeys", api(s.createJoinkeys))
+	mux.HandleFunc("POST /api/manage/attempts/{attempt}/extra-time", api(s.addExtraTime))
+	mux.HandleFunc("DELETE /api/manage/attempts/{attempt}", api(s.deleteAttempt))
+
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
 		return nil, err
