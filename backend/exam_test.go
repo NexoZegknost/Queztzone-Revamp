@@ -161,17 +161,17 @@ func (a app) answers(questions []question, wrong ...int) (changes []change) {
 	if err != nil {
 		a.Fatal(err)
 	}
-	keys := map[string]multipleChoiceKey{}
+	keys := map[string][]string{}
 	var prompt string
-	var key multipleChoiceKey
+	var key answerKey
 	if _, err := pgx.ForEachRow(rows, []any{&prompt, &key}, func() error {
-		keys[prompt] = multipleChoiceKey{slices.Clone(key.Correct)}
+		keys[prompt] = slices.Clone(key.Correct)
 		return nil
 	}); err != nil {
 		a.Fatal(err)
 	}
 	for _, q := range questions {
-		selected := keys[q.Prompt].Correct
+		selected := keys[q.Prompt]
 		if slices.Contains(wrong, q.Position) {
 			for _, o := range q.Content.Options {
 				if !slices.Contains(selected, o.ID) {
@@ -180,7 +180,7 @@ func (a app) answers(questions []question, wrong ...int) (changes []change) {
 				}
 			}
 		}
-		changes = append(changes, change{q.Position, &multipleChoiceResponse{selected}, false})
+		changes = append(changes, change{q.Position, &answer{Selected: selected}, false})
 	}
 	return changes
 }
@@ -406,7 +406,7 @@ func TestEntry(t *testing.T) {
 	b.fail("POST", path+"/attempts", `{"name":""}`, errNotFound) // before asking for a name
 	set(`access = 'restricted'`)
 	var list struct{ Exams []examSummary }
-	if b.call("GET", "/api/exams", "", 200, &list); len(list.Exams) != 0 {
+	if b.call("GET", "/api/exams?q=kiểm", "", 200, &list); len(list.Exams) != 0 {
 		t.Errorf("restricted test is listed: %+v", list)
 	}
 	set(`opens_at = now() + interval '1 hour'`)
