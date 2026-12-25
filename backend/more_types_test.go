@@ -96,6 +96,12 @@ func TestFillMatchOrder(t *testing.T) {
 		t.Errorf("keys: %+v", res.Questions)
 	}
 
+	var stats examStatistics
+	lecturer.call("GET", "/api/manage/exams/"+a.text(`select id::text from public.exams where code = $1`, mixedCode)+"/statistics", "", 200, &stats)
+	if len(stats.Questions) != 3 || len(stats.Questions[0].Tally) != 0 {
+		t.Errorf("statistics: %+v", stats.Questions)
+	}
+
 	// One more accepted text scores the submitted attempt again.
 	q := lecturer.question(res.Questions[0].Number)
 	q.Answer = []byte(`{"blanks":{"1":["Hà Nội"],"2":["1945","1954"]}}`)
