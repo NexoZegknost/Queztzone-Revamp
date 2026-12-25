@@ -87,6 +87,7 @@ Code ở `backend/accounts.go`, đường dẫn ở [api.md](api.md#đăng-nhậ
 - `users.email` chỉ chứa địa chỉ đã xác nhận. Địa chỉ tự khai nằm ở `pending_email` cho tới khi người nhận bấm liên kết trong thư (24 giờ). Trước đó trang không gửi điểm tới đó, không dùng nó để nhận ra người được mời và không cho đặt lại mật khẩu.
 - Đổi hoặc bỏ email cần mật khẩu hiện tại, vì ai giữ email thì đặt lại được mật khẩu.
 - Quên mật khẩu: nhập email, nhận liên kết dùng một lần trong 1 giờ. Đặt lại xong thì mọi phiên cũ và liên kết cũ bị hủy. Trang trả lời như nhau dù có tài khoản hay không.
+- Đổi hoặc đặt lại mật khẩu cũng bỏ địa chỉ đang chờ xác nhận, vì người biết mật khẩu cũ có thể đã khai địa chỉ đó. Chủ tài khoản khai lại nếu cần.
 - Không có email đã xác nhận thì không tự lấy lại được mật khẩu.
 - Mã trong liên kết nằm sau dấu `#` nên không lọt vào log của server. Database chỉ giữ mã băm.
 - Các thư này gửi ngay, không chờ lịch 15 phút: tối đa 3 thư mỗi giờ cho một địa chỉ email, 100 thư mỗi ngày từ một địa chỉ mạng, và dừng khi cả trang đã gửi 450 thư trong ngày.

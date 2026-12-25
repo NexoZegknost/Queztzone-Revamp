@@ -7,7 +7,7 @@ import { card, Toggle } from "@/components/manage/fields";
 import { FormError, NewPasswordFields, TextField, useForm } from "@/components/password-forms";
 import { ProfileForm } from "@/components/profile-form";
 import { Button } from "@/components/ui/button";
-import { useApi } from "@/hooks/use-api";
+import { refresh, useApi } from "@/hooks/use-api";
 import { api, errorText, type Me } from "@/lib/api";
 
 export function AccountSettings() {
@@ -49,6 +49,7 @@ function ChangePassword({ username }: { username: string }) {
     await api("/me/password", { method: "PUT", body: { current, password } });
     form.reset();
     setDone(true);
+    refresh("/me"); // server bỏ địa chỉ email đang chờ xác nhận
   });
   return (
     <form onSubmit={onSubmit} className="space-y-4">

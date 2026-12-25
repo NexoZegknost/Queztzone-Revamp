@@ -325,12 +325,13 @@ func (s *server) changePassword(_ http.ResponseWriter, r *http.Request) (any, er
 	})
 }
 
-// setPassword ends every session but one, and every link that could still change the password.
+// setPassword ends every session but one. It also drops all links and the unconfirmed email: whoever knew
+// the old password may have typed that address, and could reset the password again once it is confirmed.
 func setPassword(ctx context.Context, tx pgx.Tx, userID, hash string, keep []byte) error {
-	if _, err := tx.Exec(ctx, `update public.users set password_hash = $2 where id = $1::uuid`, userID, hash); err != nil {
+	if _, err := tx.Exec(ctx, `update public.users set password_hash = $2, pending_email = null where id = $1::uuid`, userID, hash); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `delete from public.email_tokens where user_id = $1::uuid and kind = 'reset'`, userID); err != nil {
+	if _, err := tx.Exec(ctx, `delete from public.email_tokens where user_id = $1::uuid`, userID); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `delete from public.sessions where user_id = $1::uuid and token_hash is distinct from $2::bytea`, userID, keep)

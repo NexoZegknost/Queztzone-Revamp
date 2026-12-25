@@ -210,3 +210,32 @@ func TestResetPassword(t *testing.T) {
 		t.Errorf("email to a stranger: %q", sent)
 	}
 }
+
+// Someone who knew the password must not get back in through an email they typed before it changed.
+func TestNewPasswordDropsPendingEmail(t *testing.T) {
+	resetWait = 0
+	a := newApp(t)
+	owner, thief := a.browser(), a.browser()
+	owner.call("POST", "/api/register", `{"username":"giang","password":"mật khẩu 1"}`, 200, nil)
+	a.exec(`update public.users set email = 'giang@x.vn', onboarded = true where username = 'giang'`)
+	steal := func(password string) string {
+		thief.call("POST", "/api/login", `{"username":"giang","password":"`+password+`"}`, 200, nil)
+		thief.call("PUT", "/api/me", `{"name":"Giang","role":"learner","email":"trom@x.vn","password":"`+password+`"}`, 200, nil)
+		return a.link("trom@x.vn", "/confirm-email")
+	}
+	check := func(link string) {
+		t.Helper()
+		thief.fail("POST", "/api/email/confirm", `{"token":"`+link+`"}`, errLinkExpired)
+		if me := owner.me(); *me.Email != "giang@x.vn" || me.PendingEmail != nil {
+			t.Errorf("me: %+v", me)
+		}
+	}
+	link := steal("mật khẩu 1")
+	owner.call("POST", "/api/password/forgot", `{"email":"giang@x.vn"}`, 200, nil)
+	owner.call("POST", "/api/password/reset", `{"token":"`+a.link("giang@x.vn", "/reset-password")+`","password":"mật khẩu 2"}`, 200, nil)
+	check(link)
+
+	link = steal("mật khẩu 2")
+	owner.call("PUT", "/api/me/password", `{"current":"mật khẩu 2","password":"mật khẩu 3"}`, 200, nil)
+	check(link)
+}
