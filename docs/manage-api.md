@@ -10,6 +10,8 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 | 409 | `package_used` | xóa gói đang dùng trong bài kiểm tra |
 | 409 | `exam_hidden` | mở một bài đang bị quản trị viên ẩn, `hiddenReason` của bài là lý do |
 | 409 | `not_drawable` | mở một bài mà gói chưa đủ câu |
+| 404 | `print_not_found` | bộ đề in không có, hoặc của Lecturer khác |
+| 409 | `too_many_prints` | quá 20 bộ đề in cho một bài |
 | 409 | `submitted`, `attempt_running` | thêm giờ cho lượt đã nộp, xóa lượt đang làm |
 | 409 | `too_many_joinkeys` | quá 2.000 mã làm bài cho một bài |
 | 400 | `invalid_email` | địa chỉ mời sai, `message` nói rõ địa chỉ nào |
@@ -116,6 +118,21 @@ type ListedExam = ExamSummary & { // như api.md
 `PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`.
 
 Luyện tập và đấu trường phải có `display: "paged"`, `questionsPerPage: 1`, `showScore` và `showAnswers` là `"after_submit"`, `penalizeWrong: false`. Đấu trường còn phải có `maxAttempts: 1`.
+
+Nhân đôi một bài: gửi lại kết quả của `GET /api/manage/exams/{id}` tới `POST /api/manage/exams` với tên mới và `access: "private"`. Bản sao có mã riêng, dùng chung gói câu hỏi, và không có lượt làm, mã làm bài hay lời mời nào.
+
+## Đề in
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/prints` | | `{ prints: { id, createdAt, questionCount, codes }[] }`, mới nhất trước |
+| `POST /api/manage/exams/{id}/prints` | `{ versions, shuffleQuestions, shuffleOptions }`, 1 đến 24 mã đề | `{ id }`, `409 not_drawable` nếu gói thiếu câu |
+| `GET /api/manage/prints/{id}` | | `PrintedPaper` trong `src/lib/print.ts`, có đáp án |
+| `DELETE /api/manage/prints/{id}` | | `{}` |
+
+Mỗi bộ bốc câu một lần theo gói, rồi trộn thành các mã đề có cùng câu hỏi. Câu chỉ đổi chỗ trong phần của nó trong gói, và nhóm câu luôn đi liền theo thứ tự. Mã đề là số thứ tự của bộ và hai chữ số: 101, 102, rồi 201. Xóa một bộ rồi thì số thứ tự của nó không dùng lại. Điểm mỗi câu đã quy về thang điểm của bài.
+
+Bộ đề chép nguyên câu hỏi và đáp án lúc tạo, nên sửa câu trong ngân hàng không làm đáp án lệch với tờ đề đã phát. Tạo đề in không tính là một lượt làm, và phần bốc "chia ra" không trừ các câu đã in.
 
 ## Lượt làm
 

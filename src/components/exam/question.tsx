@@ -15,6 +15,7 @@ import { Matching } from "./matching";
 import { NumberField } from "./number-field";
 import { Ordering } from "./ordering";
 import { Statements } from "./statements";
+import { WrittenItems } from "./written-items";
 
 const NONE: string[] = [];
 const NOTHING: Record<string, boolean> = {};
@@ -25,6 +26,7 @@ export const QuestionCard = memo(function QuestionCard({
   onEntry,
   disabled,
   paper = false,
+  written = false,
   markable = true,
   children,
 }: {
@@ -33,6 +35,8 @@ export const QuestionCard = memo(function QuestionCard({
   onEntry: (position: number, change: Partial<Entry>) => void;
   disabled: boolean;
   paper?: boolean;
+  /** Đề in ra để làm bằng bút. */
+  written?: boolean;
   markable?: boolean;
   /** Phần dưới câu trả lời, ở luyện tập và đấu trường. */
   children?: ReactNode;
@@ -78,7 +82,9 @@ export const QuestionCard = memo(function QuestionCard({
         <h2 className={paper ? "font-bold" : "font-semibold"}>
           Câu {position}
           {paper && "."}{" "}
-          <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
+          {question.points > 0 && (
+            <span className="font-normal text-muted-foreground">({points(question.points)} điểm)</span>
+          )}
         </h2>
         <div className="-mr-2 ml-auto flex">
           {!paper && !locked && answer && question.type !== "numeric" && question.type !== "fill_blank" && (
@@ -140,6 +146,8 @@ export const QuestionCard = memo(function QuestionCard({
             onChange={mark}
             {...shared}
           />
+        ) : written && (question.type === "matching" || question.type === "ordering") ? (
+          <WrittenItems question={question} />
         ) : question.type === "matching" ? (
           <Matching
             content={question.content}

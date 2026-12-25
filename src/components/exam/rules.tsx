@@ -3,7 +3,13 @@ import { Content } from "@/components/content";
 import type { Exam, QuestionType } from "@/lib/api";
 import { dateTime, points } from "@/lib/format";
 
-export function examRules(exam: Exam) {
+/** Cách tính điểm, dùng cho cả đề in ra giấy. */
+export function scoringRules(
+  exam: Pick<
+    Exam,
+    "questionTypes" | "hasMultipleAnswers" | "trueFalseScale" | "totalPoints" | "penalizeWrong" | "penaltyRate"
+  >,
+) {
   const has = (type: QuestionType) => exam.questionTypes.includes(type);
   const mixed = exam.questionTypes.length > 1;
   const rules = [
@@ -34,6 +40,11 @@ export function examRules(exam: Exam) {
         ` Câu bỏ trống${mixed ? " và các dạng câu khác" : ""} không bị trừ. Tổng điểm có thể âm.`,
     );
   } else rules.push("Câu sai không bị trừ điểm.");
+  return rules;
+}
+
+export function examRules(exam: Exam) {
+  const rules = scoringRules(exam);
   if (exam.live)
     rules.push(
       `Cả lớp cùng thi một câu vào một lúc, mỗi câu ${exam.questionSeconds} giây. Hết giờ thì câu trả lời đang chọn được chốt.`,

@@ -242,6 +242,11 @@ type skill struct {
 
 const maxProgress = 100 // attempts on the chart
 
+// releasedSQL is the submitted attempts of learner $1 whose answers getResult would show.
+const releasedSQL = `select a.* from public.attempts a join public.exams e on e.id = a.exam_id
+	where a.learner_id = $1::uuid and a.submitted_at is not null
+	  and (e.show_answers = 'after_submit' or e.show_answers = 'after_close' and public.exam_finished(e.id))`
+
 // getProgress only uses what getResult would show: scores once they are released, and right or wrong answers only
 // where the answers are released. A chapter with a single question would give away a hidden one.
 func (s *server) getProgress(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -277,11 +282,7 @@ func (s *server) getProgress(_ http.ResponseWriter, r *http.Request) (any, error
 	}
 	slices.Reverse(response.Attempts)
 	rows, _ = s.db.Query(ctx, `
-		with released as materialized (
-		  select a.* from public.attempts a join public.exams e on e.id = a.exam_id
-		  where a.learner_id = $1::uuid and a.submitted_at is not null
-		    and (e.show_answers = 'after_submit' or e.show_answers = 'after_close' and public.exam_finished(e.id))
-		), latest as (
+		with released as materialized (`+releasedSQL+`), latest as (
 		  select distinct on (q.number) q.id, q.bank_id, q.group_id, q.chapter_id, q.level, q.type, `+creditSQL+` as credit
 		  from released a
 		  join public.attempt_questions aq on aq.attempt_id = a.id

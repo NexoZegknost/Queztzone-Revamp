@@ -199,10 +199,12 @@ export function OutcomeLine({ question }: { question: ResultQuestion }) {
         Câu {question.position}: {text}
       </h3>
       <span className="font-normal text-muted-foreground">#{question.number}</span>
-      <span className="ml-auto">
-        {question.score > 0 && "+"}
-        {points(question.score)} điểm
-      </span>
+      {question.points > 0 && ( // ôn tập thì không có điểm
+        <span className="ml-auto">
+          {question.score > 0 && "+"}
+          {points(question.score)} điểm
+        </span>
+      )}
     </div>
   );
 }

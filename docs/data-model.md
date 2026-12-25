@@ -91,6 +91,8 @@ erDiagram
 | `classes`, `class_members`, `class_exams` | lớp học, một học sinh trong lớp, một bài giao cho lớp ([class-api.md](class-api.md)) | tên, mã lớp, còn nhận học sinh hay không |
 | `live_rooms` | một buổi thi trực tiếp của một đấu trường ([live-api.md](live-api.md)) | câu đang mở, giờ mở, giờ đóng, giờ kết thúc |
 | `feedback` | một góp ý gửi tới Lecturer | lượt làm, câu (không bắt buộc), nội dung, đã đọc hay chưa |
+| `reviews` | lịch ôn của một câu đã ôn ít nhất một lần | tài khoản, mã câu hỏi, số lần liên tiếp ôn đúng, ngày ôn lại |
+| `study_days` | một ngày có học của một tài khoản | số bài đã nộp, số câu đã ôn, số câu đã thuộc |
 
 ## Ngân hàng câu hỏi
 
