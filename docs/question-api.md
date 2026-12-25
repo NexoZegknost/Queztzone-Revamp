@@ -11,6 +11,9 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 | 400 | `invalid_audio` | file nghe không phải MP3 hay M4A, hoặc quá 4 MB |
 | 409 | `too_much_audio` | tổng file nghe của Lecturer vượt 100 MB |
 | 400 | `too_many_questions` | nhập quá 500 câu hoặc quá 4 MB một lượt |
+| 404 | `person_not_found` | chia sẻ với một tên đăng nhập hoặc email không phải của Lecturer nào |
+| 400 | `own_bank` | chia sẻ với chính mình |
+| 429 | `slow_down` | tìm quá 50 người để chia sẻ trong 24 giờ |
 | 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |
 
@@ -18,7 +21,7 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 
 | Đường dẫn | Gửi | Trả về |
 |---|---|---|
-| `GET /api/banks` | | `{ banks: Bank[] }` |
+| `GET /api/banks` | | `{ banks: Bank[], shared: (Bank & { owner: string })[] }`, `shared` là của người khác |
 | `POST /api/banks` | `{ title }` | `{ id }` |
 | `PUT /api/banks/{bank}` | `{ title, chapters: { id?, title }[], removed: string[] }` | `{}` |
 | `POST /api/banks/{bank}/chapters` | `{ title }` | `Chapter`, là chương cũ nếu trùng tên |
@@ -29,6 +32,19 @@ type Bank = { id: string; title: string; questionCount: number; chapters: Chapte
 ```
 
 `PUT` xếp chương theo thứ tự gửi lên, chương không có `id` là chương mới. Chỉ những chương có trong `removed` mới bị xóa, và các câu của chương đó thành chưa xếp chương.
+
+## Chia sẻ ngân hàng
+
+Chủ ngân hàng cho từng Lecturer khác xem ngân hàng. Người được chia sẻ chỉ dùng được `GET /api/banks/{bank}/questions`, `GET /api/questions/{number}` (kể cả đáp án và lời giải, với `shared: true`) và chép câu. Mọi đường dẫn khác, kể cả tạo gói câu hỏi, vẫn trả `404`. Câu đã lưu trữ không hiện với họ.
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/banks/{bank}/shares` | | `{ people: { id, name, account }[] }`, `account` là tên đăng nhập, hoặc email nếu không có |
+| `POST /api/banks/{bank}/shares` | `{ account }`, tên đăng nhập hoặc email đã xác nhận | `{}` |
+| `DELETE /api/banks/{bank}/shares/{id}` | | `{}`, người được chia sẻ tự bỏ bằng `id` là `me` |
+| `POST /api/banks/{bank}/copy` | `{ from, numbers }`, `{bank}` là ngân hàng của mình | `{ copied, skipped }` |
+
+Chép một câu trong nhóm là chép cả nhóm. Chương được tìm theo tên, chưa có thì tạo. Câu có cùng đề và phương án với câu đã có thì bỏ qua (nhóm chỉ bị bỏ qua khi mọi câu đều đã có). Mỗi lần chép tối đa 500 câu. Bản sao có mã mới và không phụ thuộc bản gốc: sửa bản gốc hay ngừng chia sẻ không ảnh hưởng tới nó. Nhờ vậy bài kiểm tra chỉ dùng câu của chính Lecturer đó.
 
 ## Danh sách câu hỏi
 
@@ -131,6 +147,7 @@ type SavedQuestion = Question & {
   next: number | null;
   position: number | null; // null nếu câu đã lưu trữ
   total: number;
+  shared: boolean; // của Lecturer khác, chỉ xem
 };
 type Saved = {
   number: number;

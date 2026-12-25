@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoadError } from "@/components/bank/load-error";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
+import { api, errorText } from "@/lib/api";
 import { dateTime, modeNames } from "@/lib/format";
-import { status, type ListedExam } from "@/lib/manage";
+import { status, type ListedExam, type OwnExam } from "@/lib/manage";
 import { cn } from "@/lib/utils";
 import { card } from "./fields";
 import { Share } from "./share";
@@ -17,6 +19,24 @@ const STATUSES = ["Đang mở", "Sắp mở", "Đã đóng", "Riêng tư", "Bị
 export function ExamsPage() {
   const { data, error, reload } = useApi<{ exams: ListedExam[] }>("/manage/exams");
   const [filter, setFilter] = useState("");
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+
+  /** Bản sao dùng chung gói câu hỏi, có mã riêng, và để riêng tư cho tới khi giáo viên mở. */
+  async function copy({ id }: ListedExam) {
+    setBusy(true);
+    setFailure("");
+    try {
+      const exam = await api<OwnExam>(`/manage/exams/${id}`);
+      const title = `${[...exam.title].slice(0, 190).join("")} (bản sao)`;
+      const made = await api<{ id: string }>("/manage/exams", { method: "POST", body: { ...exam, title, access: "private" } });
+      router.push(`/bai-kiem-tra/${made.id}`);
+    } catch (error) {
+      setFailure(errorText(error));
+      setBusy(false);
+    }
+  }
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <p className="loading text-muted-foreground">Đang tải bài kiểm tra…</p>;
   const exams = data.exams.filter((e) => !filter || status(e) === filter);
@@ -45,6 +65,11 @@ export function ExamsPage() {
         <p className="text-muted-foreground">Chưa có bài kiểm tra nào. Mỗi bài lấy câu hỏi từ một gói câu hỏi.</p>
       )}
       {data.exams.length > 0 && !exams.length && <p className="text-muted-foreground">Không có bài nào ở trạng thái này.</p>}
+      {failure && (
+        <p role="alert" className="mb-3 font-medium text-destructive">
+          {failure}
+        </p>
+      )}
       <ul className="grid gap-4">
         {exams.map((e) => (
           <li key={e.id} className={card}>
@@ -80,6 +105,9 @@ export function ExamsPage() {
                 </Link>
               )}
               {e.access !== "private" && <Share title={e.title} code={e.code} />}
+              <Button variant="outline" disabled={busy} aria-label={`Nhân đôi ${e.title}`} onClick={() => copy(e)}>
+                Nhân đôi
+              </Button>
             </div>
           </li>
         ))}

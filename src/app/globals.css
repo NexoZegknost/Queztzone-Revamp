@@ -236,3 +236,74 @@
 .measuring .content * {
   white-space: nowrap;
 }
+
+/* Tờ đề in khổ A4. Trên màn hình rộng đúng bằng lúc in, để các đáp án được chia cột như trên giấy. */
+.sheet {
+  --input: #6b6b6b;
+  width: 210mm;
+  margin: 1.5rem auto;
+  padding: 15mm;
+  border: 1px solid var(--border);
+  font-size: 12pt;
+  line-height: 1.5;
+}
+.sheet img {
+  max-height: 60mm;
+}
+.sheet :is(input, button):disabled {
+  opacity: 1;
+  background: none;
+}
+/* Nút phóng to hình và nút đổi dấu, không dùng được trên giấy. */
+.sheet button:not([aria-pressed]) {
+  display: none;
+}
+/* File nghe do giáo viên phát, trên giấy chỉ ghi là có. */
+.sheet .audio :is(audio, [role="alert"]) {
+  display: none;
+}
+.sheet .audio {
+  font-family: inherit;
+}
+.sheet .audio > span {
+  display: inline;
+}
+.sheet .audio::before {
+  content: "Nghe file âm thanh. ";
+  font-style: italic;
+}
+.sheet input {
+  min-width: 35mm;
+}
+@page {
+  size: A4;
+  margin: 15mm;
+}
+@media print {
+  /* Nền tối, tuyết và hộp quà của giao diện không được in ra. */
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  html::before,
+  html::after,
+  body::before,
+  body::after {
+    content: none !important;
+  }
+  .sheet {
+    width: 180mm;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sheet + .sheet {
+    break-before: page;
+  }
+  .sheet :is(article, tr, img) {
+    break-inside: avoid;
+  }
+  .sheet :is(h1, h2) {
+    break-after: avoid;
+  }
+}
