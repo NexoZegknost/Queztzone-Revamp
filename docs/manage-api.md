@@ -40,6 +40,7 @@ type Drawable = {
   questionCount: number; // số câu của một đề
   splitAttempts: number | null; // số lần làm không trùng câu, null khi không có phần "split"
   types: string[]; // các dạng câu gói có thể bốc
+  hasMultipleAnswers: boolean; // có câu nhiều đáp án đúng
   problem: string; // lý do không bốc được đề, trống nếu bốc được
 };
 type Package = Drawable & { id: string; bankId: string; title: string; examCount: number; parts: Part[] };

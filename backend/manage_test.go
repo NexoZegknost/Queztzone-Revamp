@@ -54,7 +54,7 @@ func TestPackageParts(t *testing.T) {
 	if !slices.Equal(first[4:], second[4:]) || !slices.IsSorted(first[4:]) {
 		t.Errorf("the only group should be whole and in order: %v", got.Papers)
 	}
-	if got := try(`{"draw":"all","points":1}`); got.QuestionCount != 12 || got.PartUnits[0] != 10 || got.SplitAttempts != nil {
+	if got := try(`{"draw":"all","points":1}`); got.QuestionCount != 12 || got.PartUnits[0] != 10 || !got.HasMultiple || got.SplitAttempts != nil {
 		t.Errorf("all: %+v", got)
 	}
 	if got := try(`{"draw":"random","drawCount":10,"points":1}`); got.Problem == "" || got.Papers != nil {

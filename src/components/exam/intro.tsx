@@ -282,7 +282,7 @@ function ShortTime({ exam }: { exam: Exam }) {
   );
 }
 
-function Info({ exam }: { exam: Exam }) {
+export function Info({ exam }: { exam: Exam }) {
   const rows: { key: Exam["infoFields"][number]; label: string; value: string }[] = [
     { key: "owner", label: "Người tạo", value: exam.owner },
     { key: "opens_at", label: "Giờ mở", value: exam.opensAt ? dateTime(exam.opensAt) : "Đang mở" },

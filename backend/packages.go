@@ -40,7 +40,8 @@ type drawable struct {
 	QuestionCount int      `json:"questionCount"`
 	SplitAttempts *int     `json:"splitAttempts"` // attempts without a repeated question; null without a split part
 	Types         []string `json:"types"`
-	Problem       string   `json:"problem"` // why no paper can be drawn, empty if one can
+	HasMultiple   bool     `json:"hasMultipleAnswers"` // some question has several right answers
+	Problem       string   `json:"problem"`            // why no paper can be drawn, empty if one can
 }
 
 func overlap[T comparable](a, b *T) bool { return a == nil || b == nil || *a == *b }
@@ -80,12 +81,14 @@ select count(unit.size)::int, coalesce(sum(unit.size), 0)::int,
        array_remove(array[case when bool_or(unit.choice) then 'multiple_choice' end,
          case when bool_or(unit.truefalse) then 'true_false' end,
          case when bool_or(unit.number) then 'numeric' end], null),
+       coalesce(bool_or(unit.multiple), false),
        case when $2::boolean then coalesce(jsonb_agg(unit.numbers) filter (where unit.size > 0), '[]') end
 from jsonb_to_recordset($1::jsonb) as p
   (n integer, bank uuid, "chapterId" uuid, level integer, type text, draw text, "groupSize" integer)
 left join lateral (
   select count(*) as size, bool_or(q.type = 'multiple_choice') as choice, bool_or(q.type = 'true_false') as truefalse,
-         bool_or(q.type = 'numeric') as number, jsonb_agg(q.number order by q.group_position) as numbers
+         bool_or(q.type = 'numeric') as number, bool_or((q.content ->> 'multiple')::boolean) as multiple,
+         jsonb_agg(q.number order by q.group_position) as numbers
   from public.questions q
   left join public.question_groups g on g.id = q.group_id
   where q.bank_id = p.bank and q.status <> 'archived'
@@ -102,6 +105,7 @@ group by p.n order by p.n`
 type pool struct {
 	units, questions int
 	types            []string
+	multiple         bool
 	numbers          [][]int64 // the questions of each unit, only when asked for
 }
 
@@ -121,7 +125,7 @@ func loadPools(ctx context.Context, db querier, parts []bankPart, withNumbers bo
 	}
 	rows, _ := db.Query(ctx, poolSQL, string(partsJSON), withNumbers)
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (p pool, err error) {
-		err = row.Scan(&p.units, &p.questions, &p.types, &p.numbers)
+		err = row.Scan(&p.units, &p.questions, &p.types, &p.multiple, &p.numbers)
 		return p, err
 	})
 }
@@ -131,6 +135,7 @@ func summarize(parts []packagePart, pools []pool) drawable {
 	for i, p := range parts {
 		pool := pools[i]
 		d.PartUnits = append(d.PartUnits, pool.units)
+		d.HasMultiple = d.HasMultiple || pool.multiple
 		for _, t := range pool.types {
 			if !slices.Contains(d.Types, t) {
 				d.Types = append(d.Types, t)
