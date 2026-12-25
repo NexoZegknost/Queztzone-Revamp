@@ -33,6 +33,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
 	mux.HandleFunc("GET /images/{id}", images.serve)
+	mux.HandleFunc("GET /audio/{file}", images.serveAudio)
 	mux.HandleFunc("GET /auth/google", s.startSignIn)
 	mux.HandleFunc("GET /auth/google/callback", s.finishSignIn)
 	mux.HandleFunc("POST /auth/logout", api(s.signOut))
@@ -75,6 +76,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/questions/{number}", api(s.updateQuestion))
 	mux.HandleFunc("DELETE /api/questions/{number}", api(s.deleteQuestion))
 	mux.HandleFunc("POST /api/images", api(s.uploadImage))
+	mux.HandleFunc("POST /api/audio", api(s.uploadAudio))
 
 	mux.HandleFunc("GET /api/ai", api(s.getAI))
 	mux.HandleFunc("POST /api/ai/explanation", api(s.suggestExplanation))
@@ -126,6 +128,12 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("DELETE /api/manage/classes/{class}/exams/{exam}", api(s.unassignExam))
 	mux.HandleFunc("DELETE /api/manage/classes/{class}/members/{member}", api(s.removeMember))
 
+	mux.HandleFunc("GET /api/admin/users", api(s.listUsers))
+	mux.HandleFunc("PUT /api/admin/users/{user}/lecturer", api(s.setLecturer))
+	mux.HandleFunc("GET /api/admin/exams", api(s.listReviewedExams))
+	mux.HandleFunc("GET /api/admin/exams/{exam}", api(s.reviewExam))
+	mux.HandleFunc("PUT /api/admin/exams/{exam}", api(s.hideExam))
+
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {
 		return nil, err
@@ -173,6 +181,8 @@ func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.Hand
 		switch r.Pattern {
 		case "POST /api/images":
 			limit = maxImageBytes
+		case "POST /api/audio":
+			limit = maxAudioBytes
 		case "POST /api/banks/{bank}/import":
 			limit = maxImportBytes
 		}

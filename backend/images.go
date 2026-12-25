@@ -28,27 +28,28 @@ var (
 	errTooManyImages = &apiError{409, "too_many_images", "Bạn đã dùng hết 200 MB dành cho ảnh."}
 )
 
-// imageStore keeps files in dir, or in the public bucket "images" of Supabase Storage when supabaseURL is set.
+// imageStore keeps pictures and sound in dir, or in the public bucket "images" of Supabase Storage when supabaseURL is set.
 type imageStore struct {
 	dir, supabaseURL, supabaseKey string
 }
 
-func (s imageStore) save(ctx context.Context, id string, data []byte) error {
+func (s imageStore) save(ctx context.Context, file, contentType string, data []byte) error {
 	if s.supabaseURL == "" {
-		if err := os.MkdirAll(s.dir, 0o755); err != nil {
+		file = filepath.Join(s.dir, file)
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 			return err
 		}
-		return os.WriteFile(filepath.Join(s.dir, id+".jpg"), data, 0o644)
+		return os.WriteFile(file, data, 0o644)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, "POST", s.supabaseURL+"/storage/v1/object/images/"+id+".jpg", bytes.NewReader(data))
+	req, err := http.NewRequestWithContext(ctx, "POST", s.supabaseURL+"/storage/v1/object/images/"+file, bytes.NewReader(data))
 	if err != nil {
 		return err
 	}
 	req.Header.Set("apikey", s.supabaseKey)
 	req.Header.Set("Authorization", "Bearer "+s.supabaseKey)
-	req.Header.Set("Content-Type", "image/jpeg")
+	req.Header.Set("Content-Type", contentType)
 	req.Header.Set("Cache-Control", "max-age=31536000")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -94,26 +95,39 @@ func (s *server) uploadImage(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil || config.Width > maxImageSide || config.Height > maxImageSide {
 		return nil, errInvalidImage
 	}
-	var id string
-	// shortcut: parallel uploads can pass the limit together by a few, lock the user row if that costs too much.
-	err = s.db.QueryRow(r.Context(), `insert into public.images (owner_id, byte_size)
-		select $1::uuid, $2::int from public.images where owner_id = $1::uuid
-		having coalesce(sum(byte_size), 0) + $2::int <= $3::bigint
-		returning id::text`, owner.ID, len(data), maxImageTotal).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, errTooManyImages
-	}
+	id, err := s.storeFile(r.Context(), "images", owner.ID, data, ".jpg", "image/jpeg", maxImageTotal, errTooManyImages)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.images.save(r.Context(), id, data); err != nil {
-		// The request may be cancelled already, but the row must still go.
-		if _, err := s.db.Exec(context.WithoutCancel(r.Context()), `delete from public.images where id = $1::uuid`, id); err != nil {
-			log.Printf("image %s: %v", id, err)
-		}
-		return nil, err
-	}
 	return map[string]string{"path": "/images/" + id}, nil
+}
+
+// storeFile adds a row to the table and saves the file, or returns full when the Lecturer has no room left.
+// Pictures are at the top of the bucket and sound in the folder "audio".
+func (s *server) storeFile(ctx context.Context, table, ownerID string, data []byte, ext, contentType string, limit int, full error) (id string, err error) {
+	// shortcut: parallel uploads can pass the limit together by a few, lock the user row if that costs too much.
+	err = s.db.QueryRow(ctx, `insert into public.`+table+` (owner_id, byte_size)
+		select $1::uuid, $2::int from public.`+table+` where owner_id = $1::uuid
+		having coalesce(sum(byte_size), 0) + $2::int <= $3::bigint
+		returning id::text`, ownerID, len(data), limit).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", full
+	}
+	if err != nil {
+		return "", err
+	}
+	file := id + ext
+	if table == "audio" {
+		file = "audio/" + file
+	}
+	if err := s.images.save(ctx, file, contentType, data); err != nil {
+		// The request may be cancelled already, but the row must still go.
+		if _, err := s.db.Exec(context.WithoutCancel(ctx), `delete from public.`+table+` where id = $1::uuid`, id); err != nil {
+			log.Printf("%s: %v", file, err)
+		}
+		return "", err
+	}
+	return id, nil
 }
 
 func newImageStore() imageStore {

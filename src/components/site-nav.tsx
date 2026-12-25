@@ -11,6 +11,7 @@ import {
   MenuIcon,
   PackageIcon,
   RepeatIcon,
+  ShieldCheckIcon,
   UsersIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,6 +34,7 @@ const teaching = [
   { href: "/bai-kiem-tra", label: "Bài kiểm tra", icon: ClipboardListIcon },
   { href: "/lop-hoc", label: "Lớp học", icon: UsersIcon },
 ];
+const admin = { href: "/quan-tri", label: "Quản trị", icon: ShieldCheckIcon };
 
 export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -63,14 +65,15 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
           {teaching.map(item)}
         </>
       )}
+      {me?.admin && item(admin)}
     </nav>
   );
 }
 
-/** Các trang giảng dạy có ô tìm riêng nên ẩn ô tìm đề. */
+/** Các trang giảng dạy và quản trị có ô tìm riêng nên ẩn ô tìm đề. */
 export function HideWhenTeaching({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  return teaching.some(({ href }) => pathname.startsWith(href)) ? <div className="flex-1" /> : children;
+  return [...teaching, admin].some(({ href }) => pathname.startsWith(href)) ? <div className="flex-1" /> : children;
 }
 
 /** Menu trên màn hình hẹp. */

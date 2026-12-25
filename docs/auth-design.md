@@ -8,12 +8,12 @@ Trạng thái: đã có server (`backend/auth.go`, `backend/accounts.go`) và m�
 - Đăng ký xong, bằng cách nào cũng vậy, thì khai họ tên hiển thị, vai trò và email (không bắt buộc). Sửa lại được từ biểu tượng ở góc phải.
 - Đăng nhập một lần dùng được 30 ngày.
 - Đổi được mật khẩu, và lấy lại được bằng email khi quên.
-- Hai quyền: Lecturer và Learner. Tạm thời ai cũng tự đăng ký làm Lecturer được khi tạo tài khoản.
+- Hai quyền: Lecturer và Learner. Ai cũng xin làm Lecturer được khi tạo tài khoản, quản trị viên duyệt.
 - Learner có thể là khách, không cần đăng nhập, nhưng phải ghi danh bằng họ tên ở mỗi lần làm bài.
 
 ### Giả định cần xác nhận
 
-- Learner đổi sang Lecturer được về sau, trong menu tài khoản, để người chọn nhầm lúc đầu tự sửa được.
+- Learner xin làm Lecturer được về sau, trong menu tài khoản, để người chọn nhầm lúc đầu tự sửa được.
 - Learner đã đăng nhập không phải ghi danh lại, bài làm lấy tên từ tài khoản.
 
 ## Ai làm được gì
@@ -30,7 +30,7 @@ Khách không phải là một quyền trong database. Khách là người khôn
 
 ## Luồng đăng nhập
 
-Trình duyệt chỉ thấy một địa chỉ. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go bằng `rewrites`, nên cookie luôn cùng một tên miền và không cần CORS.
+Trình duyệt chỉ thấy một địa chỉ. Next.js chuyển tiếp `/api/*`, `/auth/*`, `/images/*` và `/audio/*` tới server Go bằng `rewrites`, nên cookie luôn cùng một tên miền và không cần CORS.
 
 ```mermaid
 sequenceDiagram
@@ -102,9 +102,9 @@ Code ở `backend/accounts.go`, đường dẫn ở [api.md](api.md#đăng-nhậ
 
 Đóng trang mà chưa khai thì vẫn là Learner, và lần mở trang sau được đưa về trang khai (`users.onboarded`). Khai xong thì không hỏi lại, và đăng nhập không làm đổi quyền. Learner muốn thành Lecturer thì bấm "Trở thành Lecturer" trong menu tài khoản. Không có chiều ngược lại, vì Lecturer cũng làm bài được như Learner.
 
-Lecturer chỉ thấy dữ liệu của mình, nên tự đăng ký không mở ra đề, đáp án hay bài làm của người khác. Những việc người lạ làm được khi tự đăng ký nằm ở phần [Giới hạn](#giới-hạn).
+Lecturer chỉ thấy dữ liệu của mình, nên được duyệt cũng không mở ra đề, đáp án hay bài làm của người khác.
 
-Khi muốn siết lại, chỉ cần thêm điều kiện vào chỗ đổi vai trò trong `PUT /api/me`, ví dụ mã mời hoặc danh sách email. Không phải đổi bảng, và các Lecturer cũ giữ nguyên quyền. Trước mắt, thu hồi quyền của một người bằng cách sửa `users.role` trong database, có tác dụng ngay ở yêu cầu kế tiếp. Người đó vẫn tự đăng ký lại được cho tới khi có điều kiện mới.
+Chọn "Soạn và giao bài" chỉ là gửi yêu cầu. Tài khoản vẫn là Learner cho tới khi quản trị viên duyệt, theo [admin.md](admin.md).
 
 Server đọc quyền từ database ở mỗi yêu cầu. Giao diện ẩn nút theo quyền chỉ để dễ dùng, không thay cho việc kiểm tra ở server.
 
@@ -175,11 +175,11 @@ Làm một lần, khi bắt đầu viết code đăng nhập. Không tốn phí.
 |---|---|---|
 | Đăng nhập Google | server Go tự làm | Supabase Auth: ít code hơn, nhưng không có khi phát triển với Postgres thường. Auth.js ở Next.js: Go vẫn phải kiểm tra lại phiên do bên khác tạo |
 | Phiên | token trong database | JWT: không cần đọc database, nhưng không đăng xuất hay thu hồi quyền ngay được |
-| Cấp Lecturer | tự chọn khi tạo tài khoản, theo yêu cầu của bạn | danh sách email: kiểm soát được ai tạo bài, nhưng bạn phải thêm từng người. Trang quản trị: cần thêm quyền thứ ba |
+| Cấp Lecturer | tự xin, quản trị viên duyệt | tự chọn khi tạo tài khoản: đã dùng tới v0.5.0, nhưng người lạ đăng được bài công khai. Danh sách email: phải biết trước từng người |
 
 ## Giới hạn
 
-- Ai đăng ký cũng thành Lecturer được, và tài khoản mật khẩu không cần email thật. Người lạ có thể đăng bài kiểm tra công khai lên trang chủ, dùng hết dung lượng ảnh miễn phí, hoặc gửi thư mời qua địa chỉ email của trang. Nên siết lại trước khi giới thiệu trang rộng rãi, và việc gửi thư mời cần giới hạn số lượng cho mỗi Lecturer.
+- Tài khoản mật khẩu không cần email thật, nên tên và email chưa xác nhận trong danh sách chờ duyệt chỉ là lời tự khai. Nên hỏi lại người thật trước khi duyệt.
 - Tên khách là tự khai, không chống được mạo tên. Chỉ joinkey giới hạn được số lần làm của khách. Bài lấy điểm nên tắt `allow_guests` hoặc dùng joinkey.
 - Quản trị viên của trường quyết định tài khoản Google của trường [được dùng ứng dụng ngoài nào](https://support.google.com/edu/classroom/answer/11081157). Học sinh bị chặn vẫn làm bài được với tư cách khách.
 - Google không cho dùng ký tự đại diện trong redirect URI, nên bản xem trước có địa chỉ thay đổi theo từng nhánh sẽ không đăng nhập được.

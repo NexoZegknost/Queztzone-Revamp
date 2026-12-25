@@ -18,20 +18,22 @@ var reviewDays = [...]int{1, 3, 7, 14, 30}
 const maxReview = 20 // questions sent at once
 
 // reviewableTypes are the question types a learner can practise alone, with an answer that is scored at once.
-var reviewableTypes = []string{"multiple_choice", "true_false", "numeric"}
+var reviewableTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering"}
 
 const todaySQL = `(now() at time zone 'Asia/Ho_Chi_Minh')::date`
 
 // reviewSQL is the schedule of learner $1, with the types of $2. A question enters it when the latest answer whose key
 // is released was not right. It is read from the attempts each time, so a key that is hidden again takes its question
-// away. Practice on the wrong answers of an attempt comes right after seeing the key, so it does not count as knowing.
+// away, and so does an admin who hides the test. Practice on the wrong answers of an attempt comes right after seeing
+// the key, so it does not count as knowing.
 const reviewSQL = `
 	with released as materialized (` + releasedSQL + `), latest as (
 	  select distinct on (q.number) q.number, a.id as attempt_id, aq.position, a.submitted_at, ` + outcomeSQL + ` as outcome
 	  from released a
 	  join public.attempt_questions aq on aq.attempt_id = a.id
 	  join public.questions q on q.id = aq.question_id
-	  where a.retry_of is null and aq.score is not null and q.type = any($2::text[])
+	  where a.exam_id not in (select id from public.exams where hidden_reason is not null)
+	    and a.retry_of is null and aq.score is not null and q.type = any($2::text[])
 	  order by q.number, a.submitted_at desc
 	), schedule as (
 	  select l.number, l.attempt_id, l.position,

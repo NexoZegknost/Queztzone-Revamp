@@ -2,15 +2,18 @@
 
 import { FlagIcon } from "lucide-react";
 import { memo, useCallback, type ReactNode } from "react";
-import { Content } from "@/components/content";
+import { Content, readBlank } from "@/components/content";
 import { Button } from "@/components/ui/button";
 import { isLocked, type Group, type Question, type ResultQuestion } from "@/lib/api";
 import type { Entry } from "@/lib/attempt-session";
 import { points } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AnswerReview, Explanation, OutcomeLine } from "./answer-review";
+import { BlankInput } from "./blank-input";
 import { Choices } from "./choices";
+import { Matching } from "./matching";
 import { NumberField } from "./number-field";
+import { Ordering } from "./ordering";
 import { Statements } from "./statements";
 
 const NONE: string[] = [];
@@ -80,7 +83,7 @@ export const QuestionCard = memo(function QuestionCard({
           )}
         </h2>
         <div className="-mr-2 ml-auto flex">
-          {!paper && !locked && answer && question.type !== "numeric" && (
+          {!paper && !locked && answer && question.type !== "numeric" && question.type !== "fill_blank" && (
             <Button
               variant="ghost"
               aria-label={`Bỏ chọn câu ${position}`}
@@ -95,7 +98,31 @@ export const QuestionCard = memo(function QuestionCard({
         </div>
       </div>
       <div id={promptId} data-mark={`q${position}`}>
-        <Content text={question.prompt} className={paper ? "" : "text-xl font-semibold sm:text-[22px]/8"} />
+        {question.type === "fill_blank" && !locked ? (
+          <Content
+            text={question.prompt}
+            className={paper ? "leading-9" : "text-lg/11"}
+            blank={(id) => (
+              <BlankInput
+                id={id}
+                text={answer?.blanks?.[id] ?? ""}
+                onChange={(text) => {
+                  const blanks = { ...answer?.blanks, [id]: text };
+                  if (!text) delete blanks[id];
+                  onEntry(position, { answer: Object.keys(blanks).length ? { blanks } : null });
+                }}
+                disabled={disabled}
+                paper={paper}
+              />
+            )}
+          />
+        ) : (
+          <Content
+            text={question.prompt}
+            blank={question.type === "fill_blank" ? readBlank : undefined}
+            className={paper ? "" : "text-xl font-semibold sm:text-[22px]/8"}
+          />
+        )}
       </div>
       {question.type === "multiple_choice" && question.content.multiple && (
         <p className={cn("mt-2", paper ? "italic" : "text-muted-foreground")}>Chọn tất cả đáp án đúng.</p>
@@ -115,6 +142,25 @@ export const QuestionCard = memo(function QuestionCard({
             onChange={mark}
             {...shared}
           />
+        ) : question.type === "matching" ? (
+          <Matching
+            content={question.content}
+            pairs={answer?.pairs ?? {}}
+            onChange={(pairs) => onEntry(position, { answer: Object.keys(pairs).length ? { pairs } : null })}
+            {...shared}
+          />
+        ) : question.type === "ordering" ? (
+          <Ordering
+            items={question.content.items}
+            order={answer?.order ?? NONE}
+            onChange={(order) => onEntry(position, { answer: order.length ? { order } : null })}
+            {...shared}
+          />
+        ) : question.type === "fill_blank" ? (
+          <p className={paper ? "italic" : "text-muted-foreground"}>
+            Điền vào các ô trong đề.{" "}
+            {question.content.caseSensitive ? "Viết đúng dấu, chữ hoa và chữ thường." : "Viết đúng dấu, không cần phân biệt chữ hoa."}
+          </p>
         ) : (
           <NumberField content={question.content} text={answer?.text ?? ""} onChange={write} {...shared} />
         )}

@@ -43,13 +43,16 @@ export function AccountMenu() {
         <div className="px-2.5 py-2 text-sm wrap-anywhere">
           <p className="text-base font-semibold">{me.name}</p>
           <p className="text-muted-foreground">{me.email ?? me.username}</p>
-          <p className="text-muted-foreground">{me.role === "lecturer" ? "Lecturer" : "Learner"}</p>
+          <p className="text-muted-foreground">
+            {me.role === "lecturer" ? "Lecturer" : "Learner"}
+            {me.lecturerRequest === "pending" && ", đang chờ duyệt Lecturer"}
+          </p>
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem render={<Link href="/bai-da-lam" />} className="min-h-11 px-2.5 text-base">
           Bài đã làm
         </DropdownMenuItem>
-        {me.role === "learner" && (
+        {me.role === "learner" && !me.lecturerRequest && (
           <DropdownMenuItem render={<Link href={`/welcome?next=${next}`} />} className="min-h-11 px-2.5 text-base">
             Trở thành Lecturer
           </DropdownMenuItem>

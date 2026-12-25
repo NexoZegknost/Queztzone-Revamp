@@ -234,7 +234,8 @@ type savedProfile struct {
 	MailSent bool `json:"mailSent"`
 }
 
-// updateMe also ends the first step after registering. Anyone can become a Lecturer for now, see docs/auth-design.md.
+// updateMe also ends the first step after registering.
+// Asking for the role Lecturer only files a request, see docs/admin.md.
 func (s *server) updateMe(_ http.ResponseWriter, r *http.Request) (any, error) {
 	u, err := s.currentUser(r)
 	if err != nil {
@@ -262,7 +263,7 @@ func (s *server) updateMe(_ http.ResponseWriter, r *http.Request) (any, error) {
 			return nil, err
 		}
 	}
-	u.Name, u.Role, u.Onboarded, u.PendingEmail = name, body.Role, true, nil
+	u.Name, u.Onboarded, u.PendingEmail = name, true, nil
 	switch {
 	case email == "":
 		u.Email = nil
@@ -271,8 +272,12 @@ func (s *server) updateMe(_ http.ResponseWriter, r *http.Request) (any, error) {
 	case !strings.EqualFold(email, old):
 		u.PendingEmail = &email
 	}
-	_, err = s.db.Exec(r.Context(), `update public.users set name = $2, role = $3, email = $4, pending_email = $5, onboarded = true
-		where id = $1::uuid`, u.ID, u.Name, u.Role, u.Email, u.PendingEmail)
+	// The current role and request are read here, because an administrator may have just decided.
+	err = s.db.QueryRow(r.Context(), `update public.users set name = $2, email = $4, pending_email = $5, onboarded = true,
+		lecturer_request = case when role = 'lecturer' then null when lecturer_request = 'rejected' then 'rejected'
+		                        when $3 = 'lecturer' then 'pending' end
+		where id = $1::uuid returning role, lecturer_request`, u.ID, u.Name, body.Role, u.Email, u.PendingEmail).
+		Scan(&u.Role, &u.LecturerRequest)
 	if err != nil {
 		return nil, err
 	}

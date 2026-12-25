@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -435,6 +436,59 @@ func (q *questionInput) check() error {
 		}
 		q.Content, _ = json.Marshal(map[string]any{"exact": content.Exact, "decimals": content.Decimals})
 		q.Answer, _ = json.Marshal(map[string]any{"value": key.Value})
+	case "fill_blank":
+		blanks, accepted := []string{}, map[string][]string{}
+		for _, mark := range blankMark.FindAllStringSubmatch(q.Prompt, -1) {
+			if !slices.Contains(blanks, mark[1]) {
+				blanks = append(blanks, mark[1])
+				accepted[mark[1]] = []string{}
+			}
+		}
+		for id, texts := range key.Blanks {
+			if _, ok := accepted[id]; !ok {
+				continue // its mark was deleted from the prompt
+			}
+			for _, text := range texts {
+				if utf8.RuneCountInString(text) > maxBlankLength {
+					return errInvalidRequest
+				}
+				if text = strings.TrimSpace(text); text != "" {
+					accepted[id] = append(accepted[id], text)
+				}
+			}
+			if len(accepted[id]) > 20 {
+				return errInvalidRequest
+			}
+		}
+		q.Content, _ = json.Marshal(map[string]any{"blanks": blanks, "caseSensitive": content.CaseSensitive})
+		q.Answer, _ = json.Marshal(map[string]any{"blanks": accepted})
+	case "matching":
+		if !validOptions(content.Left, 2) || !validOptions(content.Right, 2) {
+			return errInvalidRequest
+		}
+		if key.Pairs == nil {
+			key.Pairs = map[string]string{}
+		}
+		for left, right := range key.Pairs {
+			if !hasOption(content.Left, left) || !hasOption(content.Right, right) {
+				return errInvalidRequest
+			}
+		}
+		sortByID(content.Right)
+		q.Content, _ = json.Marshal(map[string]any{"left": content.Left, "right": content.Right})
+		q.Answer, _ = json.Marshal(map[string]any{"pairs": key.Pairs})
+	case "ordering":
+		if !validOptions(content.Items, 2) || len(key.Order) != len(content.Items) {
+			return errInvalidRequest
+		}
+		for _, item := range content.Items {
+			if !slices.Contains(key.Order, item.ID) {
+				return errInvalidRequest
+			}
+		}
+		sortByID(content.Items)
+		q.Content, _ = json.Marshal(map[string]any{"items": content.Items})
+		q.Answer, _ = json.Marshal(map[string]any{"order": key.Order})
 	default:
 		return errInvalidRequest
 	}
@@ -442,6 +496,16 @@ func (q *questionInput) check() error {
 		return q.complete()
 	}
 	return nil
+}
+
+const maxBlankLength = 100
+
+var blankMark = regexp.MustCompile(`\[\[([1-9]|10)\]\]`)
+
+// sortByID puts items in the random order of their ids, because the editor sends them in the right order
+// and a test that does not shuffle shows them as they are stored.
+func sortByID(items []option) {
+	slices.SortFunc(items, func(a, b option) int { return strings.Compare(a.ID, b.ID) })
 }
 
 func validOptions(options []option, least int) bool {
@@ -470,13 +534,18 @@ func (q *questionInput) complete() error {
 	if err := errors.Join(json.Unmarshal(q.Content, &content), json.Unmarshal(q.Answer, &key)); err != nil {
 		return err
 	}
-	if slices.ContainsFunc(slices.Concat(content.Options, content.Statements), func(o option) bool { return blank(o.Text) }) {
+	if slices.ContainsFunc(slices.Concat(content.Options, content.Statements, content.Left, content.Right, content.Items), func(o option) bool { return blank(o.Text) }) {
 		return errIncomplete
 	}
 	hasKey := map[string]bool{
 		"multiple_choice": len(key.Correct) > 0,
 		"true_false":      len(key.Statements) > 0 && len(key.Statements) == len(content.Statements),
 		"numeric":         key.Value != "",
+		"matching":        len(key.Pairs) > 0 && len(key.Pairs) == len(content.Left),
+		"ordering":        len(key.Order) > 0,
+		"fill_blank": len(content.Blanks) > 0 && !slices.ContainsFunc(content.Blanks, func(id string) bool {
+			return len(key.Blanks[id]) == 0
+		}),
 	}
 	if !hasKey[q.Type] {
 		return errIncomplete

@@ -8,6 +8,8 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 | 400 | `incomplete_question` | đưa vào sử dụng một câu chưa đủ đề bài, phương án hoặc đáp án, hoặc nhóm chưa có phần dùng chung |
 | 400 | `invalid_image` | ảnh không phải JPEG, quá 2 MB hoặc quá 1600 px mỗi chiều |
 | 409 | `too_many_images` | tổng ảnh của Lecturer vượt 200 MB |
+| 400 | `invalid_audio` | file nghe không phải MP3 hay M4A, hoặc quá 4 MB |
+| 409 | `too_much_audio` | tổng file nghe của Lecturer vượt 100 MB |
 | 400 | `too_many_questions` | nhập quá 500 câu hoặc quá 4 MB một lượt |
 | 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |
@@ -37,7 +39,7 @@ type Bank = { id: string; title: string; questionCount: number; chapters: Chapte
 | `q` | mã (`123`, `#123`) hoặc một đoạn trong đề bài, phần dùng chung |
 | `chapter` | `id` của chương, `none` là chưa xếp chương |
 | `level` | `1` đến `5`, `none` là chưa có mức độ |
-| `type` | `multiple_choice`, `true_false`, `numeric` |
+| `type` | `multiple_choice`, `true_false`, `numeric`, `fill_blank`, `matching`, `ordering` |
 | `status` | `draft`, `active`, `archived`; bỏ trống là mọi câu chưa lưu trữ |
 | `offset` | bỏ qua bao nhiêu câu, mỗi lần trả tối đa 100 câu |
 
@@ -46,7 +48,7 @@ type Status = "draft" | "active" | "archived";
 type Response = {
   questions: {
     number: number;
-    type: "multiple_choice" | "true_false" | "numeric";
+    type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering";
     prompt: string;
     status: Status;
     level: number | null;
@@ -103,8 +105,23 @@ type Question = {
       content: { exact: boolean; decimals: number | null }; // 0 đến 6, bắt buộc khi exact
       answer: { value: string }; // nhận dấu phẩy, trả về dấu chấm; "" khi chưa có đáp án
     }
+  | {
+      type: "fill_blank"; // prompt chứa [[1]] đến [[10]]
+      content: { blanks: string[]; caseSensitive: boolean }; // blanks do server lấy từ prompt
+      answer: { blanks: Record<string, string[]> }; // mỗi chỗ tối đa 20 cách viết, mỗi cách 100 ký tự
+    }
+  | {
+      type: "matching"; // mỗi bên 2 đến 10 vế, right có thể nhiều hơn left
+      content: { left: Option[]; right: Option[] };
+      answer: { pairs: Record<string, string> }; // id vế trái → id vế phải
+    }
+  | {
+      type: "ordering"; // 2 đến 10 mục
+      content: { items: Option[] };
+      answer: { order: string[] }; // id các mục theo thứ tự đúng
+    }
 );
-type Option = { id: string; text: string };
+type Option = { id: string; text: string }; // server xếp lại right và items theo id, để thứ tự không lộ đáp án
 type SavedQuestion = Question & {
   number: number;
   bankId: string;
@@ -161,6 +178,10 @@ type Response = {
 ## Ảnh
 
 `POST /api/images`: nội dung request là chính file JPEG, trả `{ path: "/images/<id>" }` để chèn vào Markdown. Trình duyệt thu nhỏ và đổi sang JPEG trước khi gửi.
+
+## File nghe
+
+`POST /api/audio`: nội dung request là chính file MP3 hoặc M4A, trả `{ path: "/audio/<id>.mp3" }` để chèn vào Markdown như ảnh. Server nhận dạng file bằng các byte đầu, không tin tên file.
 
 ## Gợi ý bằng AI
 

@@ -137,5 +137,8 @@ export function summary(text: string) {
       block.kind === "math" ? `$${block.tex.replace(/\n/g, " ")}$` : block.kind === "table" ? "[Bảng]" : block.text,
     )
     .join(" ")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt) => (alt ? `[Hình: ${alt}]` : "[Hình]"));
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (image, alt) => {
+      const kind = image.includes("](/audio/") ? "File nghe" : "Hình";
+      return alt ? `[${kind}: ${alt}]` : `[${kind}]`;
+    });
 }

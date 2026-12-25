@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 type option struct {
@@ -22,18 +24,32 @@ type questionContent struct {
 	FixedOrder bool     `json:"fixedOrder,omitempty"`
 	Exact      bool     `json:"exact,omitempty"`    // the learner must write all the decimals
 	Decimals   *int     `json:"decimals,omitempty"` // round to this many before comparing
+
+	Blanks        []string `json:"blanks,omitempty"` // the prompt shows blank "1" where it says [[1]]
+	CaseSensitive bool     `json:"caseSensitive,omitempty"`
+	Left          []option `json:"left,omitempty"`
+	Right         []option `json:"right,omitempty"` // may have more items than Left
+	Items         []option `json:"items,omitempty"`
 }
 
 type answerKey struct {
 	Correct    []string        `json:"correct,omitempty"`
 	Statements map[string]bool `json:"statements,omitempty"`
 	Value      string          `json:"value,omitempty"`
+
+	Blanks map[string][]string `json:"blanks,omitempty"` // every accepted text of a blank
+	Pairs  map[string]string   `json:"pairs,omitempty"`  // left id to right id
+	Order  []string            `json:"order,omitempty"`
 }
 
 type answer struct {
 	Selected   []string        `json:"selected,omitempty"`
 	Statements map[string]bool `json:"statements,omitempty"` // without the ones left blank
 	Text       string          `json:"text,omitempty"`       // as typed
+
+	Blanks map[string]string `json:"blanks,omitempty"` // without the ones left blank, like Pairs
+	Pairs  map[string]string `json:"pairs,omitempty"`
+	Order  []string          `json:"order,omitempty"` // may stop before the last item
 }
 
 func (a *answer) blank() bool {
@@ -41,7 +57,7 @@ func (a *answer) blank() bool {
 		return true
 	}
 	_, _, isNumber := parseNumber(a.Text)
-	return len(a.Selected) == 0 && len(a.Statements) == 0 && !isNumber
+	return len(a.Selected)+len(a.Statements)+len(a.Blanks)+len(a.Pairs)+len(a.Order) == 0 && !isNumber
 }
 
 type answeredQuestion struct {
@@ -51,6 +67,11 @@ type answeredQuestion struct {
 	answer          *answer
 	points, penalty float64
 	thptScale       bool
+}
+
+// share gives every part of a question the same points.
+func (q answeredQuestion) share(right, parts int) float64 {
+	return q.points * float64(right) / float64(parts)
 }
 
 func (q answeredQuestion) score() (float64, error) {
@@ -78,7 +99,7 @@ func (q answeredQuestion) score() (float64, error) {
 		if q.thptScale && len(q.key.Statements) == 4 {
 			return q.points * [5]float64{0, 0.1, 0.25, 0.5, 1}[right], nil
 		}
-		return q.points * float64(right) / float64(len(q.key.Statements)), nil
+		return q.share(right, len(q.key.Statements)), nil
 
 	case q.kind == "numeric":
 		want, _, ok := parseNumber(q.key.Value)
@@ -100,12 +121,77 @@ func (q answeredQuestion) score() (float64, error) {
 			return 0, nil
 		}
 		return q.points, nil
+
+	case q.kind == "fill_blank" && len(q.key.Blanks) > 0:
+		if q.answer == nil {
+			return 0, nil
+		}
+		right := 0
+		for id, accepted := range q.key.Blanks {
+			got := cleanBlank(q.answer.Blanks[id], q.content.CaseSensitive)
+			if got != "" && slices.ContainsFunc(accepted, func(text string) bool {
+				return cleanBlank(text, q.content.CaseSensitive) == got
+			}) {
+				right++
+			}
+		}
+		return q.share(right, len(q.key.Blanks)), nil
+
+	case q.kind == "matching" && len(q.key.Pairs) > 0:
+		if q.answer == nil {
+			return 0, nil
+		}
+		right := 0
+		for left, want := range q.key.Pairs {
+			if sameText(q.content.Right, q.answer.Pairs[left], want) {
+				right++
+			}
+		}
+		return q.share(right, len(q.key.Pairs)), nil
+
+	case q.kind == "ordering" && len(q.key.Order) > 0:
+		if q.answer == nil {
+			return 0, nil
+		}
+		right := 0
+		for i, want := range q.key.Order {
+			if i < len(q.answer.Order) && sameText(q.content.Items, q.answer.Order[i], want) {
+				right++
+			}
+		}
+		return q.share(right, len(q.key.Order)), nil
 	}
 	return 0, fmt.Errorf("cannot score question type %q with key %+v", q.kind, q.key)
 }
 
+// sameText also accepts another item that reads the same, because the learner cannot tell them apart.
+func sameText(items []option, got, want string) bool {
+	text := func(id string) string {
+		i := slices.IndexFunc(items, func(o option) bool { return o.ID == id })
+		if i < 0 {
+			return ""
+		}
+		return strings.TrimSpace(items[i].Text)
+	}
+	return got == want || text(got) != "" && text(got) == text(want)
+}
+
 func totalScore(earned, possible, maxScore float64) float64 {
 	return math.Round(earned/possible*maxScore*100) / 100
+}
+
+// The tone mark of these vowels is typed in either place, as in hoà and hòa.
+var toneMarks = strings.NewReplacer("oà", "òa", "oá", "óa", "oả", "ỏa", "oã", "õa", "oạ", "ọa",
+	"oè", "òe", "oé", "óe", "oẻ", "ỏe", "oẽ", "õe", "oẹ", "ọe", "uỳ", "ùy", "uý", "úy", "uỷ", "ủy", "uỹ", "ũy", "uỵ", "ụy")
+
+// cleanBlank ignores spaces around and between words, and the case unless it matters.
+// src/lib/answer.ts repeats these rules to mark each blank in the review.
+func cleanBlank(text string, caseSensitive bool) string {
+	text = strings.Join(strings.Fields(norm.NFC.String(text)), " ")
+	if !caseSensitive {
+		text = strings.ToLower(text)
+	}
+	return toneMarks.Replace(text)
 }
 
 var numberPattern = regexp.MustCompile(`^[+-]?[0-9]{1,20}(\.[0-9]{1,10})?$`)

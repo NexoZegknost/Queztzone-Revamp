@@ -72,6 +72,7 @@ erDiagram
 |---|---|---|
 | `users`, `sessions` | tài khoản Google, phiên đăng nhập | mã tài khoản, email, tên, quyền, có nhận email hay không |
 | `images` | ảnh đã tải lên | chủ ảnh, dung lượng |
+| `audio` | file nghe đã tải lên | chủ file, dung lượng |
 | `banks` | ngân hàng câu hỏi, ví dụ "Toán 9" | chủ, tên |
 | `chapters` | chương của một ngân hàng | thứ tự, tên |
 | `questions` | câu hỏi | mã số, chương, mức độ, trạng thái, `type`, đề bài, `content` (JSON) |
@@ -345,6 +346,13 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 - **Dọn ảnh thừa.** Ảnh quá một ngày thì xóa được nếu không còn được nhắc tới ở đề bài, phương án, lời giải, phần chung của nhóm, hay thông tin và quy tắc của bài kiểm tra, tính cả các bản cũ đã cất. Làm thành một lệnh chạy tay khi cần.
 - **Giới hạn miễn phí** của Supabase Storage là [1 GB lưu trữ](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size), khoảng 5.000 ảnh 200 KB. [Băng thông](https://supabase.com/docs/guides/platform/manage-your-usage/egress) là 5 GB mỗi tháng cộng 5 GB từ bộ nhớ đệm CDN, dùng chung cho cả dự án Supabase.
 
+### File nghe
+
+- Viết như ảnh: `![Bài nghe 1](/audio/<id>.mp3)`, nên đề, phần dùng chung và lời giải của dạng câu nào cũng dùng được, và một bài nghe dùng chung cho cả nhóm câu.
+- Nhận MP3 và M4A, tối đa 4 MB vì Vercel chỉ cho mỗi request 4,5 MB. Mỗi Lecturer có 100 MB. 4 MB chứa khoảng 8 phút MP3 ở 64 kbps.
+- Lưu cùng kho với ảnh, trong thư mục `audio/`. Cũng không bao giờ bị ghi đè, và ai có đường dẫn đều nghe được.
+- Kho và băng thông miễn phí dùng chung với ảnh: 1 GB chứa được mười Lecturer dùng hết phần của mình. Một lớp 40 học sinh nghe file 4 MB tốn khoảng 160 MB trong 5 GB mỗi tháng.
+
 ## Dạng câu hỏi
 
 Phần khác nhau giữa các dạng nằm trong ba khối JSON: `questions.content` gửi cho học sinh, `question_keys.answer` chỉ server và chủ đề đọc được, `attempt_questions.answer` là câu trả lời.
@@ -387,6 +395,35 @@ type NumericResponse struct {
 	Text string `json:"text"` // đúng những gì học sinh gõ
 }
 
+// Điền chỗ trống (fill_blank), chỗ trống viết là [[1]] đến [[10]] trong đề bài
+type FillBlankContent struct {
+	Blanks        []string `json:"blanks"` // server lấy từ đề bài
+	CaseSensitive bool     `json:"caseSensitive"`
+}
+type FillBlankKey struct {
+	Blanks map[string][]string `json:"blanks"` // các cách viết được chấp nhận
+}
+type FillBlankResponse struct {
+	Blanks map[string]string `json:"blanks"`
+}
+
+// Nối cặp (matching)
+type MatchingContent struct {
+	Left  []Option `json:"left"`
+	Right []Option `json:"right"` // có thể thêm vế gây nhiễu
+}
+type MatchingKey struct { // câu trả lời cũng có dạng này
+	Pairs map[string]string `json:"pairs"` // id vế trái → id vế phải
+}
+
+// Sắp xếp thứ tự (ordering)
+type OrderingContent struct {
+	Items []Option `json:"items"`
+}
+type OrderingKey struct { // câu trả lời cũng có dạng này
+	Order []string `json:"order"`
+}
+
 type Option struct {
 	ID   string `json:"id"` // chuỗi ngẫu nhiên, không phải A, B, C
 	Text string `json:"text"`
@@ -410,14 +447,15 @@ type Option struct {
 - Chữ số 5 được làm tròn lên. Dấu phẩy và dấu chấm đều là dấu thập phân, nên không dùng để ngăn hàng nghìn: `1.000` là một, không phải một nghìn.
 - Tính bằng số thập phân chính xác, không dùng `float64`, vì `float64` làm tròn sai một số trường hợp.
 
-Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dự kiến:
+**Điền chỗ trống:** mỗi chỗ đúng được một phần điểm bằng nhau. Bỏ qua khoảng trắng thừa, cách mã hóa Unicode và cách đặt dấu thanh (`hoà` và `hòa` như nhau). Phải viết đúng dấu. Chữ hoa chỉ tính khi Lecturer bật.
 
-| Dạng | `content` | `answer` |
-|---|---|---|
-| Điền khuyết | số chỗ trống | các đáp án chấp nhận cho từng chỗ |
-| Ghép cặp | hai cột | các cặp đúng |
-| Sắp xếp | các mục đã xáo trộn | thứ tự đúng |
-| Tự luận | (trống) | gợi ý chấm |
+**Nối cặp:** mỗi vế trái nối đúng được một phần điểm bằng nhau. Một vế phải có thể dùng cho nhiều vế trái, và có thể có vế không dùng tới.
+
+**Sắp xếp thứ tự:** mỗi mục nằm đúng vị trí được một phần điểm bằng nhau.
+
+Hai vế phải hoặc hai mục có chữ giống hệt nhau được coi như một. Vế phải và các mục luôn được trộn, kể cả khi bài không trộn đáp án. Ba dạng này không bị trừ điểm khi sai.
+
+Thêm một dạng mới gồm bốn việc: mở rộng `check` của cột `type`, khai báo ba kiểu trên, viết hàm chấm và viết giao diện. Dạng tự luận (`essay`) đã có trong `check` nhưng chưa làm.
 
 Tự luận cần giáo viên chấm tay. Khi làm dạng này sẽ phải cho phép bài đã nộp nhưng chưa có tổng điểm. Điểm từng câu đã có chỗ lưu.
 

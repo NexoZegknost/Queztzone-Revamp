@@ -4,7 +4,7 @@ import { ChevronDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { LoadError } from "@/components/bank/load-error";
 import { Histogram, OutcomeBar, OutcomeLegend, Panel, ShareBars, Tiles } from "@/components/charts";
-import { Content } from "@/components/content";
+import { Content, readBlank } from "@/components/content";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
 import { TYPE } from "@/lib/answer";
@@ -138,7 +138,11 @@ function Question({ q }: { q: QuestionStat }) {
       </summary>
       {open && (
         <div className="mt-4 border-t pt-4">
-          <Content text={q.prompt} className="mb-3 text-lg font-semibold" />
+          <Content
+            text={q.prompt}
+            blank={q.type === "fill_blank" ? readBlank : undefined}
+            className="mb-3 text-lg font-semibold"
+          />
           <TallyList q={q} />
           {q.count >= 20 && q.correlation !== null && (
             <p className="mt-3 text-sm text-muted-foreground">

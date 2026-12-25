@@ -157,6 +157,40 @@ func TestReviewOtherTypes(t *testing.T) {
 	}
 }
 
+func TestReviewFillMatchOrder(t *testing.T) {
+	a := newApp(t)
+	lecturer := a.browser()
+	lecturer.signIn("lecturer")
+	a.onlyQuestions(lecturer,
+		typedBody("fill_blank", "active", twoBlanks, blankContent, blankAnswer),
+		typedBody("matching", "active", "Nối", matchContent, matchAnswer),
+		typedBody("ordering", "active", "Xếp", orderContent, orderAnswer),
+		typedBody("ordering", "active", "Xếp lại", orderContent, orderAnswer))
+	b := a.browser()
+	b.signIn("learner")
+	b.submit(mixedCode, "", true)
+	a.later(1)
+	questions := b.due() // also checks that no key is sent
+	if len(questions) != 4 {
+		t.Fatalf("due: %+v", questions)
+	}
+	if order := questions[2].Content.Items; order[0].ID == "i7" {
+		t.Errorf("the order gives the answer away: %+v", order)
+	}
+	for i, c := range []struct{ answer, want string }{
+		{`{"blanks":{"1":"hà nội","2":"1945"}}`, "right"},
+		{matchAnswer, "right"},
+		{orderAnswer, "right"},
+		{`{"order":["i7","i5","i3"]}`, "partial"},
+	} {
+		var got reviewed
+		b.call("POST", fmt.Sprintf("/api/me/review/%d", questions[i].Number), `{"answer":`+c.answer+`}`, 200, &got)
+		if got.Question.Outcome != c.want {
+			t.Errorf("%s: %+v", questions[i].Type, got.Question.QuestionResult)
+		}
+	}
+}
+
 // Someone who just saw the answers and practises on the wrong ones still has to review them.
 func TestReviewAfterRetry(t *testing.T) {
 	a := newApp(t)
@@ -194,6 +228,10 @@ func TestReviewKeepsHiddenAnswers(t *testing.T) {
 	if len(b.due()) != 1 {
 		t.Error("released answers are not reviewed")
 	}
+	access := a.text(`select access from public.exams where code = $1`, sampleCode)
+	a.exec(`update public.exams set access = 'private', hidden_reason = 'x' where code = $1`, sampleCode)
+	hidden("hidden by an admin")
+	a.exec(`update public.exams set access = $2, hidden_reason = null where code = $1`, sampleCode, access)
 	// A question reviewed before is taken away as well.
 	b.call("POST", path, `{}`, 200, nil)
 	a.later(1)
