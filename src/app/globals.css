@@ -285,6 +285,10 @@
   body {
     background: #ffffff !important;
   }
+  /* Chrome tô lề giấy và chân trang theo color-scheme. */
+  html {
+    color-scheme: light !important;
+  }
   html::before,
   html::after,
   body::before,
