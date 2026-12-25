@@ -52,7 +52,8 @@ func (a *attempt) usedByOther(deviceID string) bool {
 }
 
 // deadlineSQL needs attempts as a and exams as e. It is null when the attempt has no time limit.
-const deadlineSQL = `(least(a.started_at + make_interval(mins => e.time_limit_minutes), e.closes_at)
+// An attempt in a live room is submitted with the whole room, also when the test closes during a question.
+const deadlineSQL = `(case when a.room_id is null then least(a.started_at + make_interval(mins => e.time_limit_minutes), e.closes_at) end
 	+ make_interval(mins => a.extra_minutes))`
 
 const secondsLeftSQL = `(case when ` + deadlineSQL + ` > now()
@@ -166,8 +167,8 @@ func (s *server) withAttempt(r *http.Request, handle func(pgx.Tx, *attempt) erro
 const speedSQL = `(case when a.mode <> 'arena' then 1 when aq.locked_at is null then 0
 	else 1 - 0.5 * least(1, extract(epoch from aq.locked_at - aq.opened_at) / a.question_seconds) end)::float8`
 
-// scoreAnswers stores the score of one question, or of all of them for position 0.
-func scoreAnswers(ctx context.Context, tx pgx.Tx, attemptID string, position int) (earned, possible float64, err error) {
+// scoreAnswers stores the score of one question, or of all of them for position 0. An essay has none until it is graded.
+func scoreAnswers(ctx context.Context, tx pgx.Tx, attemptID string, position int) (earned, possible float64, ungraded int, err error) {
 	rows, _ := tx.Query(ctx, `
 		select aq.position, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale,
 		       `+speedSQL+`
@@ -177,8 +178,8 @@ func scoreAnswers(ctx context.Context, tx pgx.Tx, attemptID string, position int
 		left join public.question_keys k on k.question_id = q.id
 		where aq.attempt_id = $1::uuid and ($2::int = 0 or aq.position = $2::int)`, attemptID, position)
 	type scored struct {
-		Position int     `json:"position"`
-		Score    float64 `json:"score"`
+		Position int      `json:"position"`
+		Score    *float64 `json:"score"`
 	}
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (scored, error) {
 		var position int
@@ -188,24 +189,28 @@ func scoreAnswers(ctx context.Context, tx pgx.Tx, attemptID string, position int
 		if err != nil {
 			return scored{}, err
 		}
+		possible += q.points
+		if q.ungraded() {
+			ungraded++
+			return scored{position, nil}, nil
+		}
 		score, err := q.score()
 		score *= speed
 		earned += score
-		possible += q.points
-		return scored{position, score}, err
+		return scored{position, &score}, err
 	})
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	scoresJSON, err := json.Marshal(scores)
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	_, err = tx.Exec(ctx, `
 		update public.attempt_questions aq set score = s.score
 		from jsonb_to_recordset($2::jsonb) as s (position integer, score numeric)
 		where aq.attempt_id = $1::uuid and aq.position = s.position`, attemptID, string(scoresJSON))
-	return earned, possible, err
+	return earned, possible, ungraded, err
 }
 
 // finish scores the saved answers and submits the attempt.
@@ -217,12 +222,17 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 			return err
 		}
 	}
-	earned, possible, err := scoreAnswers(ctx, tx, a.id, 0)
+	earned, possible, ungraded, err := scoreAnswers(ctx, tx, a.id, 0)
 	if err != nil {
 		return err
 	}
 	if possible == 0 {
 		return fmt.Errorf("attempt %s has no questions", a.id)
+	}
+	var score *float64 // null until the Lecturer has scored every essay
+	if ungraded == 0 {
+		total := totalScore(earned, possible, a.maxScore)
+		score = &total
 	}
 	// least ignores null, so an attempt without a deadline ends now. Reading the answers between two arena questions
 	// takes no time, because the leaderboard puts the faster of two equal scores first. A live question can have an
@@ -237,7 +247,7 @@ func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
 		from public.exams e
 		where a.id = $1::uuid and e.id = a.exam_id
 		returning a.submitted_at, a.score::float8, a.duration_seconds`,
-		a.id, totalScore(earned, possible, a.maxScore)).Scan(&a.submittedAt, &a.score, &a.durationSeconds)
+		a.id, score).Scan(&a.submittedAt, &a.score, &a.durationSeconds)
 	if err != nil {
 		return err
 	}
@@ -327,9 +337,12 @@ func drawPaper(ctx context.Context, tx pgx.Tx, exam examInfo, learnerID *string)
 		}
 		count, lastUnit := 0, ""
 		for _, q := range drawn {
+			if q.kind == "essay" && exam.Mode == "arena" { // added to the bank after the test was saved
+				return nil, errEssayInArena
+			}
 			// Only one of them has items. The left side of a matching question keeps its order.
 			items := slices.Concat(q.content.Options, q.content.Statements, q.content.Right, q.content.Items)
-			if len(items) == 0 && q.kind != "numeric" && q.kind != "fill_blank" {
+			if len(items) == 0 && q.kind != "numeric" && q.kind != "fill_blank" && q.kind != "essay" {
 				return nil, fmt.Errorf("question %s cannot be used: type %q", q.id, q.kind)
 			}
 			points := p.points
@@ -631,8 +644,9 @@ type question struct {
 // It is exported because encoding/json cannot decode into an embedded pointer to an unexported struct.
 type QuestionResult struct {
 	Number      int64     `json:"number"`
-	Score       float64   `json:"score"`
-	Outcome     string    `json:"outcome"` // right, partial, wrong or blank, whatever the speed was
+	Score       *float64  `json:"score"`   // null: an essay the Lecturer has not scored
+	Outcome     string    `json:"outcome"` // right, partial, wrong, blank or ungraded, whatever the speed was
+	Comment     string    `json:"comment"` // from the Lecturer, to an essay
 	Key         answerKey `json:"key"`
 	Explanation string    `json:"explanation"`
 }
@@ -813,6 +827,8 @@ func readSave(r *http.Request) (saveRequest, error) {
 	return body, nil
 }
 
+const maxEssayLength = 10_000
+
 // cleanAnswer turns a blank answer, or text that is not a number, into nil, and refuses answers no page would send.
 func cleanAnswer(a *answer) (*answer, bool) {
 	if a == nil {
@@ -829,6 +845,10 @@ func cleanAnswer(a *answer) (*answer, bool) {
 		if strings.TrimSpace(text) == "" {
 			delete(a.Blanks, id)
 		}
+	}
+	valid = valid && utf8.RuneCountInString(a.Essay) <= maxEssayLength && !strings.ContainsRune(a.Essay, 0)
+	if strings.TrimSpace(a.Essay) == "" {
+		a.Essay = ""
 	}
 	if a.blank() {
 		a = nil
@@ -949,6 +969,7 @@ type result struct {
 	SubmittedBecause *string    `json:"submittedBecause"`
 	QuestionCount    int        `json:"questionCount"`
 	Unanswered       int        `json:"unanswered"`
+	Ungraded         int        `json:"ungraded"` // essays waiting for the Lecturer, who gives the score
 	Score            *float64   `json:"score"`
 	MaxScore         float64    `json:"maxScore"`
 	ShowScore        string     `json:"showScore"`
@@ -990,10 +1011,11 @@ func loadResult(ctx context.Context, tx pgx.Tx, a *attempt, forLecturer bool) (r
 			select code, title, show_score, show_answers, closes_at, public.exam_finished(id),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid),
 			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid and answer is null),
+			       (select count(*) from public.attempt_questions where attempt_id = $2::uuid and score is null),
 			       (select retry_of is not null from public.attempts where id = $2::uuid)
 			from public.exams where id = $1::uuid`, a.examID, a.id).Scan(
 		&response.Code, &response.Title, &response.ShowScore, &response.ShowAnswers, &response.ClosesAt, &finished,
-		&response.QuestionCount, &response.Unanswered, &response.Retry)
+		&response.QuestionCount, &response.Unanswered, &response.Ungraded, &response.Retry)
 	if err != nil {
 		return response, err
 	}
@@ -1021,16 +1043,17 @@ func loadResult(ctx context.Context, tx pgx.Tx, a *attempt, forLecturer bool) (r
 	return response, nil
 }
 
-// outcomeSQL is right, partial, wrong or blank for a scored question, whatever the speed was.
+// outcomeSQL is right, partial, wrong or blank for a scored question, whatever the speed was,
+// and ungraded for an essay that waits for the Lecturer.
 // Scores are rounded, and a partly right answer earns at most 90%.
-const outcomeSQL = `(case when aq.answer is null then 'blank' when aq.score <= 0 then 'wrong'
+const outcomeSQL = `(case when aq.score is null then 'ungraded' when aq.answer is null then 'blank' when aq.score <= 0 then 'wrong'
 	when aq.score >= 0.95 * aq.points * ` + speedSQL + ` then 'right' else 'partial' end)`
 
 // addAnswers fills in the results of a submitted attempt, or of the locked questions of a running one.
 func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []question) error {
 	rows, _ := tx.Query(ctx, `
 		select aq.position, `+outcomeSQL+`,
-		       q.number, (aq.score * `+shownPointsSQL+`)::float8, k.answer, k.explanation
+		       q.number, (aq.score * `+shownPointsSQL+`)::float8, k.answer, k.explanation, aq.comment
 		from public.attempt_questions aq
 		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
@@ -1039,7 +1062,7 @@ func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []qu
 	results := map[int]*QuestionResult{}
 	var position int
 	var r QuestionResult
-	_, err := pgx.ForEachRow(rows, []any{&position, &r.Outcome, &r.Number, &r.Score, &r.Key, &r.Explanation}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&position, &r.Outcome, &r.Number, &r.Score, &r.Key, &r.Explanation, &r.Comment}, func() error {
 		result := r
 		r.Key = answerKey{} // scanning JSON keeps fields of the row before
 		results[position] = &result

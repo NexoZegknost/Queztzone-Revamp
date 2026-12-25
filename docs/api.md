@@ -137,7 +137,7 @@ type Exam = ExamSummary & {
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu bị trừ; null: 1 / số phương án
   hasMultipleAnswers: boolean; // nguồn câu hỏi có câu nhiều đáp án đúng
-  questionTypes: ("multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering")[]; // các dạng câu có thể gặp
+  questionTypes: ("multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | "essay")[]; // các dạng câu có thể gặp
   trueFalseScale: "even" | "thpt_2025";
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
@@ -228,6 +228,7 @@ type Question = {
   | { type: "fill_blank"; content: { blanks: string[]; caseSensitive?: boolean } }
   | { type: "matching"; content: { left: Option[]; right: Option[] } } // right có thể nhiều hơn left
   | { type: "ordering"; content: { items: Option[] } }
+  | { type: "essay"; content: {} } // giáo viên chấm tay, không có ở đấu trường
 );
 type Option = { id: string; text: string };
 type Answer = {
@@ -237,6 +238,7 @@ type Answer = {
   blanks?: Record<string, string>; // điền chỗ trống: số của chỗ trống → chữ đã gõ, tối đa 100 ký tự
   pairs?: Record<string, string>; // nối cặp: id vế trái → id vế phải
   order?: string[]; // sắp xếp: id các mục theo thứ tự đã xếp, có thể chưa đủ
+  essay?: string; // tự luận: chữ thuần, tối đa 10.000 ký tự
 };
 ```
 
@@ -260,7 +262,7 @@ type Response = { revision: number; secondsLeft: number | null };
 - `secondsLeft` có thể tăng khi Lecturer cộng giờ.
 - Khi rời trang, dùng `fetch` với `keepalive: true`.
 - Câu đã chốt giữ nguyên câu trả lời, `changes` chỉ còn đổi được `marked`.
-- Cả request tối đa 256 KB, riêng `highlights` tối đa 32 KB.
+- Cả request tối đa 1 MB, riêng `highlights` tối đa 32 KB.
 
 ### `POST /api/exams/{code}/attempt/submit`
 
@@ -288,7 +290,8 @@ type Result = {
   submittedBecause: "time" | "devices" | null; // hết giờ, vi phạm hai thiết bị, tự nộp
   questionCount: number;
   unanswered: number;
-  score: number | null; // null: điểm chưa được công bố
+  ungraded: number; // số câu tự luận chờ giáo viên chấm; lớn hơn 0 thì cả bài chưa có điểm
+  score: number | null; // null: điểm chưa được công bố, hoặc còn câu chờ chấm
   maxScore: number;
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
@@ -299,8 +302,9 @@ type Result = {
 
 type ResultQuestion = Question & {
   number: number; // mã câu hỏi, hiện là #123
-  score: number; // âm nếu bị trừ điểm; đấu trường đã tính tốc độ và quy về thang của bài
-  outcome: "right" | "partial" | "wrong" | "blank"; // không phụ thuộc tốc độ
+  score: number | null; // âm nếu bị trừ điểm; đấu trường đã tính tốc độ và quy về thang của bài; null: chờ giáo viên chấm
+  comment: string; // nhận xét của giáo viên cho câu tự luận, có thể rỗng
+  outcome: "right" | "partial" | "wrong" | "blank" | "ungraded"; // không phụ thuộc tốc độ
   key: {
     correct?: string[];
     statements?: Record<string, boolean>; // đủ mọi ý
@@ -334,7 +338,8 @@ type PastAttempt = {
   retry: boolean; // luyện lại các câu sai của một lượt trước
   submittedAt: string;
   durationSeconds: number;
-  score: number | null; // null: điểm chưa được công bố
+  ungraded: number; // như ở Result
+  score: number | null; // null: điểm chưa được công bố, hoặc còn câu chờ chấm
   maxScore: number;
   closesAt: string | null;
 };

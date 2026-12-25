@@ -26,7 +26,6 @@ var (
 	errNoRoom      = &apiError{409, "no_room", "Giáo viên chưa mở phòng thi."}
 	errNoPlayers   = &apiError{409, "no_players", "Chưa có ai trong phòng."}
 	errLive        = &apiError{409, "live", "Bài này thi trực tiếp cùng cả lớp. Hãy vào lại từ trang của bài."}
-	errLiveEssay   = &apiError{409, "live_essay", "Câu tự luận cần giáo viên chấm nên không thi trực tiếp được. Hãy chọn gói câu hỏi khác."}
 	errPrivateExam = &apiError{409, "exam_private", "Bài đang riêng tư nên học sinh không vào được. Hãy đổi quyền truy cập trước khi mở phòng."}
 )
 
@@ -123,7 +122,7 @@ func (s *server) livePhase(ctx context.Context, roomID, phase string, position i
 			q := &questions[0]
 			q.Answer, q.SecondsLeft = nil, nil // of the sample, see also liveState.Seconds
 			if q.QuestionResult != nil {
-				q.Outcome, q.Score = "blank", 0
+				q.Outcome, q.Score = "blank", new(float64)
 			}
 			p.groups, p.question = groups, q
 		}
@@ -169,7 +168,7 @@ func (l *liveState) fill(p *livePhase, limit int, attemptID string) {
 	if r, ok := p.results[attemptID]; ok {
 		q := *p.question
 		own := *q.QuestionResult
-		own.Outcome, own.Score = r.outcome, r.score
+		own.Outcome, own.Score = r.outcome, &r.score
 		q.Answer, q.QuestionResult = r.answer, &own
 		l.Question = &q
 	}
@@ -258,7 +257,7 @@ func (s *server) getLive(_ http.ResponseWriter, r *http.Request) (any, error) {
 	guestID, session := attemptKeys(r)
 	err := s.db.QueryRow(ctx, `
 		select a.id::text, r.id::text, e.title, a.learner_name,
-		       case when a.submitted_at is not null then 'ended' else `+phaseSQL+` end, r.position, `+phaseSecondsSQL+`,
+		       `+phaseSQL+`, r.position, `+phaseSecondsSQL+`,
 		       (select count(*) from public.attempt_questions where attempt_id = a.id),
 		       (select count(*) from public.attempts where room_id = r.id),
 		       exists (select 1 from public.attempt_questions
@@ -324,7 +323,7 @@ func (s *server) answerLive(_ http.ResponseWriter, r *http.Request) (any, error)
 			return err
 		}
 		if saved = tag.RowsAffected() == 1; saved {
-			_, _, err = scoreAnswers(ctx, tx, a.id, body.Position)
+			_, _, _, err = scoreAnswers(ctx, tx, a.id, body.Position)
 			return err
 		}
 		// Sent twice, in case the first response got lost.
@@ -359,7 +358,7 @@ func (s *server) openRoom(_ http.ResponseWriter, r *http.Request) (any, error) {
 		case !exam.Live:
 			return errInvalidRequest
 		case slices.Contains(exam.QuestionTypes, "essay"):
-			return errLiveEssay
+			return errEssayInArena // added to the bank after the test was saved
 		case exam.access == "private":
 			return errPrivateExam
 		case exam.State == "not_open":

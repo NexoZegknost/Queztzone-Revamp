@@ -17,7 +17,7 @@ var (
 	errPackageUsed     = &apiError{409, "package_used", "Gói đang được dùng trong bài kiểm tra nên chưa xóa được."}
 )
 
-var questionTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering"}
+var questionTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering", "essay"}
 
 type packagePart struct {
 	ChapterID *string `json:"chapterId"` // null: every chapter

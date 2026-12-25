@@ -12,6 +12,7 @@ Quy ước chung và dạng lỗi như [api.md](api.md). Lecturer mở phòng, c
 - Hết giờ, server còn nhận câu trả lời thêm 2 giây rồi mới gửi đáp án. Từ lúc gửi đáp án thì không nhận câu trả lời nữa. Ai chưa chốt được tính là bỏ trống.
 - Trong lúc câu đang mở, không ai được biết đúng sai, kể cả màn hình của Lecturer vì màn hình đó thường được chiếu lên.
 - Đóng câu sớm: còn người chưa chốt thì họ có 3 giây, mọi người đã chốt thì có đáp án ngay. Màn hình của Lecturer tự đóng câu khi mọi người đã chốt.
+- Bài tới giờ đóng khi đang thi thì cả phòng làm nốt câu đang mở, không mở thêm câu mới được. Bài được nộp khi Lecturer kết thúc.
 - Kết thúc thì mọi bài được nộp. Hủy phòng khi chưa mở câu nào thì xóa các lượt vừa vào và trả lại joinkey. Phòng bỏ không quá 6 giờ được kết thúc cùng lúc với việc gửi email định kỳ.
 - Cách tính điểm như đấu trường thường, xem [data-model.md](data-model.md#chế-độ).
 
@@ -20,7 +21,7 @@ Quy ước chung và dạng lỗi như [api.md](api.md). Lecturer mở phòng, c
 | 409 | `no_room` | vào bài hoặc điều khiển khi chưa mở phòng |
 | 409 | `no_players` | mở câu khi chưa có ai trong phòng |
 | 409 | `live` | mở lượt thi trực tiếp bằng `POST /api/exams/{code}/attempt` |
-| 409 | `live_essay` | mở phòng cho bài có câu tự luận |
+| 409 | `essay_in_arena` | mở phòng khi gói vừa có thêm câu tự luận |
 | 409 | `exam_private` | mở phòng cho bài riêng tư |
 
 ## Người học

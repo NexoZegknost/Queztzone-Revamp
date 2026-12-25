@@ -59,3 +59,9 @@ test("turns marks into slots outside formulas", () => {
   ]);
   expect(math.children[0].value).toBe("[[1]]");
 });
+
+test("an essay counts as answered once it has text", () => {
+  const essay = { type: "essay" as const, content: {} };
+  expect(missing(essay, { essay: " \n" })).toBe("Chưa trả lời");
+  expect(missing(essay, { essay: "Mưa rơi" })).toBe("");
+});

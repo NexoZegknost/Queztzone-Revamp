@@ -11,6 +11,7 @@ type Printed = { number: number; groupId: string | null; prompt: string; points:
   | { type: "fill_blank"; content: Content<"fill_blank">; key: { blanks: Record<string, string[]> } }
   | { type: "matching"; content: Content<"matching">; key: { pairs: Record<string, string> } }
   | { type: "ordering"; content: Content<"ordering">; key: { order: string[] } }
+  | { type: "essay"; content: object; key: object }
 );
 export type PrintedPaper = Pick<
   Exam,
@@ -56,5 +57,7 @@ export function keyText(q: Printed) {
       return q.content.left.map(({ id }, i) => `${i + 1}-${letterOf(q.content.right, q.key.pairs[id])}`).join(", ");
     case "ordering":
       return q.key.order.map((id) => letterOf(q.content.items, id)).join(" - ");
+    case "essay":
+      return "Tự luận";
   }
 }

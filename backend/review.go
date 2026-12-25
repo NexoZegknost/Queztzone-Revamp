@@ -17,7 +17,8 @@ var reviewDays = [...]int{1, 3, 7, 14, 30}
 
 const maxReview = 20 // questions sent at once
 
-// reviewableTypes are the question types a learner can practise alone, with an answer that is scored at once.
+// reviewableTypes are the question types a learner can practise alone, with an answer that is scored at once,
+// so essays are left out.
 var reviewableTypes = []string{"multiple_choice", "true_false", "numeric", "fill_blank", "matching", "ordering"}
 
 const todaySQL = `(now() at time zone 'Asia/Ho_Chi_Minh')::date`

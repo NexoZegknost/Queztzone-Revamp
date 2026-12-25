@@ -66,6 +66,7 @@ export type Answer = {
   blanks?: Record<string, string>;
   pairs?: Record<string, string>;
   order?: string[];
+  essay?: string;
 };
 export type Group = { id: string; prompt: string };
 export type Option = { id: string; text: string };
@@ -76,6 +77,7 @@ type Numeric = { type: "numeric"; content: { exact?: boolean; decimals?: number 
 type FillBlank = { type: "fill_blank"; content: { blanks: string[]; caseSensitive?: boolean } };
 type Matching = { type: "matching"; content: { left: Option[]; right: Option[] } };
 type Ordering = { type: "ordering"; content: { items: Option[] } };
+type Essay = { type: "essay"; content: object };
 type Placed = {
   position: number;
   groupId: string | null;
@@ -86,7 +88,7 @@ type Placed = {
   marked: boolean;
   secondsLeft?: number; // chỉ có ở câu đang mở của đấu trường
 };
-export type Question = Placed & (MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering);
+export type Question = Placed & (MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering | Essay);
 export type QuestionType = Question["type"];
 
 export type Attempt = {
@@ -105,10 +107,11 @@ export type Opened =
   | { status: "submitted"; attempt: null }
   | { status: "opened" | "warned"; attempt: Attempt };
 
-export type Outcome = "right" | "partial" | "wrong" | "blank";
+export type Outcome = "right" | "partial" | "wrong" | "blank" | "ungraded";
 export type ResultQuestion = Placed & {
   number: number;
-  score: number;
+  score: number | null; // null: câu tự luận chờ giáo viên chấm
+  comment: string; // nhận xét của giáo viên cho câu tự luận
   outcome: Outcome;
   explanation: string;
 } & (
@@ -118,6 +121,7 @@ export type ResultQuestion = Placed & {
     | (FillBlank & { key: { blanks: Record<string, string[]> } })
     | (Matching & { key: { pairs: Record<string, string> } })
     | (Ordering & { key: { order: string[] } })
+    | (Essay & { key: object })
   );
 
 /** Câu đã chốt ở luyện tập và đấu trường. */
@@ -130,8 +134,9 @@ export type PastAttempt = {
   retry: boolean; // luyện lại các câu sai của một lượt trước
   submittedAt: string;
   durationSeconds: number;
-  score: number | null; // null: chưa công bố
+  score: number | null; // null: chưa công bố hoặc chờ chấm
   maxScore: number;
+  ungraded: number; // số câu tự luận chờ giáo viên chấm
   closesAt: string | null;
 };
 
@@ -148,6 +153,7 @@ export type Result = {
   submittedBecause: "time" | "devices" | null;
   questionCount: number;
   unanswered: number;
+  ungraded: number; // số câu tự luận chờ giáo viên chấm
   score: number | null;
   maxScore: number;
   showScore: "after_submit" | "after_close";

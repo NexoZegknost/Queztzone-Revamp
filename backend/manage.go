@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -118,6 +119,9 @@ func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examI
 	p, err := findPackage(ctx, tx, ownerID, body.PackageID)
 	if err != nil {
 		return err
+	}
+	if body.Mode == "arena" && slices.Contains(p.Types, "essay") {
+		return errEssayInArena
 	}
 	// An open test keeps its other settings editable when the bank runs short later.
 	if body.Access != "private" && p.Problem != "" && (access == "private" || packageID != body.PackageID) {
@@ -245,6 +249,7 @@ func (s *server) listOwnExams(_ http.ResponseWriter, r *http.Request) (any, erro
 		MaxAttempts  *int   `json:"maxAttempts"`
 		AttemptCount int    `json:"attemptCount"`
 		NewFeedback  int    `json:"newFeedback"`
+		Ungraded     int    `json:"ungraded"` // attempts with an essay to score
 		Hidden       bool   `json:"hidden"`
 	}
 	ctx := r.Context()
@@ -258,20 +263,22 @@ func (s *server) listOwnExams(_ http.ResponseWriter, r *http.Request) (any, erro
 	}
 	rows, _ = s.db.Query(ctx, `
 		select a.exam_id::text, count(*), coalesce(sum((
-		  select count(*) from public.feedback where attempt_id = a.id and read_at is null)), 0)
+		  select count(*) from public.feedback where attempt_id = a.id and read_at is null)), 0),
+		  count(*) filter (where a.submitted_at is not null and a.score is null)
 		from public.attempts a
 		join public.exams e on e.id = a.exam_id where e.owner_id = $1::uuid group by a.exam_id`, owner.ID)
 	var id string
-	var count, unread int
-	counts := map[string][2]int{}
-	if _, err := pgx.ForEachRow(rows, []any{&id, &count, &unread}, func() error {
-		counts[id] = [2]int{count, unread}
+	var count, unread, ungraded int
+	counts := map[string][3]int{}
+	if _, err := pgx.ForEachRow(rows, []any{&id, &count, &unread, &ungraded}, func() error {
+		counts[id] = [3]int{count, unread, ungraded}
 		return nil
 	}); err != nil {
 		return nil, err
 	}
 	for i := range exams {
-		exams[i].AttemptCount, exams[i].NewFeedback = counts[exams[i].ID][0], counts[exams[i].ID][1]
+		n := counts[exams[i].ID]
+		exams[i].AttemptCount, exams[i].NewFeedback, exams[i].Ungraded = n[0], n[1], n[2]
 	}
 	return map[string]any{"exams": exams}, nil
 }
@@ -322,7 +329,7 @@ type listedAttempt struct {
 	StartedAt       time.Time  `json:"startedAt"`
 	SubmittedAt     *time.Time `json:"submittedAt"`
 	DurationSeconds *int       `json:"durationSeconds"`
-	Score           *float64   `json:"score"`
+	Score           *float64   `json:"score"` // null: not submitted, or an essay waits to be scored
 	MaxScore        float64    `json:"maxScore"`
 	Answered        int        `json:"answered"`
 	QuestionCount   int        `json:"questionCount"`

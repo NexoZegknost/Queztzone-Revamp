@@ -141,21 +141,22 @@ func TestPrintMoreTypes(t *testing.T) {
 	bankID := a.onlyQuestions(b,
 		typedBody("fill_blank", "active", twoBlanks, blankContent, blankAnswer),
 		typedBody("matching", "active", "Nối", matchContent, matchAnswer),
-		typedBody("ordering", "active", "Xếp", orderContent, orderAnswer))
+		typedBody("ordering", "active", "Xếp", orderContent, orderAnswer),
+		typedBody("essay", "active", "Tả cây", `{}`, `{}`))
 	path := "/api/manage/exams/" + a.text(`select id::text from public.exams where code = $1`, mixedCode) + "/prints"
 	var made struct{ ID string }
 	b.call("POST", path, `{"versions":6,"shuffleOptions":true}`, 200, &made)
 	var paper printedPaper
 	b.call("GET", "/api/manage/prints/"+made.ID, "", 200, &paper)
 	for _, v := range paper.Versions {
-		for i, want := range [][]string{nil, {"r1", "r5", "r9"}, {"i3", "i5", "i7"}} {
+		for i, want := range [][]string{nil, {"r1", "r5", "r9"}, {"i3", "i5", "i7"}, nil} {
 			if got := slices.Sorted(slices.Values(v.Questions[i].Options)); !slices.Equal(got, want) {
 				t.Errorf("version %s, question %d: options %v, want %v", v.Code, i, got, want)
 			}
 		}
 	}
 	for i, q := range paper.Questions {
-		if len(q.Key) < 5 {
+		if len(q.Key) < 5 && q.Type != "essay" {
 			t.Errorf("question %d has no key: %s", i, q.Key)
 		}
 	}
@@ -167,7 +168,7 @@ func TestPrintMoreTypes(t *testing.T) {
 	numbers := b.list(bankID, "").numbers()
 	friend.call("POST", "/api/banks/"+mine+"/copy", toJSON(map[string]any{"from": bankID, "numbers": numbers}), 200, &copied)
 	list := friend.list(mine, "")
-	if copied.Copied != 3 || list.Total != 3 {
+	if copied.Copied != 4 || list.Total != 4 {
 		t.Fatalf("copied %+v, listed %d", copied, list.Total)
 	}
 	for i, number := range list.numbers() {

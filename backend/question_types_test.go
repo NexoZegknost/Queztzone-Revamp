@@ -69,10 +69,10 @@ func TestTrueFalseAndNumeric(t *testing.T) {
 		t.Errorf("result: %v of %v, %d blank", *res.Score, res.MaxScore, res.Unanswered)
 	}
 	root := res.Questions[byPrompt(`\sqrt{2}`).Position-1]
-	if root.Key.Value != "1.414" || root.Score != 0 || root.Answer.Text != "1.41" {
+	if root.Key.Value != "1.414" || *root.Score != 0 || root.Answer.Text != "1.41" {
 		t.Errorf("exact answer: %+v", root.QuestionResult)
 	}
-	if got := res.Questions[cubic.Position-1]; len(got.Key.Statements) != 4 || got.Score != 0.5 {
+	if got := res.Questions[cubic.Position-1]; len(got.Key.Statements) != 4 || *got.Score != 0.5 {
 		t.Errorf("review: %+v", got.QuestionResult)
 	}
 

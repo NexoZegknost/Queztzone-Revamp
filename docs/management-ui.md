@@ -110,6 +110,10 @@ Lượt nào từng bị mở trên thiết bị thứ hai trong lúc thiết b�
 - **Luyện tập:** lượt làm lại câu sai có ghi chú riêng.
 - Bài đang ẩn điểm thì trang nhắc Lecturer rằng người làm chưa thấy điểm và lúc nào sẽ thấy.
 
+### Chấm tự luận
+
+Các bài chờ chấm, xếp theo câu để chấm cho đều tay, có lời giải mẫu mở ra xem được. Mỗi bài có ô điểm và ô nhận xét không bắt buộc. Nút **Đã chấm** hiện các bài đã chấm để sửa điểm. Danh sách bài kiểm tra ghi số lượt đang chờ chấm.
+
 ### Mã làm bài
 
 Tạo nhiều joinkey một lượt, sao chép các mã chưa phát, xem mã nào đã dùng, ai dùng, mã nào đã gửi qua email.

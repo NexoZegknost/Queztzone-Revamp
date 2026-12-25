@@ -92,6 +92,7 @@ export function NumberField({
   step?: number | "any";
   placeholder?: string;
   required?: boolean;
+  max?: number;
 }) {
   return (
     <label className="block min-w-0 flex-[1_1_170px]">

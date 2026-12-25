@@ -152,8 +152,8 @@ func TestLiveArena(t *testing.T) {
 		t.Error("answered after the key was shown")
 	}
 	got := play(an, q.Version)
-	if got.Phase != "answer" || got.Question.Outcome != "right" || got.Question.Score < 370 || got.Question.Score > 376 ||
-		len(got.Ranking) != 3 || !got.Ranking[0].Mine || got.Ranking[0].Score != got.Question.Score || got.Ranking[1].Mine {
+	if got.Phase != "answer" || got.Question.Outcome != "right" || *got.Question.Score < 370 || *got.Question.Score > 376 ||
+		len(got.Ranking) != 3 || !got.Ranking[0].Mine || got.Ranking[0].Score != *got.Question.Score || got.Ranking[1].Mine {
 		t.Fatalf("closed question: %+v %+v", got.Question.QuestionResult, got.Ranking)
 	}
 	if got := play(chi, ""); got.Question.Outcome != "blank" || got.Ranking[2].Place != 3 || !got.Ranking[2].Mine { // slower than Bình
@@ -232,6 +232,15 @@ func TestLiveRoomLimits(t *testing.T) {
 	a, host, manage := newLive(t)
 	const path = "/api/exams/" + arenaCode
 	set := func(sql string) { a.exec(`update public.exams set `+sql+` where code = $1`, arenaCode) }
+	// An essay that came into the package after the test was saved.
+	swap := func(from, to string) {
+		a.exec(`update public.package_parts set type = $2 where type = $1`, from, to)
+		a.exec(`update public.questions set type = $2 where type = $1`, from, to)
+	}
+	swap("multiple_choice", "essay")
+	host.fail("POST", manage, "", errEssayInArena)
+	swap("essay", "multiple_choice")
+
 	set(`access = 'private'`)
 	host.fail("POST", manage, "", errPrivateExam)
 	set(`access = 'public', closes_at = now()`)
@@ -244,9 +253,18 @@ func TestLiveRoomLimits(t *testing.T) {
 	host.call("POST", manage+"/next", `{"position":0}`, 200, nil)
 	a.skip(4)
 
-	// The test closes in the middle of a question: everybody is submitted, and no question opens any more.
+	// The test closes in the middle of a question: the room finishes that question, and no other one opens.
 	set(`closes_at = now() - interval '1 minute'`)
-	b.fail("POST", path+"/live/answer", `{"position":1,"answer":{"selected":["x"]}}`, errSubmitted)
+	if (&server{db: a.db}).submitExpired(context.Background(), "true") != nil {
+		t.Error("submitExpired failed")
+	}
+	var saved struct{ Saved bool }
+	b.call("POST", path+"/live/answer", `{"position":1,"answer":{"selected":["x"]}}`, 200, &saved)
+	var state playerState
+	b.call("GET", path+"/live", "", 200, &state)
+	if !saved.Saved || state.Phase != "question" || a.text(`select count(submitted_at)::text from public.attempts`) != "0" {
+		t.Errorf("closed test: saved %v, %+v", saved, state.liveState)
+	}
 	a.skip(62)
 	host.fail("POST", manage+"/next", `{"position":1}`, errClosed)
 

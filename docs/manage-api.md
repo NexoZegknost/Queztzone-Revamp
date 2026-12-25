@@ -35,7 +35,7 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 type Part = {
   chapterId: string | null; // null: mọi chương
   level: number | null; // null: mọi mức độ
-  type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | null; // null: mọi dạng, luôn null khi bốc nhóm
+  type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | "essay" | null; // null: mọi dạng, luôn null khi bốc nhóm
   draw: "all" | "random" | "split";
   groupSize: number | null; // null: câu đơn
   drawCount: number | null; // số câu hoặc số nhóm, null khi draw là "all"
@@ -112,12 +112,13 @@ type ListedExam = ExamSummary & { // như api.md
   maxAttempts: number | null;
   attemptCount: number;
   newFeedback: number; // số góp ý chưa đọc
+  ungraded: number; // số lượt làm còn câu tự luận chờ chấm
 };
 ```
 
 `PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`.
 
-Luyện tập và đấu trường phải có `display: "paged"`, `questionsPerPage: 1`, `showScore` và `showAnswers` là `"after_submit"`, `penalizeWrong: false`. Đấu trường còn phải có `maxAttempts: 1`.
+Luyện tập và đấu trường phải có `display: "paged"`, `questionsPerPage: 1`, `showScore` và `showAnswers` là `"after_submit"`, `penalizeWrong: false`. Đấu trường còn phải có `maxAttempts: 1` và gói không có câu tự luận, nếu có thì trả `409 essay_in_arena`.
 
 Nhân đôi một bài: gửi lại kết quả của `GET /api/manage/exams/{id}` tới `POST /api/manage/exams` với tên mới và `access: "private"`. Bản sao có mã riêng, dùng chung gói câu hỏi, và không có lượt làm, mã làm bài hay lời mời nào.
 
@@ -153,7 +154,7 @@ type ListedAttempt = {
   startedAt: string;
   submittedAt: string | null;
   durationSeconds: number | null;
-  score: number | null; // Lecturer luôn thấy điểm, kể cả khi bài đang ẩn điểm
+  score: number | null; // Lecturer luôn thấy điểm, kể cả khi bài đang ẩn điểm; null khi đã nộp: chờ chấm tự luận
   maxScore: number;
   answered: number;
   questionCount: number;
@@ -165,6 +166,38 @@ type ListedAttempt = {
 ```
 
 `GET /api/manage/attempts/{id}/result` trả về bài làm của một lượt đã nộp, dạng `Result` như ở [api.md](api.md). Lecturer luôn thấy điểm và đáp án, kể cả khi người làm chưa thấy. Lượt chưa nộp thì trả `409 not_submitted`.
+
+## Chấm tự luận
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/essays?graded=&offset=` | | `{ essays: ListedEssay[], total }`, mỗi lần tối đa 100 bài |
+| `PUT /api/manage/attempts/{id}/essays/{position}` | `{ score, comment }` | `{ ungraded }`, số câu tự luận còn chờ chấm của lượt đó |
+
+`graded=true` là các bài đã chấm, không có thì là các bài chờ chấm. Bài của cùng một câu đứng liền nhau, bài nộp trước đứng trước. Chỉ có bài đã nộp và có viết: câu bỏ trống tự được 0 điểm.
+
+```ts
+type ListedEssay = {
+  id: string; // chỉ để phân biệt các dòng
+  attemptId: string;
+  position: number;
+  learnerName: string;
+  email: string | null; // null: khách
+  submittedAt: string;
+  number: number; // mã câu hỏi
+  groupPrompt: string;
+  prompt: string;
+  explanation: string; // lời giải mẫu
+  essay: string;
+  points: number; // điểm tối đa
+  score: number | null; // null: chờ chấm
+  comment: string;
+};
+```
+
+- `score` từ 0 đến `points`, sai thì trả `400 invalid_grade`. `comment` tối đa 2.000 ký tự.
+- Chấm xong câu cuối cùng thì cả lượt có điểm. Sửa điểm sau đó thì điểm của lượt được tính lại ngay.
+- Câu không phải tự luận hoặc bỏ trống thì trả `404 essay_not_found`.
 
 ## Thống kê
 

@@ -50,6 +50,7 @@ type answer struct {
 	Blanks map[string]string `json:"blanks,omitempty"` // without the ones left blank, like Pairs
 	Pairs  map[string]string `json:"pairs,omitempty"`
 	Order  []string          `json:"order,omitempty"` // may stop before the last item
+	Essay  string            `json:"essay,omitempty"`
 }
 
 func (a *answer) blank() bool {
@@ -57,7 +58,7 @@ func (a *answer) blank() bool {
 		return true
 	}
 	_, _, isNumber := parseNumber(a.Text)
-	return len(a.Selected)+len(a.Statements)+len(a.Blanks)+len(a.Pairs)+len(a.Order) == 0 && !isNumber
+	return len(a.Selected)+len(a.Statements)+len(a.Blanks)+len(a.Pairs)+len(a.Order)+len(a.Essay) == 0 && !isNumber
 }
 
 type answeredQuestion struct {
@@ -74,8 +75,16 @@ func (q answeredQuestion) share(right, parts int) float64 {
 	return q.points * float64(right) / float64(parts)
 }
 
+// ungraded reports whether a Lecturer has to score the answer. A blank essay earns nothing without one.
+func (q answeredQuestion) ungraded() bool {
+	return q.kind == "essay" && q.answer != nil && q.answer.Essay != ""
+}
+
 func (q answeredQuestion) score() (float64, error) {
 	switch {
+	case q.kind == "essay" && !q.ungraded():
+		return 0, nil
+
 	case q.kind == "multiple_choice" && len(q.key.Correct) > 0:
 		if q.answer == nil || len(q.answer.Selected) == 0 {
 			return 0, nil
