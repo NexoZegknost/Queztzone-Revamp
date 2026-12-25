@@ -10,6 +10,9 @@ let requests: { method: string; path: string; body: Record<string, unknown> }[];
 let previousClientId: string | null;
 let secondsLeft: number | null;
 let inUseElsewhere: boolean;
+let mode: string;
+/** Các câu server trả về khi mở bài. */
+let questions: object[];
 /** Đổi câu trả lời của server cho PUT và submit. */
 let reply: (path: string) => unknown;
 
@@ -26,6 +29,8 @@ beforeEach(() => {
   previousClientId = null;
   secondsLeft = 600;
   inUseElsewhere = false;
+  mode = "exam";
+  questions = [question(1), question(2)];
   reply = (path) => (path.endsWith("/submit") ? { changesSaved: true } : { revision: 0, secondsLeft });
   vi.stubGlobal("localStorage", {
     getItem: (key: string) => store.get(key) ?? null,
@@ -40,7 +45,7 @@ beforeEach(() => {
     const body = init.body ? JSON.parse(String(init.body)) : {};
     requests.push({ method: init.method!, path, body });
     let data: unknown;
-    if (init.method === "GET") data = { attempt: { submitted: false, inUseElsewhere } };
+    if (init.method === "GET") data = { mode, attempt: { submitted: false, inUseElsewhere } };
     else if (path.endsWith("/open")) {
       data = {
         status: "opened",
@@ -50,7 +55,8 @@ beforeEach(() => {
           revision: 5,
           previousClientId,
           highlights: [],
-          questions: [question(1), question(2)],
+          groups: [],
+          questions,
         },
       };
       previousClientId = body.clientId;
@@ -187,4 +193,58 @@ it("releases the attempt when the page closes", async () => {
   stop();
   await vi.advanceTimersByTimeAsync(0);
   expect(saves().at(-1)).toMatchObject({ closing: true, changes: [{ position: 1 }] });
+});
+
+const locks = () => requests.filter((r) => r.path.endsWith("/lock")).map((r) => r.body);
+
+it("locks a practice answer once and stops saving after the last question", async () => {
+  mode = "practice";
+  const { session, stop } = await begin();
+  let submitted = false;
+  const ok = reply;
+  reply = (path) =>
+    path.endsWith("/lock")
+      ? { question: { ...question(1), ...pick("a"), outcome: "wrong" }, submitted }
+      : ok(path);
+  session.setEntry(1, pick("a"));
+  void session.lockAnswer(1);
+  await session.lockAnswer(1); // bấm hai lần
+  await vi.advanceTimersByTimeAsync(0);
+  expect(locks()).toMatchObject([{ position: 1, ...pick("a") }]);
+  expect(session.getSnapshot().attempt!.questions[0]).toMatchObject({ outcome: "wrong" });
+
+  submitted = true;
+  await session.lockAnswer(2);
+  expect(session.getSnapshot()).toMatchObject({ phase: "open", finished: true });
+  const sent = requests.length;
+  await vi.advanceTimersByTimeAsync(3600_000);
+  stop();
+  expect(requests).toHaveLength(sent); // học sinh vẫn đọc được lời giải, không bị chuyển trang
+});
+
+it("opens arena questions one by one and locks the choice when the time of a question is up", async () => {
+  mode = "arena";
+  questions = [];
+  let position = 1;
+  const ok = reply;
+  reply = (path) =>
+    path.endsWith("/next")
+      ? { groups: [], question: { ...question(position), secondsLeft: 20 } }
+      : path.endsWith("/lock")
+        ? { question: { ...question(position), ...pick("a"), outcome: "right" }, submitted: false }
+        : ok(path);
+  const { session, stop } = await begin();
+  await vi.advanceTimersByTimeAsync(0);
+  session.setEntry(1, pick("a"));
+  await vi.advanceTimersByTimeAsync(19_000);
+  expect(locks()).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(locks()).toMatchObject([{ position: 1, ...pick("a") }]);
+
+  position = 2;
+  await session.next();
+  expect(session.getSnapshot().attempt!.questions.map((q) => q.position)).toEqual([1, 2]);
+  stop();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(locks()).toHaveLength(1);
 });

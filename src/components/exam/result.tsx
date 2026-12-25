@@ -1,17 +1,19 @@
 "use client";
 
-import { CheckIcon, ContrastIcon, LockIcon, MinusIcon, XIcon } from "lucide-react";
+import { LockIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 import { Content } from "@/components/content";
 import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
-import { errorCode, errorText, examPath, type Exam, type Result, type ResultQuestion } from "@/lib/api";
+import { api, errorCode, errorText, examPath, type Exam, type Result, type ResultQuestion } from "@/lib/api";
 import { dateTime, duration, points } from "@/lib/format";
 import { groupLabel } from "@/lib/layout";
-import { forgetAttempt, readStore } from "@/lib/storage";
-import { AnswerReview } from "./answer-review";
+import { forgetAttempt, readStore, rememberUnfinished } from "@/lib/storage";
+import { AnswerReview, Explanation, OutcomeLine } from "./answer-review";
+import { Leaderboard } from "./leaderboard";
 
 export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "params">) {
   const { code } = use(params);
@@ -51,20 +53,51 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
   if (!result) return <p className="text-muted-foreground">Đang tải kết quả…</p>;
   return (
     <div className="mx-auto max-w-210">
-      <Summary code={code} title={exam?.title ?? ""} result={result} />
+      <Summary code={code} exam={exam} result={result} />
+      {exam?.mode === "arena" && <Leaderboard code={code} />}
       {result.questions && <Review groups={result.groups} questions={result.questions} />}
     </div>
   );
 }
 
-/** Server đã chấm, nên chỉ đọc điểm chứ không so lại đáp án. */
-const verdict = ({ answer, score, points }: ResultQuestion) =>
-  !answer ? "blank" : score >= points ? "right" : score > 0 ? "partial" : "wrong";
+/** Luyện lại các câu chưa được trọn điểm, kể cả câu bỏ trống. */
+function Retry({ code, count }: { code: string; count: number }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function retry() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`${examPath(code)}/attempt/retry`, { method: "POST" });
+      forgetAttempt(code);
+      rememberUnfinished(code);
+      router.push(`/bai/${code}/lam-bai`);
+    } catch (error) {
+      setError(errorText(error));
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Button onClick={retry} disabled={busy}>
+        Luyện lại {count} câu chưa đúng
+      </Button>
+      {error && (
+        <p role="alert" className="basis-full font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
-function Summary({ code, title, result }: { code: string; title: string; result: Result }) {
+function Summary({ code, exam, result }: { code: string; exam?: Exam; result: Result }) {
   const { score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
   const [late] = useState(() => readStore<number>(`late:${code}`));
-  const count = (kind: string) => questions?.filter((q) => verdict(q) === kind).length;
+  const count = (kind: string) => questions?.filter((q) => q.outcome === kind).length;
+  const missed = questionCount - (count("right") ?? 0);
+  const retry = exam?.mode === "practice" && exam.state === "open" && missed > 0;
   const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score), 0);
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
   return (
@@ -86,13 +119,13 @@ function Summary({ code, title, result }: { code: string; title: string; result:
         <p>
           <b className="font-semibold">{result.learnerName}</b>
           <br />
-          {title}
+          {exam?.title}
         </p>
         <h1 className="my-1 text-[26px] font-bold text-balance">
           {{
             time: "Hết giờ, bài đã tự nộp",
             devices: "Bài đã được nộp vì mở trên hai thiết bị",
-            none: "Đã nộp bài",
+            none: exam?.mode === "practice" && !missed ? "Bạn đã làm đúng hết các câu" : "Đã nộp bài",
           }[submittedBecause ?? "none"]}
         </h1>
         <div className="space-y-1 text-muted-foreground">
@@ -119,9 +152,12 @@ function Summary({ code, title, result }: { code: string; title: string; result:
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <Link href={`/bai/${code}`} className={buttonVariants()}>
-            Làm lại đề này
-          </Link>
+          {retry && <Retry code={code} count={missed} />}
+          {exam && exam.mode !== "arena" && (
+            <Link href={`/bai/${code}`} className={buttonVariants({ variant: retry ? "secondary" : "default" })}>
+              {exam.mode === "practice" ? "Luyện lại từ đầu" : "Làm lại đề này"}
+            </Link>
+          )}
           <Link href="/" className={buttonVariants({ variant: "secondary" })}>
             Chọn đề khác
           </Link>
@@ -131,16 +167,9 @@ function Summary({ code, title, result }: { code: string; title: string; result:
   );
 }
 
-const looks = {
-  right: { icon: CheckIcon, text: "Đúng", color: "text-success" },
-  partial: { icon: ContrastIcon, text: "Đúng một phần", color: "text-partial" },
-  wrong: { icon: XIcon, text: "Sai", color: "text-destructive" },
-  blank: { icon: MinusIcon, text: "Bỏ trống", color: "text-muted-foreground" },
-};
-
 function Review({ groups, questions }: { groups: Result["groups"]; questions: ResultQuestion[] }) {
   const [onlyMissed, setOnlyMissed] = useState(false);
-  const shown = questions.filter((q) => !onlyMissed || verdict(q) !== "right");
+  const shown = questions.filter((q) => !onlyMissed || q.outcome !== "right");
   return (
     <>
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -162,23 +191,11 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
       {!shown.length && <p className="rounded-[18px] border bg-card p-5.5">Bạn trả lời đúng tất cả các câu.</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
         {shown.map((question, i) => {
-          const kind = verdict(question);
-          const { icon: Icon, text, color } = looks[kind];
           const group = groups.find((g) => g.id === question.groupId);
           const firstOfGroup = group && shown[i - 1]?.groupId !== group.id;
           return (
             <article key={question.position} className="rounded-[18px] border bg-card p-4.5 sm:p-5.5">
-              <div className={`flex items-center gap-2 font-bold ${color}`}>
-                <Icon aria-hidden className="size-5" strokeWidth={3} />
-                <h3>
-                  Câu {question.position}: {text}
-                </h3>
-                <span className="font-normal text-muted-foreground">#{question.number}</span>
-                <span className="ml-auto">
-                  {question.score > 0 && "+"}
-                  {points(question.score)} điểm
-                </span>
-              </div>
+              <OutcomeLine question={question} />
               {firstOfGroup && (
                 <div className="mt-3 border-b pb-4">
                   <p className="mb-1 font-semibold">
@@ -191,12 +208,7 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
               )}
               <Content text={question.prompt} className="mt-2 mb-3 text-lg font-semibold" />
               <AnswerReview question={question} />
-              {question.explanation && (
-                <div className="mt-4">
-                  <h4 className="mb-1 font-semibold">Giải thích</h4>
-                  <Content text={question.explanation} />
-                </div>
-              )}
+              <Explanation question={question} />
             </article>
           );
         })}

@@ -6,7 +6,7 @@ import { LoadError } from "@/components/bank/load-error";
 import { buttonVariants } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useApi } from "@/hooks/use-api";
-import { dateTime } from "@/lib/format";
+import { dateTime, modeNames } from "@/lib/format";
 import { status, type ListedExam } from "@/lib/manage";
 import { cn } from "@/lib/utils";
 import { card } from "./fields";
@@ -58,8 +58,9 @@ export function ExamsPage() {
             </div>
             <p className="text-muted-foreground">
               {[
+                modeNames[e.mode],
                 `${e.questionCount} câu`,
-                e.timeLimitMinutes ? `${e.timeLimitMinutes} phút` : "không giới hạn thời gian",
+                e.mode !== "arena" && (e.timeLimitMinutes ? `${e.timeLimitMinutes} phút` : "không giới hạn thời gian"),
                 e.maxAttempts && `tối đa ${e.maxAttempts} lần`,
                 e.needsSafekey && "có mã khóa",
                 e.needsJoinkey && "cần mã làm bài",

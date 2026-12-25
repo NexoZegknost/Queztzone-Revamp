@@ -1,11 +1,12 @@
 "use client";
 
 import { FlagIcon } from "lucide-react";
-import type { Question } from "@/lib/api";
+import { isLocked, type Question } from "@/lib/api";
 import type { Entry } from "@/lib/attempt-session";
 import { missing } from "@/lib/answer";
 import { letter, sheetRows, statementLetter } from "@/lib/layout";
 import { cn } from "@/lib/utils";
+import { outcomes } from "./answer-review";
 import { NumberField } from "./number-field";
 import { toggleStatement } from "./statements";
 
@@ -19,7 +20,7 @@ type Props = {
 const isDone = (question: Question, entry: Entry) => !missing(question, entry.answer);
 
 const describe = (question: Question, entry: Entry) =>
-  `Câu ${question.position}, ${isDone(question, entry) ? "đã làm" : "chưa làm"}${entry.marked ? ", đã đánh dấu" : ""}`;
+  `Câu ${question.position}, ${isLocked(question) ? outcomes[question.outcome].text.toLowerCase() : isDone(question, entry) ? "đã làm" : "chưa làm"}${entry.marked ? ", đã đánh dấu" : ""}`;
 
 const Flag = () => (
   <FlagIcon
@@ -28,21 +29,22 @@ const Flag = () => (
   />
 );
 
-/** Ô số để nhảy đến câu bất kỳ. */
-export function QuestionList({ questions, entries, current, onJump }: Props) {
-  const done = questions.filter((q) => isDone(q, entries[q.position])).length;
+/** Ô số để nhảy đến câu bất kỳ. Ở luyện tập, câu đã chốt có màu và dấu đúng sai. */
+export function QuestionList({ questions, entries, current, onJump, practice }: Props & { practice: boolean }) {
+  const done = questions.filter((q) => (practice ? isLocked(q) : isDone(q, entries[q.position]))).length;
   return (
     <div>
       <div className="mb-3.5 flex items-baseline justify-between gap-3">
         <h2 className="text-[17px] font-bold">Câu hỏi</h2>
         <span className="text-muted-foreground">
-          Đã làm {done}/{questions.length}
+          {practice ? "Đã chốt" : "Đã làm"} {done}/{questions.length}
         </span>
       </div>
       <div className="grid grid-cols-5 gap-2">
         {questions.map((question, i) => {
           const { position } = question;
           const entry = entries[position];
+          const outcome = isLocked(question) ? outcomes[question.outcome] : undefined;
           return (
             <button
               key={position}
@@ -51,17 +53,20 @@ export function QuestionList({ questions, entries, current, onJump }: Props) {
               aria-current={i === current}
               className={cn(
                 "relative h-11 rounded-lg border font-semibold outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=true]:ring-2 aria-[current=true]:ring-ring",
-                isDone(question, entry) && "border-transparent bg-accent text-ring",
+                outcome
+                  ? cn("flex items-center justify-center gap-0.5 border-transparent", outcome.fill, outcome.color)
+                  : isDone(question, entry) && "border-transparent bg-accent text-ring",
               )}
             >
               {position}
+              {outcome && <outcome.icon aria-hidden className="size-3.5" strokeWidth={3} />}
               {entry.marked && <Flag />}
             </button>
           );
         })}
       </div>
       <p className="mt-3.5 text-sm text-muted-foreground">
-        Ô tô màu là câu đã làm. Lá cờ là câu đã đánh dấu.
+        {practice ? "Ô có dấu là câu đã chốt." : "Ô tô màu là câu đã làm."} Lá cờ là câu đã đánh dấu.
       </p>
     </div>
   );

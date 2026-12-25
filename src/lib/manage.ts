@@ -39,6 +39,8 @@ export type Settings = Pick<
   | "penalizeWrong"
   | "penaltyRate"
   | "trueFalseScale"
+  | "mode"
+  | "questionSeconds"
 > & {
   packageId: string;
   access: "private" | "restricted" | "public";
@@ -59,6 +61,7 @@ export type ListedAttempt = {
   id: string;
   learnerName: string;
   email: string | null;
+  retry: boolean; // luyện lại các câu sai của một lượt trước
   startedAt: string;
   submittedAt: string | null;
   durationSeconds: number | null;
@@ -90,6 +93,8 @@ export const INFO_FIELDS = [
 
 export const newSettings = (packageId: string): Settings => ({
   title: "",
+  mode: "exam",
+  questionSeconds: null,
   packageId,
   description: "",
   rules: "",
@@ -121,7 +126,22 @@ export const newSettings = (packageId: string): Settings => ({
 export const guestsUncounted = (s: Settings) => !!s.maxAttempts && !s.requireJoinkey;
 
 /** Chỉnh các thiết lập phụ thuộc nhau, để tổ hợp gửi đi luôn được server nhận. */
-export function normalize(s: Settings): Settings {
+export function normalize(input: Settings): Settings {
+  const s = { ...input };
+  if (s.mode !== "exam")
+    // Từng câu một, biết đáp án ngay.
+    Object.assign(s, {
+      display: "paged",
+      questionsPerPage: 1,
+      showScore: "after_submit",
+      showAnswers: "after_submit",
+      penalizeWrong: false,
+    } satisfies Partial<Settings>);
+  if (s.mode === "arena") {
+    s.maxAttempts = 1;
+    s.timeLimitMinutes = null;
+    s.questionSeconds ??= 30;
+  } else s.questionSeconds = null;
   const next = { ...s };
   if (guestsUncounted(s)) next.allowGuests = false;
   if (!s.closesAt) {
@@ -154,6 +174,7 @@ export function findErrors(s: Settings): Partial<Record<Section, string>> {
     errors.scoring = "Điểm mỗi câu phải lớn hơn 0 và nhỏ hơn 10.000.";
   if (s.opensAt && s.closesAt && s.closesAt <= s.opensAt) errors.time = "Giờ đóng phải sau giờ mở.";
   else if (!whole(s.timeLimitMinutes)) errors.time = "Số phút phải là số nguyên lớn hơn 0.";
+  else if (!whole(s.questionSeconds)) errors.time = "Số giây mỗi câu phải là số nguyên lớn hơn 0.";
   else if (!whole(s.maxAttempts)) errors.time = "Số lần làm phải là số nguyên lớn hơn 0.";
   return errors;
 }

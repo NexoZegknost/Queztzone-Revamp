@@ -1,6 +1,7 @@
-import { CheckIcon, MinusIcon, XIcon } from "lucide-react";
+import { CheckIcon, ContrastIcon, MinusIcon, XIcon } from "lucide-react";
 import { Content } from "@/components/content";
 import type { ResultQuestion } from "@/lib/api";
+import { points } from "@/lib/format";
 import { letter, statementLetter } from "@/lib/layout";
 import { cn } from "@/lib/utils";
 
@@ -47,7 +48,7 @@ export function AnswerReview({ question }: { question: ResultQuestion }) {
   if (question.type === "numeric") {
     const text = answer?.text?.trim();
     const { exact, decimals = 0 } = question.content;
-    const wrong = question.score <= 0 && text;
+    const wrong = question.outcome === "wrong" && text;
     // Chỉ để giải thích, server đã chấm bằng số thập phân chính xác.
     const sameValue = wrong && Number(text.replace(",", ".").replace("−", "-")) === Number(question.key.value);
     return (
@@ -82,10 +83,45 @@ export function AnswerReview({ question }: { question: ResultQuestion }) {
     );
   return (
     <>
-      {answer?.selected && question.score < question.points && (
+      {answer?.selected && question.outcome !== "right" && (
         <div className={mine}>Bạn chọn {list(answer.selected)}</div>
       )}
       <div className={right}>Đáp án đúng {list(question.key.correct)}</div>
     </>
+  );
+}
+
+export const outcomes = {
+  right: { icon: CheckIcon, text: "Đúng", color: "text-success", fill: "bg-success-muted" },
+  partial: { icon: ContrastIcon, text: "Đúng một phần", color: "text-partial", fill: "bg-notice" },
+  wrong: { icon: XIcon, text: "Sai", color: "text-destructive", fill: "bg-destructive-muted" },
+  blank: { icon: MinusIcon, text: "Bỏ trống", color: "text-muted-foreground", fill: "bg-secondary" },
+};
+
+/** Dòng đầu của một câu đã chấm: đúng hay sai và được mấy điểm. */
+export function OutcomeLine({ question }: { question: ResultQuestion }) {
+  const { icon: Icon, text, color } = outcomes[question.outcome];
+  return (
+    <div className={cn("flex items-center gap-2 font-bold", color)}>
+      <Icon aria-hidden className="size-5" strokeWidth={3} />
+      <h3>
+        Câu {question.position}: {text}
+      </h3>
+      <span className="font-normal text-muted-foreground">#{question.number}</span>
+      <span className="ml-auto">
+        {question.score > 0 && "+"}
+        {points(question.score)} điểm
+      </span>
+    </div>
+  );
+}
+
+export function Explanation({ question }: { question: ResultQuestion }) {
+  if (!question.explanation) return null;
+  return (
+    <div className="mt-4">
+      <h4 className="mb-1 font-semibold">Giải thích</h4>
+      <Content text={question.explanation} />
+    </div>
   );
 }
