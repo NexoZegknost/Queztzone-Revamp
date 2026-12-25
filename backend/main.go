@@ -45,7 +45,11 @@ func main() {
 	} else {
 		log.Print("GOOGLE_CLIENT_ID is not set, sign-in is off")
 	}
-	handler, err := routes(db, appURL, newImageStore(), google)
+	ai := newAIClient()
+	if ai == nil {
+		log.Print("AI_BASE_URL, AI_API_KEY or AI_MODEL is not set, AI is off")
+	}
+	handler, err := routes(db, appURL, newImageStore(), google, ai)
 	if err != nil {
 		log.Fatal(err)
 	}
