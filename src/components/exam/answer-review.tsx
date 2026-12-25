@@ -9,8 +9,8 @@ const mine = "mb-2 rounded-lg bg-destructive-muted px-3.5 py-2.5";
 const right = "rounded-lg bg-success-muted px-3.5 py-2.5";
 const word = (value: boolean) => (value ? "Đúng" : "Sai");
 
-/** Câu trả lời của học sinh cạnh đáp án đúng. */
-export function AnswerReview({ question }: { question: ResultQuestion }) {
+/** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem. */
+export function AnswerReview({ question, who = "Bạn" }: { question: ResultQuestion; who?: string }) {
   const { answer } = question;
 
   if (question.type === "true_false")
@@ -36,7 +36,7 @@ export function AnswerReview({ question }: { question: ResultQuestion }) {
               <p className="flex flex-none items-center gap-2 text-[15px]">
                 <Icon aria-hidden className="size-4.5" strokeWidth={3} />
                 <span>
-                  {blank ? "Chưa chọn" : `Bạn chọn ${word(chosen)}`}, đáp án <b>{word(key)}</b>
+                  {blank ? "Chưa chọn" : `${who} chọn ${word(chosen)}`}, đáp án <b>{word(key)}</b>
                 </span>
               </p>
             </li>
@@ -55,7 +55,7 @@ export function AnswerReview({ question }: { question: ResultQuestion }) {
       <>
         {wrong && (
           <div className={mine}>
-            Bạn ghi <b>{text}</b>
+            {who} ghi <b>{text}</b>
             {exact && sameValue && (
               <p>
                 Giá trị đúng, nhưng đề yêu cầu ghi{" "}
@@ -84,7 +84,7 @@ export function AnswerReview({ question }: { question: ResultQuestion }) {
   return (
     <>
       {answer?.selected && question.outcome !== "right" && (
-        <div className={mine}>Bạn chọn {list(answer.selected)}</div>
+        <div className={mine}>{who} chọn {list(answer.selected)}</div>
       )}
       <div className={right}>Đáp án đúng {list(question.key.correct)}</div>
     </>

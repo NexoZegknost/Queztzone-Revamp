@@ -110,10 +110,14 @@ function Retry({ code, count }: { code: string; count: number }) {
   );
 }
 
+export function outcomeText(questions: ResultQuestion[]) {
+  const count = (kind: string) => questions.filter((q) => q.outcome === kind).length;
+  return `Đúng ${count("right")}${count("partial") ? `, đúng một phần ${count("partial")}` : ""}, sai ${count("wrong")}, bỏ trống ${count("blank")} trên ${questions.length} câu.`;
+}
+
 function Summary({ result, late, canRetry }: { result: Result; late?: number | null; canRetry?: boolean }) {
   const { code, title, mode, score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
-  const count = (kind: string) => questions?.filter((q) => q.outcome === kind).length;
-  const missed = questionCount - (count("right") ?? 0);
+  const missed = questionCount - (questions?.filter((q) => q.outcome === "right").length ?? 0);
   const retry = canRetry && mode === "practice" && missed > 0;
   const lost = questions?.reduce((sum, q) => sum - Math.min(0, q.score), 0);
   const afterClose = result.closesAt ? `sau ${dateTime(result.closesAt)}, khi đề đóng` : "sau khi đề đóng";
@@ -152,7 +156,7 @@ function Summary({ result, late, canRetry }: { result: Result; late?: number | n
           )}
           <p>
             {questions
-              ? `Đúng ${count("right")}${count("partial") ? `, đúng một phần ${count("partial")}` : ""}, sai ${count("wrong")}, bỏ trống ${count("blank")} trên ${questionCount} câu.`
+              ? outcomeText(questions)
               : `Bỏ trống ${unanswered} trên ${questionCount} câu.`}{" "}
             Thời gian làm: {duration(result.durationSeconds)}.
           </p>
@@ -185,7 +189,7 @@ function Summary({ result, late, canRetry }: { result: Result; late?: number | n
   );
 }
 
-function Review({ groups, questions }: { groups: Result["groups"]; questions: ResultQuestion[] }) {
+export function Review({ groups, questions, who = "Bạn" }: { groups: Result["groups"]; questions: ResultQuestion[]; who?: string }) {
   const [onlyMissed, setOnlyMissed] = useState(false);
   const shown = questions.filter((q) => !onlyMissed || q.outcome !== "right");
   return (
@@ -206,7 +210,7 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
           ))}
         </div>
       </div>
-      {!shown.length && <p className="rounded-[18px] border bg-card p-5.5">Bạn trả lời đúng tất cả các câu.</p>}
+      {!shown.length && <p className="rounded-[18px] border bg-card p-5.5">{who} trả lời đúng tất cả các câu.</p>}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
         {shown.map((question, i) => {
           const group = groups.find((g) => g.id === question.groupId);
@@ -225,7 +229,7 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
                 </div>
               )}
               <Content text={question.prompt} className="mt-2 mb-3 text-lg font-semibold" />
-              <AnswerReview question={question} />
+              <AnswerReview question={question} who={who} />
               <Explanation question={question} />
             </article>
           );
