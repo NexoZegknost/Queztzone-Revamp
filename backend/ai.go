@@ -131,6 +131,9 @@ lời giải ngắn gọn`, similarCount)
 
 // describe writes the question for the model, without the ids of the options.
 func describe(q questionInput) (string, error) {
+	if q.Type != "multiple_choice" {
+		return "", errInvalidRequest
+	}
 	var content multipleChoiceContent
 	var key multipleChoiceKey
 	if err := errors.Join(json.Unmarshal(q.Content, &content), json.Unmarshal(q.Answer, &key)); err != nil {

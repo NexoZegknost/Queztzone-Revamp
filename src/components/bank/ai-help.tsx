@@ -49,9 +49,11 @@ function Ask<T>({
       </Button>
       {missing.length > 0 && <p className="mt-1.5 text-muted-foreground">Chưa dùng được AI: {missing.join(", ")}.</p>}
       {hasImage && <p className="mt-1.5 text-muted-foreground">AI không xem được ảnh trong câu này.</p>}
-      <p role="alert" className="mt-1.5 font-medium text-destructive empty:hidden">
-        {error}
-      </p>
+      {error && (
+        <p role="alert" className="mt-1.5 font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -172,9 +174,11 @@ function SimilarQuestion({ bankId, question, like }: { bankId: string; question:
           Thêm vào ngân hàng
         </Button>
       )}
-      <p role="alert" className="font-medium text-destructive empty:hidden">
-        {error}
-      </p>
+      {error && (
+        <p role="alert" className="font-medium text-destructive">
+          {error}
+        </p>
+      )}
     </li>
   );
 }

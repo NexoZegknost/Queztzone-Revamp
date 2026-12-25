@@ -53,7 +53,7 @@ export function Editor({
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState(false);
 
-  const ai = useApi<{ enabled: boolean }>("/ai").data?.enabled;
+  const ai = useApi<{ enabled: boolean }>("/ai").data?.enabled && initial.type === "multiple_choice";
 
   const number = saved?.number;
   const missing = missingParts(value);
