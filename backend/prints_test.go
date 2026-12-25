@@ -126,9 +126,54 @@ func TestCopyExam(t *testing.T) {
 	settings.Points = []examPoints{{b.list(sampleBank, "").numbers()[0], 2.5}}
 	var first, second struct{ ID string }
 	b.call("POST", "/api/manage/exams", toJSON(settings), 200, &first)
+	a.exec(`update public.exams set hidden_reason = 'x', access = 'private' where id = $1::uuid`, first.ID)
 	b.call("POST", "/api/manage/exams", b.call("GET", "/api/manage/exams/"+first.ID, "", 200, nil), 200, &second)
 	x, y := b.exam(first.ID), b.exam(second.ID)
 	if first.ID == second.ID || x.Code == y.Code || toJSON(x.examSettings) != toJSON(y.examSettings) || !slices.Equal(x.Points, y.Points) || len(y.Points) != 1 {
 		t.Errorf("copy: %+v\nof %+v", y, x)
+	}
+}
+
+func TestPrintMoreTypes(t *testing.T) {
+	a := newApp(t)
+	b, friend := a.browser(), a.browser()
+	b.signIn("lecturer")
+	bankID := a.onlyQuestions(b,
+		typedBody("fill_blank", "active", twoBlanks, blankContent, blankAnswer),
+		typedBody("matching", "active", "Nối", matchContent, matchAnswer),
+		typedBody("ordering", "active", "Xếp", orderContent, orderAnswer))
+	path := "/api/manage/exams/" + a.text(`select id::text from public.exams where code = $1`, mixedCode) + "/prints"
+	var made struct{ ID string }
+	b.call("POST", path, `{"versions":6,"shuffleOptions":true}`, 200, &made)
+	var paper printedPaper
+	b.call("GET", "/api/manage/prints/"+made.ID, "", 200, &paper)
+	for _, v := range paper.Versions {
+		for i, want := range [][]string{nil, {"r1", "r5", "r9"}, {"i3", "i5", "i7"}} {
+			if got := slices.Sorted(slices.Values(v.Questions[i].Options)); !slices.Equal(got, want) {
+				t.Errorf("version %s, question %d: options %v, want %v", v.Code, i, got, want)
+			}
+		}
+	}
+	for i, q := range paper.Questions {
+		if len(q.Key) < 5 {
+			t.Errorf("question %d has no key: %s", i, q.Key)
+		}
+	}
+
+	// These types can also be copied out of a shared bank.
+	a.exec(`insert into public.bank_shares (bank_id, user_id) values ($1::uuid, $2::uuid)`, bankID, friend.signIn("lecturer"))
+	mine := friend.newBank("Bản chép")
+	var copied copiedQuestions
+	numbers := b.list(bankID, "").numbers()
+	friend.call("POST", "/api/banks/"+mine+"/copy", toJSON(map[string]any{"from": bankID, "numbers": numbers}), 200, &copied)
+	list := friend.list(mine, "")
+	if copied.Copied != 3 || list.Total != 3 {
+		t.Fatalf("copied %+v, listed %d", copied, list.Total)
+	}
+	for i, number := range list.numbers() {
+		x, y := b.question(numbers[i]), friend.question(number)
+		if x.Type != y.Type || string(x.Content) != string(y.Content) || string(x.Answer) != string(y.Answer) {
+			t.Errorf("copy: %+v\nof %+v", y, x)
+		}
 	}
 }

@@ -6,7 +6,7 @@ import { useState } from "react";
 export function AudioPlayer({ src, name }: { src: string; name: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <span className="my-2 block font-sans text-base font-normal">
+    <span className="audio my-2 block font-sans text-base font-normal">
       {name && <span className="mb-1 block font-semibold">{name}</span>}
       <audio
         controls

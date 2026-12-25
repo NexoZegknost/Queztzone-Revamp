@@ -150,6 +150,14 @@ func TestShareBank(t *testing.T) {
 		t.Errorf("archived questions of the owner: %+v", got)
 	}
 
+	// Losing the role ends the access at once.
+	a.exec(`update public.users set role = 'learner' where id = $1::uuid`, friendID)
+	for _, url := range []string{"/api/banks", path + "/questions", fmt.Sprintf("/api/questions/%d", numbers[1])} {
+		friend.fail("GET", url, "", errLecturerOnly)
+	}
+	friend.fail("POST", "/api/banks/"+mine+"/copy", copyBody(numbers[1]), errLecturerOnly)
+	a.exec(`update public.users set role = 'lecturer' where id = $1::uuid`, friendID)
+
 	// Both sides can end it. The copies stay.
 	stranger.fail("DELETE", path+"/shares/"+friendID, "", errBankNotFound)
 	owner.call("DELETE", path+"/shares/"+friendID, "", 200, nil)

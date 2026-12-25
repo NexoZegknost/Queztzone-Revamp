@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Content } from "@/components/content";
 import { Choices } from "@/components/exam/choices";
+import { Matching } from "@/components/exam/matching";
 import { Statements } from "@/components/exam/statements";
 import { card, textLink } from "@/components/manage/fields";
 import { showNumber } from "@/lib/answer";
@@ -38,16 +39,45 @@ export function SharedQuestion({ value }: { value: SavedQuestion }) {
       <article className={`${card} space-y-4.5`}>
         {value.group && <Content text={value.group.prompt} className="border-b pb-4.5" />}
         <div id="de">
-          <Content text={value.prompt} className="text-xl font-semibold" />
+          <Content
+            text={value.prompt}
+            blank={
+              value.type === "fill_blank"
+                ? (id) => (
+                    <b className="rounded-md bg-success-muted px-2">
+                      ({id}) {value.answer.blanks[id]?.join(" hoặc ") || "chưa có"}
+                    </b>
+                  )
+                : undefined
+            }
+            className="text-xl font-semibold"
+          />
         </div>
-        <p className="text-muted-foreground">Đáp án đúng:</p>
+        <p className="text-muted-foreground">
+          {value.type === "fill_blank"
+            ? `Đáp án đúng nằm trong các chỗ trống${value.content.caseSensitive ? ", có phân biệt chữ hoa và chữ thường" : ""}.`
+            : value.type === "ordering"
+              ? "Thứ tự đúng:"
+              : "Đáp án đúng:"}
+        </p>
         {value.type === "multiple_choice" ? (
           <Choices content={value.content} selected={value.answer.correct} {...shown} />
         ) : value.type === "true_false" ? (
           <Statements statements={value.content.statements} chosen={value.answer.statements} {...shown} />
-        ) : (
+        ) : value.type === "matching" ? (
+          <Matching content={value.content} pairs={value.answer.pairs} {...shown} />
+        ) : value.type === "ordering" ? (
+          <ol className="space-y-2">
+            {value.answer.order.map((id, i) => (
+              <li key={id} className="flex gap-2">
+                <b>{i + 1}.</b>
+                <Content text={value.content.items.find((item) => item.id === id)?.text ?? ""} className="min-w-0 flex-1" />
+              </li>
+            ))}
+          </ol>
+        ) : value.type === "numeric" ? (
           <p className="text-lg font-bold">{showNumber(value.answer.value) || "Chưa có"}</p>
-        )}
+        ) : null}
         {value.explanation.trim() && (
           <div className="rounded-[14px] bg-accent p-4">
             <h2 className="mb-1 font-semibold">Giải thích</h2>

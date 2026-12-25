@@ -127,6 +127,7 @@ const Sheets = memo(function Sheets({
                 onEntry={ignore}
                 disabled
                 paper
+                written
                 markable={false}
               />
             </div>

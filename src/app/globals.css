@@ -258,6 +258,23 @@
 .sheet button:not([aria-pressed]) {
   display: none;
 }
+/* File nghe do giáo viên phát, trên giấy chỉ ghi là có. */
+.sheet .audio :is(audio, [role="alert"]) {
+  display: none;
+}
+.sheet .audio {
+  font-family: inherit;
+}
+.sheet .audio > span {
+  display: inline;
+}
+.sheet .audio::before {
+  content: "Nghe file âm thanh. ";
+  font-style: italic;
+}
+.sheet input {
+  min-width: 35mm;
+}
 @page {
   size: A4;
   margin: 15mm;
