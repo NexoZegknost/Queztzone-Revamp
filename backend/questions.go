@@ -738,6 +738,11 @@ func (s *server) updateQuestion(_ http.ResponseWriter, r *http.Request) (any, er
 			}
 			return insertKey(ctx, tx, id, q)
 		}
+		if used { // running attempts need a full answer key to be scored
+			if err := q.complete(); err != nil {
+				return err
+			}
+		}
 
 		_, err = tx.Exec(ctx, `
 			update public.questions set chapter_id = $2::uuid, level = $3::int, type = $4, prompt = $5,

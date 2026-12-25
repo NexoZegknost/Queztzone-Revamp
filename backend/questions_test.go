@@ -283,6 +283,25 @@ func TestUsedQuestion(t *testing.T) {
 	}
 }
 
+func TestUsedQuestionKeepsAnswer(t *testing.T) {
+	a := newApp(t)
+	b, learner := a.lecturerOfSample(), a.browser()
+	a.exec(`update public.package_parts set draw = 'all', draw_count = null, group_size = null where position = 1`)
+	a.exec(`delete from public.package_parts where position = 2`)
+	learner.start(sampleCode, `{"name":"An"}`)
+	learner.open(sampleCode, client1, device1)
+
+	number := b.list(sampleBank, "q="+"nguyên+tố").Questions[0].Number
+	b.fail("PUT", fmt.Sprintf("/api/questions/%d", number), questionBodyWithoutAnswer(b.question(number)), errIncomplete)
+	learner.call("POST", "/api/exams/"+sampleCode+"/attempt/submit", saveBody(client1, 1), 200, nil)
+}
+
+func questionBodyWithoutAnswer(q editedQuestion) string {
+	q.Status, q.Answer = "draft", json.RawMessage(`{"correct":[]}`)
+	body, _ := json.Marshal(q)
+	return string(body)
+}
+
 func TestQuestionAccess(t *testing.T) {
 	a := newApp(t)
 	owner := a.lecturerOfSample()
@@ -336,7 +355,7 @@ func jpegOf(width, height int) string {
 func TestUploadImage(t *testing.T) {
 	a := newApp(t)
 	b := a.browser()
-	b.signIn("lecturer")
+	id := b.signIn("lecturer")
 	b.fail("POST", "/api/images", "<svg></svg>", errInvalidImage)
 	b.fail("POST", "/api/images", jpegOf(1601, 1), errInvalidImage)
 	b.fail("POST", "/api/images", jpegOf(10, 10)+strings.Repeat("x", maxImageBytes), errInvalidImage)
@@ -346,6 +365,9 @@ func TestUploadImage(t *testing.T) {
 	if got := b.call("GET", uploaded.Path, "", 200, nil); got != picture {
 		t.Error("the stored image is different")
 	}
+	a.exec(`insert into public.images (owner_id, byte_size) select $1::uuid, 2 << 20 from generate_series(1, 99)`, id)
+	a.exec(`insert into public.images (owner_id, byte_size) values ($1::uuid, $2::int)`, id, 2<<20-2*len(picture)+1)
+	b.fail("POST", "/api/images", picture, errTooManyImages)
 }
 
 func TestSupabaseStorage(t *testing.T) {
