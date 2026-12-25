@@ -120,7 +120,7 @@ func TestPackages(t *testing.T) {
 	}
 	var questions struct{ Questions []pricedQuestion }
 	b.call("GET", "/api/packages/"+saved.ID+"/questions", "", 200, &questions)
-	if len(questions.Questions) != 3 || questions.Questions[0].Points != 0.5 || questions.Questions[0].Prompt == "" {
+	if len(questions.Questions) != 5 || questions.Questions[0].Points != 0.5 || questions.Questions[0].Prompt == "" {
 		t.Errorf("questions: %+v", questions)
 	}
 
