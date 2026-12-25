@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { use, useEffect, useEffectEvent, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Content } from "@/components/content";
 import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -66,6 +66,15 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
     }
   }, [step]);
 
+  // Chờ giáo viên mở phòng thì trang tự hỏi lại.
+  const waiting = exam.live && !exam.roomOpen && exam.state === "open" && !exam.attempt;
+  const check = useEffectEvent(reload);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(check, 5000);
+    return () => clearInterval(timer);
+  }, [waiting]);
+
   const attempt = exam.attempt;
   const running = attempt && !attempt.submitted ? attempt : null;
   const signedIn = exam.attemptsUsed !== null;
@@ -99,12 +108,12 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
       setEntry({ name: "", safekey: "", joinkey: "" });
       setStep("info");
       setFresh(false);
-      router.push(`/bai/${exam.code}/lam-bai`);
+      router.push(`/bai/${exam.code}/${exam.live ? "truc-tiep" : "lam-bai"}`);
     } catch (error) {
       const field = errorField[errorCode(error)];
       setErrors({ [field ?? "form"]: errorText(error) });
       if (field) setStep("info");
-      if (["not_open", "closed", "sign_in_required", "attempts_used", "invalid_name"].includes(errorCode(error))) reload();
+      if (["not_open", "closed", "sign_in_required", "attempts_used", "invalid_name", "no_room"].includes(errorCode(error))) reload();
     }
     setBusy(false);
   }
@@ -147,7 +156,13 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
         <Rules exam={exam} />
         <ShortTime exam={exam} />
         <p className="mt-4">
-          <b className="font-semibold">Đồng hồ chưa chạy.</b> Thời gian bắt đầu tính khi bạn bấm “Bắt đầu làm bài”.
+          {exam.live ? (
+            "Vào phòng rồi chờ giáo viên bắt đầu. Câu hỏi hiện ra cùng lúc trên máy của mọi người."
+          ) : (
+            <>
+              <b className="font-semibold">Đồng hồ chưa chạy.</b> Thời gian bắt đầu tính khi bạn bấm “Bắt đầu làm bài”.
+            </>
+          )}
         </p>
         <p role="alert" className="mt-2 font-medium text-destructive">
           {errors.form}
@@ -157,7 +172,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
             Quay lại
           </Button>
           <Button onClick={start} disabled={busy} className="flex-1">
-            {busy ? "Đang mở bài…" : "Bắt đầu làm bài"}
+            {busy ? "Đang mở bài…" : exam.live ? "Vào phòng" : "Bắt đầu làm bài"}
           </Button>
         </div>
       </div>
@@ -280,6 +295,8 @@ function blocked(exam: Exam, signInUrl: string): ReactNode {
         Xem bài đã làm
       </Link>,
     );
+  if (exam.live && !exam.roomOpen)
+    return card("Chờ giáo viên mở phòng", "Cả lớp thi bài này cùng một lúc. Giữ trang này mở, ô vào phòng sẽ tự hiện ra.");
   return null;
 }
 

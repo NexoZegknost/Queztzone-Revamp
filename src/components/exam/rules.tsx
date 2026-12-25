@@ -30,7 +30,15 @@ export function examRules(exam: Exam) {
         ` Câu bỏ trống${mixed ? " và các dạng câu khác" : ""} không bị trừ. Tổng điểm có thể âm.`,
     );
   } else rules.push("Câu sai không bị trừ điểm.");
-  if (exam.mode === "arena")
+  if (exam.live)
+    rules.push(
+      `Cả lớp cùng thi một câu vào một lúc, mỗi câu ${exam.questionSeconds} giây. Hết giờ thì câu trả lời đang chọn được chốt.`,
+      "Trả lời càng nhanh càng nhiều điểm: đúng ngay được trọn điểm của câu, đúng ở giây cuối được một nửa.",
+      "Đáp án và bảng xếp hạng hiện ra sau mỗi câu. Câu đã chốt không đổi được, và mỗi người chỉ thi một lần.",
+      "Vào phòng muộn thì các câu đã qua không có điểm.",
+      "Họ tên và điểm của bạn hiện trên bảng xếp hạng cho cả phòng.",
+    );
+  else if (exam.mode === "arena")
     rules.push(
       `Mỗi câu có ${exam.questionSeconds} giây. Hết giờ thì câu trả lời đang chọn được chốt, và đồng hồ vẫn chạy khi bạn rời trang.`,
       "Trả lời càng nhanh càng nhiều điểm: đúng ngay được trọn điểm của câu, đúng ở giây cuối được một nửa.",
@@ -48,7 +56,7 @@ export function examRules(exam: Exam) {
     );
   if (exam.closesAt)
     rules.push(`Đề đóng lúc ${dateTime(exam.closesAt)}. Bài đang làm lúc đó sẽ tự nộp.`);
-  rules.push("Chỉ làm trên một thiết bị. Mở bài ở thiết bị thứ hai thì được nhắc một lần, lần sau bài bị nộp ngay.");
+  if (!exam.live) rules.push("Chỉ làm trên một thiết bị. Mở bài ở thiết bị thứ hai thì được nhắc một lần, lần sau bài bị nộp ngay.");
   if (exam.mode === "exam")
     rules.push(
       "Bạn đổi được câu trả lời cho đến khi nộp bài.",

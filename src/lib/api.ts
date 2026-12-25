@@ -43,6 +43,8 @@ export type Exam = ExamSummary & {
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
   attemptsUsed: number | null; // null với khách
+  live: boolean; // đấu trường cả lớp thi cùng lúc
+  roomOpen: boolean; // giáo viên đang mở phòng
   attempt: null | {
     guest: boolean; // lượt của khách, kể cả khi sau đó đã đăng nhập
     submitted: boolean;

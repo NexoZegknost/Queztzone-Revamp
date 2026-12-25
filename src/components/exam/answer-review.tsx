@@ -9,7 +9,7 @@ const mine = "mb-2 rounded-lg bg-destructive-muted px-3.5 py-2.5";
 const right = "rounded-lg bg-success-muted px-3.5 py-2.5";
 const word = (value: boolean) => (value ? "Đúng" : "Sai");
 
-/** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem. */
+/** Câu trả lời của học sinh cạnh đáp án đúng. who là người làm bài, theo cách gọi với người đang xem; rỗng thì chỉ hiện đáp án. */
 export function AnswerReview({ question, who = "Bạn" }: { question: ResultQuestion; who?: string }) {
   const { answer } = question;
 
@@ -34,9 +34,10 @@ export function AnswerReview({ question, who = "Bạn" }: { question: ResultQues
                 <Content text={text} className="min-w-0 flex-1" />
               </div>
               <p className="flex flex-none items-center gap-2 text-[15px]">
-                <Icon aria-hidden className="size-4.5" strokeWidth={3} />
+                {who && <Icon aria-hidden className="size-4.5" strokeWidth={3} />}
                 <span>
-                  {blank ? "Chưa chọn" : `${who} chọn ${word(chosen)}`}, đáp án <b>{word(key)}</b>
+                  {who && (blank ? "Chưa chọn, " : `${who} chọn ${word(chosen)}, `)}
+                  {who ? "đáp án" : "Đáp án"} <b>{word(key)}</b>
                 </span>
               </p>
             </li>

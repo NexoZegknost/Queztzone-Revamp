@@ -59,6 +59,11 @@ function AttemptPage({ code }: { code: string }) {
     if (phase === "submitted" && session.getSnapshot().phase === phase) router.replace(`/bai/${code}/ket-qua`);
   }, [phase, session, router, code]);
 
+  const liveAttempt = exam?.live && !!exam.attempt && !exam.attempt.submitted;
+  useEffect(() => {
+    if (liveAttempt) router.replace(`/bai/${code}/truc-tiep`);
+  }, [liveAttempt, router, code]);
+
   // Theme Noel: xe tuần lộc chạy qua khi mở bài và trong lúc chờ. Đứng đầu cả hai nhánh để không chạy lại từ đầu.
   const waiting = phase === "loading" || phase === "submitted" || state.submitting;
   const sleigh = <div aria-hidden className="flyby" data-waiting={waiting} />;
@@ -114,7 +119,7 @@ function AttemptPage({ code }: { code: string }) {
           >
             <p>Nếu bạn đang làm dở trên máy khác, nhập mã làm tiếp ở trang chủ. Nếu bạn làm bằng tài khoản, đăng nhập lại rồi mở trang của bài.</p>
           </Notice>
-        ) : phase === "error" ? (
+        ) : phase === "error" && !liveAttempt ? (
           <Notice
             title="Chưa mở được bài"
             actions={

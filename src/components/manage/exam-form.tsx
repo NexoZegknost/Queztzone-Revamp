@@ -191,6 +191,21 @@ export function ExamForm({
               })
             }
           />
+          {s.mode === "arena" && (
+            <Cards
+              legend="Cách thi"
+              name="live"
+              value={s.live ? "live" : "solo"}
+              options={[
+                { value: "solo", label: "Mỗi người tự thi", hint: "Vào thi lúc nào cũng được khi bài đang mở" },
+                { value: "live", label: "Cả lớp thi cùng lúc", hint: "Bạn mở phòng và chuyển câu, mọi người thấy câu hỏi cùng lúc" },
+              ].map((o) => ({
+                ...o,
+                off: saved?.attemptCount && saved.live !== (o.value === "live") ? "Bài đã có người làm nên không đổi được" : undefined,
+              }))}
+              onChange={(value) => change({ live: value === "live" })}
+            />
+          )}
           {saved && saved.mode !== s.mode && (
             <p className="text-muted-foreground">Lưu xong, bài nhận mã mới. Mã {saved.code}, liên kết và mã QR cũ sẽ hết dùng được.</p>
           )}
@@ -777,6 +792,7 @@ function Preview({ settings, pack, owner, split }: { settings: Settings; pack?: 
     needsJoinkey: settings.requireJoinkey,
     state: "open",
     attemptsUsed: null,
+    roomOpen: false,
     attempt: null,
   };
   return (
