@@ -53,7 +53,7 @@ function List({ id, graded }: { id: string; graded: boolean }) {
       <p className="mb-4 text-muted-foreground">
         {graded
           ? `${total} bài đã chấm. Sửa điểm thì điểm của lượt làm được tính lại ngay, nhưng không gửi lại email điểm.`
-          : `${total} bài chờ chấm. Lượt làm chỉ có điểm khi mọi câu tự luận của nó đã được chấm. Câu bỏ trống tự tính 0 điểm.`}
+          : "Lượt làm chỉ có điểm khi mọi câu tự luận của nó đã được chấm. Câu bỏ trống tự tính 0 điểm."}
       </p>
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
         {items.map((essay, i) => (

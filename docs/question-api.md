@@ -39,7 +39,7 @@ type Bank = { id: string; title: string; questionCount: number; chapters: Chapte
 | `q` | mã (`123`, `#123`) hoặc một đoạn trong đề bài, phần dùng chung |
 | `chapter` | `id` của chương, `none` là chưa xếp chương |
 | `level` | `1` đến `5`, `none` là chưa có mức độ |
-| `type` | `multiple_choice`, `true_false`, `numeric`, `fill_blank`, `matching`, `ordering` |
+| `type` | `multiple_choice`, `true_false`, `numeric`, `fill_blank`, `matching`, `ordering`, `essay` |
 | `status` | `draft`, `active`, `archived`; bỏ trống là mọi câu chưa lưu trữ |
 | `offset` | bỏ qua bao nhiêu câu, mỗi lần trả tối đa 100 câu |
 
@@ -48,7 +48,7 @@ type Status = "draft" | "active" | "archived";
 type Response = {
   questions: {
     number: number;
-    type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering";
+    type: "multiple_choice" | "true_false" | "numeric" | "fill_blank" | "matching" | "ordering" | "essay";
     prompt: string;
     status: Status;
     level: number | null;
@@ -120,6 +120,7 @@ type Question = {
       content: { items: Option[] };
       answer: { order: string[] }; // id các mục theo thứ tự đúng
     }
+  | { type: "essay"; content: {}; answer: {} } // lời giải mẫu nằm ở explanation
 );
 type Option = { id: string; text: string }; // server xếp lại right và items theo id, để thứ tự không lộ đáp án
 type SavedQuestion = Question & {

@@ -34,6 +34,7 @@ Khi tạo hoặc sửa bài kiểm tra, cạnh phần công bố điểm có cô
 | ẩn cho tới khi hết hạn | sau khi bài đóng và không còn ai đang làm, kể cả người được cộng giờ |
 
 - Việc bài đã kết thúc hay chưa do hàm `exam_finished` ở PR 1 trả lời ngay lúc gửi, nên Lecturer dời hạn thì email cũng dời theo.
+- Bài có câu tự luận được báo điểm sau khi Lecturer chấm xong. Sửa điểm về sau không gửi email nữa.
 - Lượt luyện lại câu sai không gửi email và không tính vào tổng kết.
 - Nhiều lượt chưa báo của một Learner ở cùng một bài được gộp vào một email. Nhờ vậy, bài cho làm nhiều lần không gửi hàng loạt email lúc hết hạn.
 - Learner đã tắt email trong tài khoản thì không nhận, dù bài có bật.

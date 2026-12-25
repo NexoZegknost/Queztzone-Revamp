@@ -27,7 +27,7 @@ export function EssayField({
         value={text}
         disabled={disabled}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(paper && "rounded-none bg-transparent font-paper")}
+        className={cn("min-h-40", paper && "rounded-none bg-transparent font-paper")}
       />
       <p className="mt-1.5 text-sm text-muted-foreground">
         {words} chữ.{" "}
