@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import Form from "next/form";
 import Link from "next/link";
 import { Suspense } from "react";
+import { AccountMenu } from "@/components/account-menu";
 import { MobileNav, SiteNav } from "@/components/site-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
               strokeLinejoin="round"
             />
           </svg>
-          Queztzone
+          <span className="max-[430px]:sr-only">Queztzone</span>
         </Link>
         <Form action="/" role="search" className="relative order-last mx-auto basis-full sm:order-none sm:max-w-150 sm:flex-1">
           <SearchIcon
@@ -43,8 +44,11 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
             className="h-11 pl-11"
           />
         </Form>
-        <div className="ml-auto sm:ml-0">
+        <div className="ml-auto flex items-center gap-2 sm:ml-0">
           <ThemeToggle />
+          <Suspense>
+            <AccountMenu />
+          </Suspense>
         </div>
       </header>
       <div className="flex items-start">

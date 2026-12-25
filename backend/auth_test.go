@@ -255,7 +255,7 @@ func TestAccountAttempt(t *testing.T) {
 		AttemptsUsed *int
 		Attempt      *attemptSummary
 	}
-	if b.call("GET", path, "", 200, &info); *info.AttemptsUsed != 1 || info.Attempt.LearnerName != "Bình" {
+	if b.call("GET", path, "", 200, &info); *info.AttemptsUsed != 1 || info.Attempt.Guest || info.Attempt.LearnerName != "Bình" {
 		t.Errorf("info: %d, %+v", *info.AttemptsUsed, info.Attempt)
 	}
 
@@ -295,6 +295,10 @@ func TestGuestSignsInMidway(t *testing.T) {
 	b := a.browser()
 	b.start(sampleCode, `{"name":"Khách"}`)
 	b.signIn("learner")
+	var info examInfo
+	if b.call("GET", path, "", 200, &info); !info.Attempt.Guest {
+		t.Errorf("not shown as a guest attempt: %+v", info.Attempt)
+	}
 	if paper := b.open(sampleCode, client1, device1); paper.Attempt.LearnerName != "Khách" {
 		t.Errorf("the guest attempt is lost: %+v", paper)
 	}

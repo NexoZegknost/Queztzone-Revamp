@@ -12,6 +12,8 @@ export type ExamSummary = {
   needsJoinkey: boolean;
 };
 
+export type Me = { name: string; email: string; role: "learner" | "lecturer" };
+
 export type Exam = ExamSummary & {
   state: "not_open" | "open" | "closed";
   description: string;
@@ -26,7 +28,9 @@ export type Exam = ExamSummary & {
   hasMultipleAnswers: boolean;
   showScore: "after_submit" | "after_close";
   showAnswers: "after_submit" | "after_close" | "never";
+  attemptsUsed: number | null; // null với khách
   attempt: null | {
+    guest: boolean; // lượt của khách, kể cả khi sau đó đã đăng nhập
     submitted: boolean;
     learnerName: string;
     answered: number;
@@ -105,6 +109,14 @@ export const errorCode = (error: unknown) =>
 
 export const errorText = (error: unknown) =>
   error instanceof ApiError ? error.message : "Có lỗi xảy ra. Thử lại sau ít phút.";
+
+/** Về trang chủ bằng cách tải lại cả trang, để không còn dữ liệu của tài khoản cũ. */
+export async function signOut() {
+  const response = await fetch("/auth/logout", { method: "POST" });
+  if (!response.ok) throw new ApiError("internal", "Chưa đăng xuất được.");
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- cần tải lại cả trang
+  location.assign("/");
+}
 
 /** Chỉ gọi từ trình duyệt, vì cookie của lượt làm gắn với đường dẫn này. */
 export async function api<T>(

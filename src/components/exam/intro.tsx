@@ -8,9 +8,10 @@ import { Notice } from "@/components/notice";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApi } from "@/hooks/use-api";
-import { api, errorCode, errorText, type Exam, examPath } from "@/lib/api";
+import { api, errorCode, errorText, type Exam, examPath, type Me } from "@/lib/api";
 import { dateTime, duration } from "@/lib/format";
 import { forgetAttempt, rememberUnfinished } from "@/lib/storage";
+import { googleUrl } from "@/lib/sign-in";
 import { Rules } from "./rules";
 
 type Fields = "name" | "safekey" | "joinkey";
@@ -67,11 +68,13 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
 
   const attempt = exam.attempt;
   const running = attempt && !attempt.submitted ? attempt : null;
+  const signedIn = exam.attemptsUsed !== null;
+  const signInUrl = googleUrl(`/bai/${exam.code}${joinkey && `?joinkey=${encodeURIComponent(joinkey)}`}`);
 
   function next(event: FormEvent) {
     event.preventDefault();
     const found: typeof errors = {};
-    if (!entry.name.trim()) found.name = "Nhập họ và tên để làm bài.";
+    if (!signedIn && !entry.name.trim()) found.name = "Nhập họ và tên để làm bài.";
     if (exam.needsSafekey && !entry.safekey.trim()) found.safekey = "Nhập mã khóa của đề.";
     if (exam.needsJoinkey && !entry.joinkey.trim()) found.joinkey = "Nhập mã làm bài.";
     setErrors(found);
@@ -101,7 +104,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
       const field = errorField[errorCode(error)];
       setErrors({ [field ?? "form"]: errorText(error) });
       if (field) setStep("info");
-      if (["not_open", "closed", "sign_in_required"].includes(errorCode(error))) reload();
+      if (["not_open", "closed", "sign_in_required", "attempts_used", "invalid_name"].includes(errorCode(error))) reload();
     }
     setBusy(false);
   }
@@ -181,7 +184,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
             <Link href={`/bai/${exam.code}/lam-bai`} className={buttonVariants()}>
               Làm tiếp
             </Link>
-            {!fresh && (
+            {running.guest && !fresh && (
               <Button variant="secondary" onClick={() => setFresh(true)}>
                 Bắt đầu lượt mới
               </Button>
@@ -196,7 +199,7 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
       )}
       {attempt?.submitted && (
         <p className="mb-5">
-          Trình duyệt này có một bài đã nộp của {attempt.learnerName}.{" "}
+          {attempt.guest ? `Trình duyệt này có một bài đã nộp của ${attempt.learnerName}.` : "Bạn đã nộp bài này."}{" "}
           <Link
             href={`/bai/${exam.code}/ket-qua`}
             className="font-semibold text-ring underline underline-offset-4"
@@ -206,27 +209,43 @@ function Start({ exam, joinkey, reload }: { exam: Exam; joinkey: string; reload:
         </p>
       )}
       {(!running || fresh) &&
-        (blocked(exam) ?? (
+        (blocked(exam, signInUrl) ?? (
           <form onSubmit={next} noValidate className="rounded-[18px] border bg-card p-4.5 sm:p-5.5">
-            <h2 className="mb-3.5 text-xl font-bold">Ghi danh để làm bài</h2>
-            {field("name", "Họ và tên")}
+            <h2 className="mb-3.5 text-xl font-bold">
+              {signedIn ? <AccountName /> : "Ghi danh để làm bài"}
+            </h2>
+            {!signedIn && field("name", "Họ và tên")}
             {exam.needsSafekey && field("safekey", "Mã khóa của đề", "Mã chung giáo viên gửi cho cả lớp.")}
             {exam.needsJoinkey && field("joinkey", "Mã làm bài", "Mỗi mã chỉ dùng cho một lần làm bài.")}
             <ShortTime exam={exam} />
             <Button type="submit" className="mt-2 w-full">
               Tiếp tục
             </Button>
+            {!signedIn && (
+              <p className="mt-4 text-center text-muted-foreground">
+                Có tài khoản?{" "}
+                <a href={signInUrl} className="font-semibold text-ring underline underline-offset-4">
+                  Đăng nhập với Google
+                </a>
+              </p>
+            )}
           </form>
         ))}
     </div>
   );
 }
 
-function blocked(exam: Exam): ReactNode {
-  const card = (title: string, text: string) => (
+function AccountName() {
+  const { data: me } = useApi<Me>("/me");
+  return <>Làm bài với tên {me?.name ?? "…"}</>;
+}
+
+function blocked(exam: Exam, signInUrl: string): ReactNode {
+  const card = (title: string, text: string, action?: ReactNode) => (
     <div className="rounded-[18px] border bg-card p-4.5 sm:p-5.5">
       <h2 className="text-xl font-bold">{title}</h2>
       <p className="mt-1 text-muted-foreground">{text}</p>
+      {action}
     </div>
   );
   if (exam.state === "not_open")
@@ -236,8 +255,18 @@ function blocked(exam: Exam): ReactNode {
       "Đề đã đóng",
       exam.closesAt ? `Đề ngừng nhận bài làm từ ${dateTime(exam.closesAt)}.` : "Đề không nhận bài làm nữa.",
     );
-  if (exam.needsSignIn)
-    return card("Đề này cần đăng nhập", "Trang chưa có đăng nhập, nên hiện chưa làm được đề này.");
+  if (exam.needsSignIn && exam.attemptsUsed === null)
+    return card(
+      "Đề này cần đăng nhập",
+      exam.maxAttempts
+        ? "Đề giới hạn số lần làm, nên cần tài khoản để đếm số lần."
+        : "Đề này chỉ dành cho người có tài khoản.",
+      <a href={signInUrl} className={buttonVariants({ className: "mt-4" })}>
+        Đăng nhập với Google
+      </a>,
+    );
+  if (exam.maxAttempts && exam.attemptsUsed !== null && exam.attemptsUsed >= exam.maxAttempts)
+    return card("Đã hết số lần làm", `Bạn đã làm đủ ${exam.maxAttempts} lần cho đề này.`);
   return null;
 }
 
@@ -261,7 +290,11 @@ function Info({ exam }: { exam: Exam }) {
     {
       key: "max_attempts",
       label: "Số lần làm",
-      value: exam.maxAttempts ? `Tối đa ${exam.maxAttempts} lần` : "Không giới hạn",
+      value: !exam.maxAttempts
+        ? "Không giới hạn"
+        : exam.attemptsUsed === null
+          ? `Tối đa ${exam.maxAttempts} lần`
+          : `Còn ${Math.max(0, exam.maxAttempts - exam.attemptsUsed)} trên ${exam.maxAttempts} lần làm`,
     },
     {
       key: "time_limit",

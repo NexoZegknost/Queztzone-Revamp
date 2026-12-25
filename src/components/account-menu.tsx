@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useApi } from "@/hooks/use-api";
+import { errorCode, type Me, signOut } from "@/lib/api";
+
+/** Nút "Đăng nhập" của khách, hoặc menu của người đã đăng nhập. */
+export function AccountMenu() {
+  const { data: me, error } = useApi<Me>("/me");
+  const [failed, setFailed] = useState(false);
+  const pathname = usePathname();
+  const next = encodeURIComponent(["/login", "/welcome"].includes(pathname) ? "/" : pathname);
+
+  if (!me)
+    return error && errorCode(error) === "not_signed_in" ? (
+      <Link href={`/login?next=${next}`} className={buttonVariants({ variant: "secondary" })}>
+        Đăng nhập
+      </Link>
+    ) : null;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon" aria-label={`Tài khoản của ${me.name}`} />}>
+        {/* Tên người Việt gọi bằng chữ cuối. */}
+        {me.name.trim().split(/\s+/).at(-1)![0].toUpperCase()}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64 p-2">
+        <div className="px-2.5 py-2 text-sm wrap-anywhere">
+          <p className="text-base font-semibold">{me.name}</p>
+          <p className="text-muted-foreground">{me.email}</p>
+          <p className="text-muted-foreground">{me.role === "lecturer" ? "Lecturer" : "Learner"}</p>
+        </div>
+        <DropdownMenuSeparator />
+        {me.role === "learner" && (
+          <DropdownMenuItem render={<Link href={`/welcome?next=${next}`} />} className="min-h-11 px-2.5 text-base">
+            Trở thành Lecturer
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          className="min-h-11 px-2.5 text-base"
+          closeOnClick={false}
+          onClick={() => signOut().catch(() => setFailed(true))}
+        >
+          Đăng xuất
+        </DropdownMenuItem>
+        {failed && (
+          <p role="alert" className="px-2.5 py-1 text-sm font-medium text-destructive">
+            Chưa đăng xuất được. Thử lại.
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

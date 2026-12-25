@@ -93,7 +93,7 @@ function AttemptPage({ code }: { code: string }) {
             </>
           }
         >
-          <p>Nếu bạn đang làm dở trên máy khác, nhập mã làm tiếp ở trang chủ.</p>
+          <p>Nếu bạn đang làm dở trên máy khác, nhập mã làm tiếp ở trang chủ. Nếu bạn làm bằng tài khoản, đăng nhập lại rồi mở trang của bài.</p>
         </Notice>
       ) : phase === "error" ? (
         <Notice
