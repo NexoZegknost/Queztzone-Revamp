@@ -40,6 +40,10 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("PUT /api/exams/{code}/attempt", api(s.saveAttempt))
 	mux.HandleFunc("POST /api/exams/{code}/attempt/submit", api(s.submitAttempt))
 	mux.HandleFunc("GET /api/exams/{code}/attempt/result", api(s.getResult))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/lock", api(s.lockAnswer))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/next", api(s.nextQuestion))
+	mux.HandleFunc("POST /api/exams/{code}/attempt/retry", api(s.retryAttempt))
+	mux.HandleFunc("GET /api/exams/{code}/leaderboard", api(s.getLeaderboard))
 
 	mux.HandleFunc("GET /api/banks", api(s.listBanks))
 	mux.HandleFunc("POST /api/banks", api(s.createBank))

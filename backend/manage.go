@@ -18,6 +18,7 @@ var (
 	errExamNotFound    = &apiError{404, "exam_not_found", "Không tìm thấy bài kiểm tra này."}
 	errAttemptNotFound = &apiError{404, "attempt_not_found", "Không tìm thấy lượt làm này."}
 	errNotDrawable     = &apiError{409, "not_drawable", "Gói câu hỏi chưa đủ câu nên chưa mở bài được. Hãy lưu riêng tư."}
+	errModeFixed       = &apiError{409, "mode_fixed", "Bài đã có người làm nên không đổi được chế độ."}
 	errAttemptRunning  = &apiError{409, "attempt_running", "Người này đang làm bài nên chưa xóa được."}
 )
 
@@ -50,6 +51,8 @@ type examSettings struct {
 	TotalPoints      *float64   `json:"totalPoints"`
 	PenalizeWrong    bool       `json:"penalizeWrong"`
 	PenaltyRate      *float64   `json:"penaltyRate"`
+	Mode             string     `json:"mode"`
+	QuestionSeconds  *int       `json:"questionSeconds"`
 }
 
 type examPoints struct {
@@ -74,7 +77,7 @@ func readExam(r *http.Request) (body examInput, err error) {
 	if !uuidPattern.MatchString(body.PackageID) {
 		return body, errPackageNotFound
 	}
-	if body.InfoFields == nil || len(body.InfoFields) > 6 || len(body.Description) > 50_000 || len(body.Rules) > 50_000 {
+	if codePrefixes[body.Mode] == "" || body.InfoFields == nil || len(body.InfoFields) > 6 || len(body.Description) > 50_000 || len(body.Rules) > 50_000 {
 		return body, errInvalidRequest
 	}
 	if body.Safekey != nil {
@@ -86,15 +89,25 @@ func readExam(r *http.Request) (body examInput, err error) {
 	return body, nil
 }
 
-func newExamCode() string { return "EX-" + newCode() + newCode()[:4] }
+var codePrefixes = map[string]string{"exam": "EX-", "practice": "PR-", "arena": "CT-"}
+
+func newExamCode(mode string) string { return codePrefixes[mode] + newCode() + newCode()[:4] }
 
 // saveExam stores the settings over an exam that ownerID owns.
 func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examInput) error {
-	var access, packageID string
-	err := tx.QueryRow(ctx, `select access, package_id::text from public.exams where id = $1::uuid`, examID).
-		Scan(&access, &packageID)
+	var access, packageID, mode, code string
+	var attempted bool
+	err := tx.QueryRow(ctx, `select access, package_id::text, mode, code,
+		exists (select 1 from public.attempts where exam_id = $1::uuid)
+		from public.exams where id = $1::uuid`, examID).Scan(&access, &packageID, &mode, &code, &attempted)
 	if err != nil {
 		return err
+	}
+	if body.Mode != mode && attempted {
+		return errModeFixed
+	}
+	if body.Mode != mode || body.NewCode {
+		code = newExamCode(body.Mode)
 	}
 	p, err := findPackage(ctx, tx, ownerID, body.PackageID)
 	if err != nil {
@@ -110,21 +123,18 @@ func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examI
 		  closes_at = $11::timestamptz, time_limit_minutes = $12::int, max_attempts = $13::int, allow_guests = $14,
 		  safekey = $15, require_joinkey = $16, show_score = $17, show_answers = $18, display = $19,
 		  questions_per_page = $20::int, scoring = $21, multiply_by_level = $22, true_false_scale = $23,
-		  total_points = $24::float8::numeric, penalize_wrong = $25, penalty_rate = $26::float8::numeric
+		  total_points = $24::float8::numeric, penalize_wrong = $25, penalty_rate = $26::float8::numeric,
+		  mode = $27, question_seconds = $28::int, code = $29
 		where id = $1::uuid`, examID,
 		body.Title, body.PackageID, body.Description, body.Rules, body.InfoFields,
 		body.Access, body.ShuffleQuestions, body.ShuffleOptions, body.OpensAt,
 		body.ClosesAt, body.TimeLimitMinutes, body.MaxAttempts, body.AllowGuests,
 		body.Safekey, body.RequireJoinkey, body.ShowScore, body.ShowAnswers, body.Display,
 		body.QuestionsPerPage, body.Scoring, body.MultiplyByLevel, body.TrueFalseScale,
-		body.TotalPoints, body.PenalizeWrong, body.PenaltyRate)
+		body.TotalPoints, body.PenalizeWrong, body.PenaltyRate,
+		body.Mode, body.QuestionSeconds, code)
 	if err != nil {
 		return err
-	}
-	if body.NewCode {
-		if _, err := tx.Exec(ctx, `update public.exams set code = $2 where id = $1::uuid`, examID, newExamCode()); err != nil {
-			return err
-		}
 	}
 	if _, err := tx.Exec(ctx, `delete from public.exam_points where exam_id = $1::uuid`, examID); err != nil {
 		return err
@@ -158,7 +168,7 @@ func (s *server) createExam(_ http.ResponseWriter, r *http.Request) (any, error)
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `insert into public.exams (owner_id, package_id, title, code)
 			values ($1::uuid, $2::uuid, $3, $4) returning id::text`,
-			owner.ID, body.PackageID, body.Title, newExamCode()).Scan(&id)
+			owner.ID, body.PackageID, body.Title, newExamCode("exam")).Scan(&id)
 		if err != nil {
 			return err
 		}
@@ -272,7 +282,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		select title, package_id::text, description, rules, info_fields, access, shuffle_questions, shuffle_options,
 		       opens_at, closes_at, time_limit_minutes, max_attempts, allow_guests, safekey, require_joinkey,
 		       show_score, show_answers, display, questions_per_page, scoring, multiply_by_level, true_false_scale,
-		       total_points::float8, penalize_wrong, penalty_rate::float8,
+		       total_points::float8, penalize_wrong, penalty_rate::float8, mode, question_seconds,
 		       (select coalesce(jsonb_agg(jsonb_build_object('number', question_number, 'points', points)), '[]')
 		        from public.exam_points where exam_id = e.id),
 		       code, (select count(*) from public.attempts where exam_id = e.id)
@@ -280,7 +290,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		&e.Title, &e.PackageID, &e.Description, &e.Rules, &e.InfoFields, &e.Access, &e.ShuffleQuestions, &e.ShuffleOptions,
 		&e.OpensAt, &e.ClosesAt, &e.TimeLimitMinutes, &e.MaxAttempts, &e.AllowGuests, &e.Safekey, &e.RequireJoinkey,
 		&e.ShowScore, &e.ShowAnswers, &e.Display, &e.QuestionsPerPage, &e.Scoring, &e.MultiplyByLevel, &e.TrueFalseScale,
-		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Points, &e.Code, &e.AttemptCount)
+		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Mode, &e.QuestionSeconds, &e.Points, &e.Code, &e.AttemptCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errExamNotFound
 	}
@@ -293,6 +303,7 @@ type listedAttempt struct {
 	ID              string     `json:"id"`
 	LearnerName     string     `json:"learnerName"`
 	Email           *string    `json:"email"` // null for a guest
+	Retry           bool       `json:"retry"` // practice on the wrong answers of an earlier attempt
 	StartedAt       time.Time  `json:"startedAt"`
 	SubmittedAt     *time.Time `json:"submittedAt"`
 	DurationSeconds *int       `json:"durationSeconds"`
@@ -361,7 +372,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, `
-		select a.id::text, a.learner_name, u.email, a.started_at, a.submitted_at, a.duration_seconds,
+		select a.id::text, a.learner_name, u.email, a.retry_of is not null, a.started_at, a.submitted_at, a.duration_seconds,
 		       a.score::float8, a.max_score::float8,
 		       (select count(answer) from public.attempt_questions where attempt_id = a.id),
 		       (select count(*) from public.attempt_questions where attempt_id = a.id),
@@ -376,7 +387,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 		order by a.started_at desc, a.id limit $3::int offset $4::bigint`, id, search, pageSize, offset)
 	total := 0
 	attempts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (a listedAttempt, err error) {
-		err = row.Scan(&a.ID, &a.LearnerName, &a.Email, &a.StartedAt, &a.SubmittedAt, &a.DurationSeconds,
+		err = row.Scan(&a.ID, &a.LearnerName, &a.Email, &a.Retry, &a.StartedAt, &a.SubmittedAt, &a.DurationSeconds,
 			&a.Score, &a.MaxScore, &a.Answered, &a.QuestionCount, &a.SecondsLeft,
 			&a.ExtraMinutes, &a.DeviceConflicts, &a.ResumeCode, &total)
 		return a, err

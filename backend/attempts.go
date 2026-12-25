@@ -28,22 +28,22 @@ type querier interface {
 
 // attempt is a row of public.attempts, locked for the current transaction.
 type attempt struct {
-	id, examID, learnerName string
-	resumeCode              *string
-	startedAt               time.Time
-	submittedAt             *time.Time
-	durationSeconds         *int
-	score                   *float64
-	maxScore                float64
-	clientID, deviceID      *string
-	active                  bool // a page sent something in the last 60 seconds
-	deviceConflicts         int
-	revision                int64
-	highlights              json.RawMessage
-	deadline                *time.Time
-	expired                 bool
-	secondsElapsed          int
-	secondsLeft             *int
+	id, examID, mode, learnerName string
+	resumeCode                    *string
+	startedAt                     time.Time
+	submittedAt                   *time.Time
+	durationSeconds               *int
+	score                         *float64
+	maxScore                      float64
+	clientID, deviceID            *string
+	active                        bool // a page sent something in the last 60 seconds
+	deviceConflicts               int
+	revision                      int64
+	highlights                    json.RawMessage
+	deadline                      *time.Time
+	expired                       bool
+	secondsElapsed                int
+	secondsLeft                   *int
 }
 
 func (a *attempt) usedByOther(deviceID string) bool {
@@ -74,7 +74,7 @@ func (s *server) findAttempt(r *http.Request) (id string, err error) {
 	}
 	err = s.db.QueryRow(r.Context(), `
 		select a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where e.code = $1 and a.mode = 'exam'
+		where e.code = $1
 		  and (a.id = $2::uuid and a.learner_id is null
 		    or a.learner_id = (select user_id from public.sessions where token_hash = $3 and expires_at > now()))
 		order by a.submitted_at is null desc, a.submitted_at is null and a.learner_id is null desc, a.started_at desc
@@ -100,7 +100,7 @@ func (s *server) setAttemptCookie(w http.ResponseWriter, code, attemptID string)
 func loadAttempt(ctx context.Context, tx pgx.Tx, id string) (*attempt, error) {
 	var a attempt
 	err := tx.QueryRow(ctx, `
-		select a.id::text, a.exam_id::text, a.learner_name, a.resume_code, a.started_at, a.submitted_at,
+		select a.id::text, a.exam_id::text, a.mode, a.learner_name, a.resume_code, a.started_at, a.submitted_at,
 		       a.duration_seconds, a.score::float8, a.max_score::float8, a.client_id::text, a.device_id::text,
 		       coalesce(a.last_seen_at > now() - interval '60 seconds', false),
 		       a.device_conflicts, a.revision, a.highlights, `+deadlineSQL+`, `+expiredSQL+`,
@@ -108,7 +108,7 @@ func loadAttempt(ctx context.Context, tx pgx.Tx, id string) (*attempt, error) {
 		from public.attempts a join public.exams e on e.id = a.exam_id
 		where a.id = $1::uuid
 		for update of a`, id).Scan(
-		&a.id, &a.examID, &a.learnerName, &a.resumeCode, &a.startedAt, &a.submittedAt,
+		&a.id, &a.examID, &a.mode, &a.learnerName, &a.resumeCode, &a.startedAt, &a.submittedAt,
 		&a.durationSeconds, &a.score, &a.maxScore, &a.clientID, &a.deviceID,
 		&a.active, &a.deviceConflicts, &a.revision, &a.highlights, &a.deadline, &a.expired,
 		&a.secondsElapsed, &a.secondsLeft)
@@ -148,53 +148,79 @@ func (s *server) withAttempt(r *http.Request, handle func(pgx.Tx, *attempt) erro
 	return err
 }
 
-// finish scores the saved answers and submits the attempt.
-func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
+// speedSQL is the share of its points a question keeps for the time it took, with public.attempts as a and
+// public.attempt_questions as aq. In an arena a right answer keeps all of them at once and half of them at the last
+// second. An arena question that was never locked earns nothing.
+const speedSQL = `(case when a.mode <> 'arena' then 1 when aq.locked_at is null then 0
+	else 1 - 0.5 * least(1, extract(epoch from aq.locked_at - aq.opened_at) / a.question_seconds) end)::float8`
+
+// scoreAnswers stores the score of one question, or of all of them for position 0.
+func scoreAnswers(ctx context.Context, tx pgx.Tx, attemptID string, position int) (earned, possible float64, err error) {
 	rows, _ := tx.Query(ctx, `
-		select aq.position, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale
+		select aq.position, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale,
+		       `+speedSQL+`
 		from public.attempt_questions aq
+		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
 		left join public.question_keys k on k.question_id = q.id
-		where aq.attempt_id = $1::uuid`, a.id)
+		where aq.attempt_id = $1::uuid and ($2::int = 0 or aq.position = $2::int)`, attemptID, position)
 	type scored struct {
 		Position int     `json:"position"`
 		Score    float64 `json:"score"`
 	}
-	var earned, possible float64
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (scored, error) {
 		var position int
+		var speed float64
 		var q answeredQuestion
-		err := row.Scan(&position, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale)
+		err := row.Scan(&position, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale, &speed)
 		if err != nil {
 			return scored{}, err
 		}
 		score, err := q.score()
+		score *= speed
 		earned += score
 		possible += q.points
 		return scored{position, score}, err
 	})
+	if err != nil {
+		return 0, 0, err
+	}
+	scoresJSON, err := json.Marshal(scores)
+	if err != nil {
+		return 0, 0, err
+	}
+	_, err = tx.Exec(ctx, `
+		update public.attempt_questions aq set score = s.score
+		from jsonb_to_recordset($2::jsonb) as s (position integer, score numeric)
+		where aq.attempt_id = $1::uuid and aq.position = s.position`, attemptID, string(scoresJSON))
+	return earned, possible, err
+}
+
+// finish scores the saved answers and submits the attempt.
+func finish(ctx context.Context, tx pgx.Tx, a *attempt) error {
+	if a.mode == "arena" { // what was chosen but not locked does not count
+		_, err := tx.Exec(ctx, `update public.attempt_questions set answer = null
+			where attempt_id = $1::uuid and locked_at is null`, a.id)
+		if err != nil {
+			return err
+		}
+	}
+	earned, possible, err := scoreAnswers(ctx, tx, a.id, 0)
 	if err != nil {
 		return err
 	}
 	if possible == 0 {
 		return fmt.Errorf("attempt %s has no questions", a.id)
 	}
-	scoresJSON, err := json.Marshal(scores)
-	if err != nil {
-		return err
-	}
-	_, err = tx.Exec(ctx, `
-		update public.attempt_questions aq set score = s.score
-		from jsonb_to_recordset($2::jsonb) as s (position integer, score numeric)
-		where aq.attempt_id = $1::uuid and aq.position = s.position`, a.id, string(scoresJSON))
-	if err != nil {
-		return err
-	}
-	// least ignores null, so an attempt without a deadline ends now.
+	// least ignores null, so an attempt without a deadline ends now. Reading the answers between two arena questions
+	// takes no time, because the leaderboard puts the faster of two equal scores first.
 	return tx.QueryRow(ctx, `
 		update public.attempts a
 		set submitted_at = now(), score = $2::float8::numeric, last_seen_at = null,
-		    duration_seconds = greatest(0, floor(extract(epoch from least(now(), `+deadlineSQL+`) - a.started_at)))
+		    duration_seconds = case when a.mode = 'arena' then
+		      (select coalesce(sum(least(a.question_seconds, extract(epoch from coalesce(aq.locked_at, now()) - aq.opened_at))), 0)
+		       from public.attempt_questions aq where aq.attempt_id = a.id and aq.opened_at is not null)
+		    else greatest(0, floor(extract(epoch from least(now(), `+deadlineSQL+`) - a.started_at))) end
 		from public.exams e
 		where a.id = $1::uuid and e.id = a.exam_id
 		returning a.submitted_at, a.score::float8, a.duration_seconds`,
@@ -458,9 +484,9 @@ func (s *server) startAttempt(w http.ResponseWriter, r *http.Request) (any, erro
 			}
 		}
 		err := tx.QueryRow(ctx, `
-			insert into public.attempts (exam_id, mode, learner_id, learner_name, max_score, resume_code)
-			values ($1::uuid, 'exam', $2::uuid, $3, coalesce($4::float8, 1)::numeric, $5) returning id::text`,
-			exam.id, learnerID, name, exam.TotalPoints, resumeCode).Scan(&attemptID)
+			insert into public.attempts (exam_id, mode, question_seconds, learner_id, learner_name, max_score, resume_code)
+			values ($1::uuid, $2, $3::int, $4::uuid, $5, coalesce($6::float8, 1)::numeric, $7) returning id::text`,
+			exam.id, exam.Mode, exam.QuestionSeconds, learnerID, name, exam.TotalPoints, resumeCode).Scan(&attemptID)
 		if err != nil {
 			return err
 		}
@@ -555,28 +581,43 @@ type question struct {
 	Penalty  float64         `json:"penalty"`
 	Answer   *answer         `json:"answer"`
 	Marked   bool            `json:"marked"`
+	// SecondsLeft is only there for the open question of an arena.
+	SecondsLeft *float64 `json:"secondsLeft,omitempty"`
 	*QuestionResult
 }
 
-// QuestionResult gives away the answer, so it is only filled for a released result.
+// QuestionResult gives away the answer, so it is only filled for a released result or a locked question.
 // It is exported because encoding/json cannot decode into an embedded pointer to an unexported struct.
 type QuestionResult struct {
 	Number      int64     `json:"number"`
 	Score       float64   `json:"score"`
+	Outcome     string    `json:"outcome"` // right, partial, wrong or blank, whatever the speed was
 	Key         answerKey `json:"key"`
 	Explanation string    `json:"explanation"`
 }
 
-func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string) ([]group, []question, error) {
+// shownPointsSQL makes the points of an arena question add up to the scale of the test, so that learners see
+// the same points as on the leaderboard. Other modes show the points of the question itself.
+const shownPointsSQL = `(case when a.mode = 'arena' then a.max_score
+	/ (select sum(points) from public.attempt_questions where attempt_id = a.id) else 1 end)`
+
+// loadPaper returns one question, or all of them for position 0. Arena questions stay hidden until they are opened.
+func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string, position int) ([]group, []question, error) {
 	rows, _ := tx.Query(ctx, `
 		select aq.position, aq.group_id::text, q.type, q.prompt, q.content, aq.option_order,
-		       aq.points::float8, aq.penalty::float8, aq.answer, aq.marked
-		from public.attempt_questions aq join public.questions q on q.id = aq.question_id
-		where aq.attempt_id = $1::uuid order by aq.position`, attemptID)
+		       (aq.points * `+shownPointsSQL+`)::float8, aq.penalty::float8, aq.answer, aq.marked,
+		       case when a.mode = 'arena' and a.submitted_at is null and aq.locked_at is null then
+		         greatest(0, a.question_seconds - extract(epoch from now() - aq.opened_at))::float8 end
+		from public.attempt_questions aq
+		join public.attempts a on a.id = aq.attempt_id
+		join public.questions q on q.id = aq.question_id
+		where aq.attempt_id = $1::uuid and ($2::int = 0 or aq.position = $2::int)
+		  and (a.mode <> 'arena' or a.submitted_at is not null or aq.opened_at is not null)
+		order by aq.position`, attemptID, position)
 	questions, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (q question, err error) {
 		var order []string
 		err = row.Scan(&q.Position, &q.GroupID, &q.Type, &q.Prompt, &q.Content, &order,
-			&q.Points, &q.Penalty, &q.Answer, &q.Marked)
+			&q.Points, &q.Penalty, &q.Answer, &q.Marked, &q.SecondsLeft)
 		q.Content.Options = ordered(q.Content.Options, order)
 		q.Content.Statements = ordered(q.Content.Statements, order)
 		q.Content.FixedOrder = false // not for learners
@@ -585,8 +626,14 @@ func loadPaper(ctx context.Context, tx pgx.Tx, attemptID string) ([]group, []que
 	if err != nil {
 		return nil, nil, err
 	}
+	groupIDs := []string{}
+	for _, q := range questions {
+		if q.GroupID != nil {
+			groupIDs = append(groupIDs, *q.GroupID)
+		}
+	}
 	rows, _ = tx.Query(ctx, `select id::text, prompt from public.question_groups
-		where id in (select group_id from public.attempt_questions where attempt_id = $1::uuid)`, attemptID)
+		where id = any($1::text[]::uuid[])`, groupIDs)
 	groups, err := pgx.CollectRows(rows, pgx.RowToStructByPos[group])
 	return groups, questions, err
 }
@@ -656,7 +703,10 @@ func (s *server) openAttempt(_ http.ResponseWriter, r *http.Request) (any, error
 		if err != nil {
 			return err
 		}
-		groups, questions, err := loadPaper(ctx, tx, a.id)
+		groups, questions, err := loadPaper(ctx, tx, a.id, 0)
+		if err == nil && a.mode != "exam" {
+			err = addAnswers(ctx, tx, a.id, questions)
+		}
 		response.Attempt = &openedAttempt{
 			LearnerName: a.learnerName, ResumeCode: a.resumeCode,
 			SecondsElapsed: a.secondsElapsed, SecondsLeft: a.secondsLeft,
@@ -698,22 +748,29 @@ func readSave(r *http.Request) (saveRequest, error) {
 		(body.Highlights == nil || body.Highlights[0] == '[' && len(body.Highlights) <= 32<<10 &&
 			!strings.Contains(string(body.Highlights), `\u0000`))
 	for i, c := range body.Changes {
-		if c.Answer == nil {
-			continue
-		}
-		if c.Answer.blank() {
-			body.Changes[i].Answer = nil // a blank answer, or text that is not a number, is stored as null
-		}
-		valid = valid && len(c.Answer.Selected) <= 10 && len(c.Answer.Statements) <= 10
-		texts := slices.AppendSeq([]string{c.Answer.Text}, maps.Keys(c.Answer.Statements))
-		for _, text := range append(texts, c.Answer.Selected...) {
-			valid = valid && len(text) <= 64 && !strings.ContainsRune(text, 0)
-		}
+		answer, ok := cleanAnswer(c.Answer)
+		body.Changes[i].Answer = answer
+		valid = valid && ok
 	}
 	if !valid {
 		return body, errInvalidRequest
 	}
 	return body, nil
+}
+
+// cleanAnswer turns a blank answer, or text that is not a number, into nil, and refuses answers no page would send.
+func cleanAnswer(a *answer) (*answer, bool) {
+	if a == nil {
+		return nil, true
+	}
+	valid := len(a.Selected) <= 10 && len(a.Statements) <= 10
+	for _, text := range append(slices.AppendSeq([]string{a.Text}, maps.Keys(a.Statements)), a.Selected...) {
+		valid = valid && len(text) <= 64 && !strings.ContainsRune(text, 0)
+	}
+	if a.blank() {
+		a = nil
+	}
+	return a, valid
 }
 
 type saveResponse struct {
@@ -746,7 +803,7 @@ func save(ctx context.Context, db querier, attemptID string, body saveRequest) (
 		  returning a.id, `+secondsLeftSQL+` as seconds_left
 		), changed as (
 		  update public.attempt_questions q
-		  set answer = c.answer, marked = c.marked
+		  set answer = case when q.locked_at is null then c.answer else q.answer end, marked = c.marked
 		  from saved, jsonb_to_recordset($4::jsonb) as c (position integer, answer jsonb, marked boolean)
 		  where q.attempt_id = saved.id and q.position = c.position
 		)
@@ -873,38 +930,69 @@ func (s *server) getResult(_ http.ResponseWriter, r *http.Request) (any, error) 
 		if !released(response.ShowAnswers) {
 			return nil
 		}
-		response.Groups, response.Questions, err = loadPaper(ctx, tx, a.id)
+		response.Groups, response.Questions, err = loadPaper(ctx, tx, a.id, 0)
 		if err != nil {
 			return err
 		}
-		return addAnswers(ctx, tx, a.id, response.Questions)
+		if err := addAnswers(ctx, tx, a.id, response.Questions); err != nil {
+			return err
+		}
+		for _, q := range response.Questions {
+			if q.QuestionResult == nil {
+				return fmt.Errorf("attempt %s: question %d has no answer key", a.id, q.Position)
+			}
+		}
+		return nil
 	})
 	return response, err
 }
 
+// addAnswers fills in the results of a submitted attempt, or of the locked questions of a running one.
 func addAnswers(ctx context.Context, tx pgx.Tx, attemptID string, questions []question) error {
 	rows, _ := tx.Query(ctx, `
-		select q.number, aq.score::float8, k.answer, k.explanation
+		select aq.position, `+speedSQL+` * aq.points::float8, aq.score::float8,
+		       q.number, (aq.score * `+shownPointsSQL+`)::float8, k.answer, k.explanation
 		from public.attempt_questions aq
+		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
 		join public.question_keys k on k.question_id = q.id
-		where aq.attempt_id = $1::uuid order by aq.position`, attemptID)
-	answers, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByPos[QuestionResult])
+		where aq.attempt_id = $1::uuid and (a.submitted_at is not null or aq.locked_at is not null)`, attemptID)
+	results := map[int]*QuestionResult{}
+	var position int
+	var full, score float64 // full: the points of a right answer given as fast as this one
+	var r QuestionResult
+	_, err := pgx.ForEachRow(rows, []any{&position, &full, &score, &r.Number, &r.Score, &r.Key, &r.Explanation}, func() error {
+		result := r
+		r.Key = answerKey{} // scanning JSON keeps fields of the row before
+		switch {
+		case score >= 0.95*full && score > 0: // scores are rounded, and a partly right answer earns at most 90%
+			result.Outcome = "right"
+		case score > 0:
+			result.Outcome = "partial"
+		default:
+			result.Outcome = "wrong"
+		}
+		results[position] = &result
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if len(answers) != len(questions) {
-		return fmt.Errorf("attempt %s: %d questions, %d answers", attemptID, len(questions), len(answers))
-	}
 	for i := range questions {
-		questions[i].QuestionResult = answers[i]
-		if places := questions[i].Content.Decimals; places != nil {
+		q := &questions[i]
+		if q.QuestionResult = results[q.Position]; q.QuestionResult == nil {
+			continue
+		}
+		if q.Answer == nil {
+			q.Outcome = "blank"
+		}
+		if places := q.Content.Decimals; places != nil {
 			// Show the rounded answer, which is what the learner is compared with.
-			value, _, ok := parseNumber(answers[i].Key.Value)
+			value, _, ok := parseNumber(q.Key.Value)
 			if !ok {
-				return fmt.Errorf("question %d has no usable answer key", answers[i].Number)
+				return fmt.Errorf("question %d has no usable answer key", q.Number)
 			}
-			answers[i].Key.Value = roundTo(value, *places).FloatString(*places)
+			q.Key.Value = roundTo(value, *places).FloatString(*places)
 		}
 	}
 	return nil

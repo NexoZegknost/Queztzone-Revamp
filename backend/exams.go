@@ -37,6 +37,7 @@ type examInfo struct {
 	MaxAttempts        *int            `json:"maxAttempts"`
 	Display            string          `json:"display"`
 	QuestionsPerPage   *int            `json:"questionsPerPage"`
+	QuestionSeconds    *int            `json:"questionSeconds"` // arena only
 	TotalPoints        *float64        `json:"totalPoints"`
 	PenalizeWrong      bool            `json:"penalizeWrong"`
 	PenaltyRate        *float64        `json:"penaltyRate"`
@@ -64,14 +65,13 @@ type attemptSummary struct {
 	InUseElsewhere bool   `json:"inUseElsewhere"`
 }
 
-// Practice and arena tests stay hidden until this server supports them.
 // The pool of a part follows the same rules as drawSQL in attempts.go.
 const examSQL = `
 select e.code, e.title, e.mode, u.name, parts.question_count,
        e.time_limit_minutes, e.opens_at, e.closes_at,
        not e.allow_guests or parts.has_split, e.safekey is not null, e.require_joinkey,
        case when now() < e.opens_at then 'not_open' when now() >= e.closes_at then 'closed' else 'open' end,
-       e.description, e.rules, e.info_fields, e.max_attempts, e.display, e.questions_per_page,
+       e.description, e.rules, e.info_fields, e.max_attempts, e.display, e.questions_per_page, e.question_seconds,
        e.total_points::float8, e.penalize_wrong, e.penalty_rate::float8, parts.has_multiple,
        array(select distinct unnest(string_to_array(parts.types, ',')) order by 1), e.true_false_scale,
        e.show_score, e.show_answers,
@@ -107,14 +107,14 @@ cross join lateral (
   ) pool
   where pp.package_id = p.id
 ) parts
-where e.mode = 'exam' and `
+where `
 
 func scanExam(row pgx.CollectableRow) (examInfo, error) {
 	var e examInfo
 	err := row.Scan(&e.Code, &e.Title, &e.Mode, &e.Owner, &e.QuestionCount,
 		&e.TimeLimitMinutes, &e.OpensAt, &e.ClosesAt,
 		&e.NeedsSignIn, &e.NeedsSafekey, &e.NeedsJoinkey,
-		&e.State, &e.Description, &e.Rules, &e.InfoFields, &e.MaxAttempts, &e.Display, &e.QuestionsPerPage,
+		&e.State, &e.Description, &e.Rules, &e.InfoFields, &e.MaxAttempts, &e.Display, &e.QuestionsPerPage, &e.QuestionSeconds,
 		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.HasMultipleAnswers,
 		&e.QuestionTypes, &e.TrueFalseScale,
 		&e.ShowScore, &e.ShowAnswers,
@@ -228,13 +228,13 @@ func (s *server) enterCode(w http.ResponseWriter, r *http.Request) (any, error) 
 	var attemptID string
 	err := s.db.QueryRow(ctx, `
 		select 'resume', e.code, a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where a.resume_code = $1 and a.submitted_at is null and a.learner_id is null and e.mode = 'exam'
+		where a.resume_code = $1 and a.submitted_at is null and a.learner_id is null
 		  and not `+expiredSQL, // opening an expired attempt submits it, which would show the answers
 		code).Scan(&kind, &exam, &attemptID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = s.db.QueryRow(ctx, `
 			select 'joinkey', e.code from public.joinkeys j join public.exams e on e.id = j.exam_id
-			where j.code = $1 and e.access <> 'private' and e.mode = 'exam'`, code).Scan(&kind, &exam)
+			where j.code = $1 and e.access <> 'private'`, code).Scan(&kind, &exam)
 	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		s.recordFailedTry(r)
