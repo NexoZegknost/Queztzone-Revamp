@@ -108,13 +108,91 @@ select s.id, jsonb_build_object('correct',
 from sample s
 on conflict do nothing;
 
-insert into public.packages (id, bank_id, title) values
-  ('5a3b1c00-0000-4000-8000-000000000004', '5a3b1c00-0000-4000-8000-000000000002', 'Gói mẫu')
+-- Câu đúng sai: ý thứ n đúng khi correct[n] là true.
+create temp table sample_true_false (
+  id uuid, level smallint, prompt text, statements text[], correct boolean[], explanation text
+) on commit drop;
+
+insert into sample_true_false values
+('5a3b1c00-0000-4000-8000-000000000201', 3,
+ $md$Cho hàm số $y = x^3 - 3x$.$md$,
+ array['Đạo hàm của hàm số là $y'' = 3x^2 - 3$.',
+       'Hàm số đồng biến trên khoảng $(-1; 1)$.',
+       'Giá trị cực đại của hàm số là $2$.',
+       'Phương trình $x^3 - 3x = 1$ có đúng ba nghiệm thực.'],
+ '{true,false,true,true}',
+ $md$$y' < 0$ khi $-1 < x < 1$ nên hàm số nghịch biến trên $(-1; 1)$. Bảng biến thiên:
+
+| $x$ | $-1$ | $1$ |
+|:---:|:---:|:---:|
+| $y'$ | $0$ | $0$ |
+| $y$ | $2$ (cực đại) | $-2$ (cực tiểu) |
+
+Vì $-2 < 1 < 2$ nên phương trình $x^3 - 3x = 1$ có đúng ba nghiệm.$md$),
+('5a3b1c00-0000-4000-8000-000000000202', 2,
+ $md$Gieo một con xúc xắc cân đối một lần.$md$,
+ array['Không gian mẫu có $6$ phần tử.',
+       'Xác suất để số chấm là số chẵn bằng $\dfrac{1}{2}$.',
+       'Xác suất để số chấm lớn hơn $4$ bằng $\dfrac{1}{2}$.',
+       'Hai biến cố "số chấm là số chẵn" và "số chấm lớn hơn $4$" độc lập với nhau.'],
+ '{true,true,false,true}',
+ $md$Số chấm lớn hơn $4$ là $5$ hoặc $6$, nên xác suất bằng $\dfrac{1}{3}$. Chỉ có mặt $6$ thỏa cả hai biến cố, và $\dfrac{1}{6} = \dfrac{1}{2} \cdot \dfrac{1}{3}$ nên hai biến cố độc lập.$md$);
+
+insert into public.questions (id, bank_id, level, type, prompt, content, status)
+select s.id, '5a3b1c00-0000-4000-8000-000000000002', s.level, 'true_false', s.prompt,
+       jsonb_build_object('fixedOrder', false, 'statements',
+         (select jsonb_agg(jsonb_build_object('id', left(md5(s.id::text || o.text), 8), 'text', o.text) order by o.n)
+          from unnest(s.statements) with ordinality as o (text, n))),
+       'active'
+from sample_true_false s
+order by s.id
 on conflict do nothing;
 
-insert into public.package_parts (package_id, position, draw, group_size, draw_count, points) values
-  ('5a3b1c00-0000-4000-8000-000000000004', 1, 'random', null, 8, 1),
-  ('5a3b1c00-0000-4000-8000-000000000004', 2, 'random', 3, 1, 1)
+insert into public.question_keys (question_id, answer, explanation)
+select s.id, jsonb_build_object('statements',
+         (select jsonb_object_agg(left(md5(s.id::text || o.text), 8), s.correct[o.n])
+          from unnest(s.statements) with ordinality as o (text, n))),
+       s.explanation
+from sample_true_false s
+on conflict do nothing;
+
+create temp table sample_numeric (
+  id uuid, level smallint, prompt text, exact boolean, decimals integer, value text, explanation text
+) on commit drop;
+
+insert into sample_numeric values
+('5a3b1c00-0000-4000-8000-000000000301', 1, $md$Tính $\log_2 16$.$md$, false, null, '4',
+ $md$$2^4 = 16$ nên $\log_2 16 = 4$.$md$),
+('5a3b1c00-0000-4000-8000-000000000302', 1, $md$Tìm $x$, biết $2x + 5 = 0$.$md$, false, null, '-2.5',
+ $md$$x = -\dfrac{5}{2} = -2{,}5$.$md$),
+('5a3b1c00-0000-4000-8000-000000000303', 2, $md$Tính $\sqrt{2}$.$md$, true, 3, '1.41421356',
+ $md$$\sqrt{2} = 1{,}41421\ldots$, chữ số thứ tư sau dấu phẩy là $2$ nên làm tròn xuống $1{,}414$.$md$),
+('5a3b1c00-0000-4000-8000-000000000304', 3,
+ $md$Một đường tròn có chu vi $10$ cm. Bán kính của đường tròn bằng bao nhiêu xentimét? Lấy hai chữ số sau dấu phẩy.$md$,
+ false, 2, '1.59154943',
+ $md$$r = \dfrac{10}{2\pi} \approx 1{,}59$ cm.$md$);
+
+insert into public.questions (id, bank_id, level, type, prompt, content, status)
+select id, '5a3b1c00-0000-4000-8000-000000000002', level, 'numeric', prompt,
+       jsonb_build_object('exact', exact, 'decimals', decimals), 'active'
+from sample_numeric order by id
+on conflict do nothing;
+
+insert into public.question_keys (question_id, answer, explanation)
+select id, jsonb_build_object('value', value), explanation from sample_numeric
+on conflict do nothing;
+
+insert into public.packages (id, bank_id, title) values
+  ('5a3b1c00-0000-4000-8000-000000000004', '5a3b1c00-0000-4000-8000-000000000002', 'Gói mẫu'),
+  ('5a3b1c00-0000-4000-8000-000000000007', '5a3b1c00-0000-4000-8000-000000000002', 'Gói mẫu ba dạng câu')
+on conflict do nothing;
+
+insert into public.package_parts (package_id, position, type, draw, group_size, draw_count, points) values
+  ('5a3b1c00-0000-4000-8000-000000000004', 1, 'multiple_choice', 'random', null, 8, 1),
+  ('5a3b1c00-0000-4000-8000-000000000004', 2, null, 'random', 3, 1, 1),
+  ('5a3b1c00-0000-4000-8000-000000000007', 1, 'multiple_choice', 'random', null, 4, 0.25),
+  ('5a3b1c00-0000-4000-8000-000000000007', 2, 'true_false', 'all', null, null, 1),
+  ('5a3b1c00-0000-4000-8000-000000000007', 3, 'numeric', 'all', null, null, 0.5)
 on conflict do nothing;
 
 insert into public.exams (id, owner_id, package_id, title, code, access, description, rules,
@@ -130,4 +208,11 @@ insert into public.exams (id, owner_id, package_id, title, code, access, safekey
   ('5a3b1c00-0000-4000-8000-000000000006', '5a3b1c00-0000-4000-8000-000000000001',
    '5a3b1c00-0000-4000-8000-000000000004', 'Bài mẫu kiểu đề giấy', 'EX-MAUGAY234567', 'restricted', '1234',
    $md$Đề giấy kèm phiếu trả lời, có trừ điểm câu sai.$md$, true, true, 30, 'paper', 'never', true)
+on conflict do nothing;
+
+insert into public.exams (id, owner_id, package_id, title, code, access, description,
+  shuffle_options, time_limit_minutes, true_false_scale) values
+  ('5a3b1c00-0000-4000-8000-000000000008', '5a3b1c00-0000-4000-8000-000000000001',
+   '5a3b1c00-0000-4000-8000-000000000007', 'Đề mẫu ba dạng câu', 'EX-MAUBAD234567', 'public',
+   $md$Gồm 4 câu trắc nghiệm, 2 câu đúng sai tính theo đề THPT 2025 và 4 câu trả lời ngắn.$md$, true, 30, 'thpt_2025')
 on conflict do nothing;

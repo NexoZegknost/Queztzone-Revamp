@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Mở http://localhost:3000. Hai bài mẫu có mã `EX-MAUTHU234567` và `EX-MAUGAY234567` (mã khóa `1234`).
+Mở http://localhost:3000. Ba bài mẫu có mã `EX-MAUTHU234567`, `EX-MAUBAD234567` (đủ ba dạng câu) và `EX-MAUGAY234567` (mã khóa `1234`).
 
 Backend không nằm ở `http://localhost:8080` thì đặt biến môi trường `BACKEND_URL` khi build và khi chạy.
 

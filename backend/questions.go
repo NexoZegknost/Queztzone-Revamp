@@ -393,33 +393,50 @@ func (q *questionInput) check() error {
 	if q.Status != "draft" && q.Status != "active" {
 		return errInvalidRequest
 	}
+	var content questionContent
+	var key answerKey
+	if json.Unmarshal(q.Content, &content) != nil || json.Unmarshal(q.Answer, &key) != nil {
+		return errInvalidRequest
+	}
 	switch q.Type {
 	case "multiple_choice":
-		var content multipleChoiceContent
-		var key multipleChoiceKey
-		if json.Unmarshal(q.Content, &content) != nil || json.Unmarshal(q.Answer, &key) != nil ||
-			len(content.Options) < 2 || len(content.Options) > 10 {
+		if !validOptions(content.Options, 2) || !content.Multiple && len(key.Correct) > 1 {
 			return errInvalidRequest
-		}
-		ids := map[string]bool{}
-		for _, o := range content.Options {
-			if o.ID == "" || len(o.ID) > 40 || ids[o.ID] {
-				return errInvalidRequest
-			}
-			ids[o.ID] = true
 		}
 		slices.Sort(key.Correct)
 		key.Correct = append([]string{}, slices.Compact(key.Correct)...) // never null
 		for _, id := range key.Correct {
-			if !ids[id] {
+			if !hasOption(content.Options, id) {
 				return errInvalidRequest
 			}
 		}
-		if !content.Multiple && len(key.Correct) > 1 {
+		q.Content, _ = json.Marshal(map[string]any{
+			"options": content.Options, "multiple": content.Multiple, "fixedOrder": content.FixedOrder})
+		q.Answer, _ = json.Marshal(map[string]any{"correct": key.Correct})
+	case "true_false":
+		if !validOptions(content.Statements, 1) {
 			return errInvalidRequest
 		}
-		q.Content, _ = json.Marshal(content)
-		q.Answer, _ = json.Marshal(key)
+		if key.Statements == nil {
+			key.Statements = map[string]bool{}
+		}
+		for id := range key.Statements {
+			if !hasOption(content.Statements, id) {
+				return errInvalidRequest
+			}
+		}
+		q.Content, _ = json.Marshal(map[string]any{
+			"statements": content.Statements, "fixedOrder": content.FixedOrder})
+		q.Answer, _ = json.Marshal(map[string]any{"statements": key.Statements})
+	case "numeric":
+		key.Value = cleanNumber(key.Value)
+		if content.Exact && content.Decimals == nil ||
+			content.Decimals != nil && (*content.Decimals < 0 || *content.Decimals > 6) ||
+			key.Value != "" && !numberPattern.MatchString(key.Value) {
+			return errInvalidRequest
+		}
+		q.Content, _ = json.Marshal(map[string]any{"exact": content.Exact, "decimals": content.Decimals})
+		q.Answer, _ = json.Marshal(map[string]any{"value": key.Value})
 	default:
 		return errInvalidRequest
 	}
@@ -429,23 +446,41 @@ func (q *questionInput) check() error {
 	return nil
 }
 
+func validOptions(options []option, least int) bool {
+	ids := map[string]bool{}
+	for _, o := range options {
+		if o.ID == "" || len(o.ID) > 40 || ids[o.ID] {
+			return false
+		}
+		ids[o.ID] = true
+	}
+	return len(options) >= least && len(options) <= 10
+}
+
+func hasOption(options []option, id string) bool {
+	return slices.ContainsFunc(options, func(o option) bool { return o.ID == id })
+}
+
 // complete reports whether a question can be put in a test. Formulas are only checked in the browser.
 func (q *questionInput) complete() error {
 	blank := func(text string) bool { return strings.TrimSpace(text) == "" }
 	if blank(q.Prompt) || q.Group != nil && blank(q.Group.Prompt) {
 		return errIncomplete
 	}
-	switch q.Type {
-	case "multiple_choice":
-		var content multipleChoiceContent
-		var key multipleChoiceKey
-		if err := errors.Join(json.Unmarshal(q.Content, &content), json.Unmarshal(q.Answer, &key)); err != nil {
-			return err
-		}
-		if len(key.Correct) == 0 || slices.ContainsFunc(content.Options, func(o option) bool { return blank(o.Text) }) {
-			return errIncomplete
-		}
-	default:
+	var content questionContent
+	var key answerKey
+	if err := errors.Join(json.Unmarshal(q.Content, &content), json.Unmarshal(q.Answer, &key)); err != nil {
+		return err
+	}
+	if slices.ContainsFunc(slices.Concat(content.Options, content.Statements), func(o option) bool { return blank(o.Text) }) {
+		return errIncomplete
+	}
+	hasKey := map[string]bool{
+		"multiple_choice": len(key.Correct) > 0,
+		"true_false":      len(key.Statements) > 0 && len(key.Statements) == len(content.Statements),
+		"numeric":         key.Value != "",
+	}
+	if !hasKey[q.Type] {
 		return errIncomplete
 	}
 	return nil
@@ -737,21 +772,19 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 		Score     float64 `json:"score"`
 	}
 	rows, _ := tx.Query(ctx, `
-		select aq.attempt_id::text, q.type, k.answer, aq.answer, aq.points::float8, aq.penalty::float8
+		select aq.attempt_id::text, q.type, q.content, k.answer, aq.answer, aq.points::float8, aq.penalty::float8, aq.thpt_scale
 		from public.attempt_questions aq
 		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
 		join public.question_keys k on k.question_id = q.id
 		where aq.question_id = $1::uuid and a.submitted_at is not null`, questionID)
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (result scored, err error) {
-		var kind string
-		var key multipleChoiceKey
-		var answer *multipleChoiceResponse
-		var points, penalty float64
-		if err := row.Scan(&result.AttemptID, &kind, &key, &answer, &points, &penalty); err != nil {
+		var q answeredQuestion
+		err = row.Scan(&result.AttemptID, &q.kind, &q.content, &q.key, &q.answer, &q.points, &q.penalty, &q.thptScale)
+		if err != nil {
 			return result, err
 		}
-		result.Score, err = scoreQuestion(kind, key, answer, points, penalty)
+		result.Score, err = q.score()
 		return result, err
 	})
 	if err != nil || len(scores) == 0 {

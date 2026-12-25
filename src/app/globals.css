@@ -29,6 +29,7 @@
   --color-highlight-foreground: var(--highlight-foreground);
   --color-notice: var(--notice);
   --color-notice-border: var(--notice-border);
+  --color-partial: var(--partial);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -94,6 +95,7 @@
   --highlight-foreground: #17183b;
   --notice: #fff1cc;
   --notice-border: #c98a12;
+  --partial: #855000;
   color-scheme: light;
 }
 
@@ -136,6 +138,7 @@
   --highlight-foreground: #fff7d6;
   --notice: #3a2f12;
   --notice-border: #c2922f;
+  --partial: #ffd27a;
   color-scheme: dark;
 }
 
@@ -163,6 +166,7 @@
   --muted-foreground: #4a4a4a;
   --border: #6b6b6b;
   --secondary: #efefef;
+  --secondary-foreground: #141414;
   --ring: #141414;
   --destructive: #b3243a;
   --highlight: #ffe27a;

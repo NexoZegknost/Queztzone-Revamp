@@ -251,7 +251,7 @@ func TestUsedQuestion(t *testing.T) {
 	if got := b.question(q.Number); got.Prompt != q.Prompt || got.Explanation != "Vì vậy." || !got.Used {
 		t.Fatalf("new version: %+v", got)
 	}
-	if list := b.list(sampleBank, ""); list.Total != 12 {
+	if list := b.list(sampleBank, ""); list.Total != 18 {
 		t.Errorf("old versions are listed: %d", list.Total)
 	}
 
@@ -278,7 +278,7 @@ func TestUsedQuestion(t *testing.T) {
 	}
 	b.call("PATCH", "/api/banks/"+sampleBank+"/questions",
 		fmt.Sprintf(`{"questions":[{"number":%d,"status":"active"}]}`, q.Number), 200, nil)
-	if list := b.list(sampleBank, "status=active"); list.Total != 12 {
+	if list := b.list(sampleBank, "status=active"); list.Total != 18 {
 		t.Errorf("restored: %d", list.Total)
 	}
 }
@@ -319,7 +319,7 @@ func TestQuestionAccess(t *testing.T) {
 			other.fail(request.method, request.path, request.body, request.want)
 		}
 	}
-	if list := owner.list(sampleBank, ""); list.Total != 12 {
+	if list := owner.list(sampleBank, ""); list.Total != 18 {
 		t.Errorf("the bank was changed: %+v", list)
 	}
 	if raw := other.call("GET", "/api/banks", "", 200, nil); strings.Contains(raw, sampleBank) {

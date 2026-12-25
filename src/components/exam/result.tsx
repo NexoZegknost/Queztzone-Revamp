@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, LockIcon, MinusIcon, XIcon } from "lucide-react";
+import { CheckIcon, ContrastIcon, LockIcon, MinusIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { Content } from "@/components/content";
@@ -9,8 +9,9 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { errorCode, errorText, examPath, type Exam, type Result, type ResultQuestion } from "@/lib/api";
 import { dateTime, duration, points } from "@/lib/format";
-import { groupLabel, letter } from "@/lib/layout";
+import { groupLabel } from "@/lib/layout";
 import { forgetAttempt, readStore } from "@/lib/storage";
+import { AnswerReview } from "./answer-review";
 
 export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "params">) {
   const { code } = use(params);
@@ -56,12 +57,9 @@ export function ResultView({ params }: Pick<PageProps<"/bai/[code]/ket-qua">, "p
   );
 }
 
-const verdict = ({ answer, key }: ResultQuestion) => {
-  if (!answer?.selected.length) return "blank";
-  const right =
-    answer.selected.length === key.correct.length && key.correct.every((id) => answer.selected.includes(id));
-  return right ? "right" : "wrong";
-};
+/** Server đã chấm, nên chỉ đọc điểm chứ không so lại đáp án. */
+const verdict = ({ answer, score, points }: ResultQuestion) =>
+  !answer ? "blank" : score >= points ? "right" : score > 0 ? "partial" : "wrong";
 
 function Summary({ code, title, result }: { code: string; title: string; result: Result }) {
   const { score, maxScore, questions, submittedBecause, unanswered, questionCount } = result;
@@ -103,7 +101,7 @@ function Summary({ code, title, result }: { code: string; title: string; result:
           )}
           <p>
             {questions
-              ? `Đúng ${count("right")}, sai ${count("wrong")}, bỏ trống ${count("blank")} trên ${questionCount} câu.`
+              ? `Đúng ${count("right")}${count("partial") ? `, đúng một phần ${count("partial")}` : ""}, sai ${count("wrong")}, bỏ trống ${count("blank")} trên ${questionCount} câu.`
               : `Bỏ trống ${unanswered} trên ${questionCount} câu.`}{" "}
             Thời gian làm: {duration(result.durationSeconds)}.
           </p>
@@ -135,6 +133,7 @@ function Summary({ code, title, result }: { code: string; title: string; result:
 
 const looks = {
   right: { icon: CheckIcon, text: "Đúng", color: "text-success" },
+  partial: { icon: ContrastIcon, text: "Đúng một phần", color: "text-partial" },
   wrong: { icon: XIcon, text: "Sai", color: "text-destructive" },
   blank: { icon: MinusIcon, text: "Bỏ trống", color: "text-muted-foreground" },
 };
@@ -167,17 +166,6 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
           const { icon: Icon, text, color } = looks[kind];
           const group = groups.find((g) => g.id === question.groupId);
           const firstOfGroup = group && shown[i - 1]?.groupId !== group.id;
-          const { options } = question.content;
-          const list = (ids: string[]) =>
-            options.map(
-              (option, n) =>
-                ids.includes(option.id) && (
-                  <div key={option.id} className="flex gap-2 font-semibold">
-                    <span>{letter(n)}.</span>
-                    <Content inline text={option.text} />
-                  </div>
-                ),
-            );
           return (
             <article key={question.position} className="rounded-[18px] border bg-card p-4.5 sm:p-5.5">
               <div className={`flex items-center gap-2 font-bold ${color}`}>
@@ -202,14 +190,7 @@ function Review({ groups, questions }: { groups: Result["groups"]; questions: Re
                 </div>
               )}
               <Content text={question.prompt} className="mt-2 mb-3 text-lg font-semibold" />
-              {kind === "wrong" && (
-                <div className="mb-2 rounded-lg bg-destructive-muted px-3.5 py-2.5">
-                  Bạn chọn {list(question.answer!.selected)}
-                </div>
-              )}
-              <div className="rounded-lg bg-success-muted px-3.5 py-2.5">
-                Đáp án đúng {list(question.key.correct)}
-              </div>
+              <AnswerReview question={question} />
               {question.explanation && (
                 <div className="mt-4">
                   <h4 className="mb-1 font-semibold">Giải thích</h4>

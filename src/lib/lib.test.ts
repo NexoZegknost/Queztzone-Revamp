@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { flipSign, isNumber, missing } from "./answer";
 import { clock, duration, plainCode, points } from "./format";
 import { addHighlight } from "./highlight";
 import { choiceGrid, columnChoices, groupLabel, sheetRows, splitPages } from "./layout";
@@ -58,4 +59,21 @@ it("formats numbers, time and codes", () => {
   expect(duration(648)).toBe("10 phút 48 giây");
   expect(points(-0.25)).toBe("−0,25");
   expect(plainCode(" ex-7kqm 2xrb")).toBe("EX7KQM2XRB");
+});
+
+it("accepts the numbers the server accepts", () => {
+  for (const text of ["4", "4,0", " 4.00 ", "-2.5", "−2,5", "+1"]) expect(isNumber(text), text).toBe(true);
+  for (const text of ["", "-", "4,", ",5", "1/2", "1.000,5", "bốn"]) expect(isNumber(text), text).toBe(false);
+  expect(["2,5", "-2,5", "−2,5", "", "-"].map(flipSign)).toEqual(["-2,5", "2,5", "2,5", "-", ""]);
+});
+
+it("tells what an answer still lacks", () => {
+  const statements = ["a", "b"].map((id) => ({ id, text: id }));
+  const trueFalse = { type: "true_false", content: { statements } } as const;
+  expect(missing(trueFalse, null)).toBe("Chưa trả lời");
+  expect(missing(trueFalse, { statements: { a: false } })).toBe("Mới chọn 1 trên 2 ý");
+  expect(missing(trueFalse, { statements: { a: false, b: true } })).toBe("");
+  const numeric = { type: "numeric", content: {} } as const;
+  expect(missing(numeric, { text: "4," })).toBe("Câu trả lời chưa phải là số");
+  expect(missing(numeric, { text: "4,5" })).toBe("");
 });
