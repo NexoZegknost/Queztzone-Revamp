@@ -495,7 +495,7 @@ export function ExamForm({
           </label>
           <Toggle
             label="Cần mã làm bài riêng cho mỗi lần làm"
-            hint="Lưu xong, tạo mã ở mục Mã làm bài rồi phát cho từng người. Mỗi mã dùng một lần."
+            hint="Lưu xong, tạo mã ở mục Mã làm bài rồi phát cho từng người. Mỗi mã dùng một lần. Thư mời tự kèm mã."
             checked={s.requireJoinkey}
             onChange={(requireJoinkey) => change({ requireJoinkey })}
           />
@@ -523,6 +523,12 @@ export function ExamForm({
               },
             ]}
             onChange={(showScore) => change({ showScore })}
+          />
+          <Toggle
+            label="Gửi email báo điểm cho Learner"
+            hint="Gửi khi điểm được công bố, cho người làm bài bằng tài khoản. Khách xem điểm trên trang."
+            checked={s.emailScores}
+            onChange={(emailScores) => change({ emailScores })}
           />
           <Cards
             legend="Công khai đáp án và lời giải"

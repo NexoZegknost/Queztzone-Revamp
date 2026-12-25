@@ -21,10 +21,15 @@ type server struct {
 	secureCookies bool
 	images        imageStore
 	ai            *aiClient // nil: AI is not configured
+	appURL        string
+	send          sendFunc
+	cronSecret    string // empty: nothing may start the email job
 }
 
-func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient) (http.Handler, error) {
-	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://"), images: images, ai: ai}
+func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAuth, ai *aiClient,
+	send sendFunc, cronSecret string) (http.Handler, error) {
+	s := &server{db: db, google: google, secureCookies: strings.HasPrefix(appURL, "https://"), images: images,
+		appURL: appURL, send: send, cronSecret: cronSecret, ai: ai}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(db))
 	mux.HandleFunc("GET /images/{id}", images.serve)
@@ -33,6 +38,7 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /auth/logout", api(s.signOut))
 	mux.HandleFunc("GET /api/me", api(s.getMe))
 	mux.HandleFunc("POST /api/me/lecturer", api(s.becomeLecturer))
+	mux.HandleFunc("PUT /api/me/notifications", api(s.setNotifications))
 	mux.HandleFunc("GET /api/exams", api(s.listExams))
 	mux.HandleFunc("GET /api/exams/{code}", api(s.getExam))
 	mux.HandleFunc("POST /api/codes", api(s.enterCode))
@@ -76,6 +82,13 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("POST /api/manage/exams/{exam}/joinkeys", api(s.createJoinkeys))
 	mux.HandleFunc("POST /api/manage/attempts/{attempt}/extra-time", api(s.addExtraTime))
 	mux.HandleFunc("DELETE /api/manage/attempts/{attempt}", api(s.deleteAttempt))
+
+	mux.HandleFunc("GET /api/manage/exams/{exam}/invitations", api(s.listInvitations))
+	mux.HandleFunc("POST /api/manage/exams/{exam}/invitations", api(s.addInvitations))
+	mux.HandleFunc("POST /api/manage/invitations/{invitation}/resend", api(s.resendInvitation))
+	mux.HandleFunc("DELETE /api/manage/invitations/{invitation}", api(s.deleteInvitation))
+	mux.HandleFunc("POST /api/invitations/{invitation}/decline", api(s.declineInvitation))
+	mux.HandleFunc("POST /api/jobs/emails", api(s.sendEmails))
 
 	csrf := http.NewCrossOriginProtection()
 	if err := csrf.AddTrustedOrigin(appURL); err != nil {

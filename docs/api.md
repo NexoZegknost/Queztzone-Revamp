@@ -48,9 +48,11 @@ Hai đường dẫn đầu là trang để trình duyệt chuyển tới, không
 | `POST /auth/logout` | xóa phiên, trả `{}` |
 | `GET /api/me` | trả `Me`, hoặc lỗi `not_signed_in` nếu là khách |
 | `POST /api/me/lecturer` | đổi tài khoản của mình sang Lecturer, trả `Me` |
+| `PUT /api/me/notifications` | gửi `{ enabled }` để bật hoặc tắt mọi email thông báo, trả `Me` |
+| `POST /api/invitations/{id}/decline` | người được mời không nhận thư của Lecturer đó nữa, không cần đăng nhập. Sai id thì `404 invitation_not_found` |
 
 ```ts
-type Me = { name: string; email: string; role: "learner" | "lecturer" };
+type Me = { name: string; email: string; role: "learner" | "lecturer"; emailNotifications: boolean };
 ```
 
 Đăng nhập không thành thì về `/login?error=…&next=…`, với `error` là `cancelled` (người dùng bấm hủy), `not_configured` (server chưa có `GOOGLE_CLIENT_ID`) hoặc `failed`. Server đã lọc `next` khi chuyển trang, nhưng ai cũng tự gõ được địa chỉ `/login` hay `/welcome`, nên giao diện phải tự kiểm tra `next` trước khi dùng.

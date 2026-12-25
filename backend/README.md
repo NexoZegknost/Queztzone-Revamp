@@ -29,6 +29,8 @@ Các API được mô tả ở [docs/api.md](../docs/api.md) (đăng nhập, là
 | `PORT` | Cổng, mặc định `8080` |
 | `APP_URL` | Địa chỉ trang web, mặc định `http://localhost:3000`. Yêu cầu từ trang khác bị từ chối. Bắt đầu bằng `https://` thì cookie chỉ đi qua HTTPS |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Client OAuth, cách tạo ở [docs/auth-design.md](../docs/auth-design.md#việc-bạn-cần-làm-trên-google). Thiếu thì server vẫn chạy, chỉ không đăng nhập được |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Máy chủ gửi email (cổng 465, TLS), ví dụ `smtp.gmail.com`, cách tạo tài khoản ở [docs/email-design.md](../docs/email-design.md#việc-bạn-cần-làm-trên-google). Thiếu `SMTP_HOST` thì server chỉ in email ra log |
+| `CRON_SECRET` | Chuỗi ngẫu nhiên từ 16 ký tự, để dịch vụ hẹn giờ gọi được việc gửi email. Thiếu thì không ai gọi được |
 | `IMAGES_DIR` | Thư mục ảnh, mặc định `images` |
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Đặt cả hai thì ảnh được lưu ở Supabase Storage thay cho thư mục, trong bucket công khai tên `images` phải tạo sẵn. Khóa này chỉ đặt ở server |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | Máy chủ AI có API kiểu OpenAI, ví dụ `https://…/v1`. Thiếu một trong ba thì các nút AI không hiện. Khóa này chỉ đặt ở server |
@@ -45,6 +47,16 @@ Khi chạy thật với Supabase, đổi `DATABASE_URL` và đặt hai biến �
 - `pool_max_conns=1`: trên Vercel, nhiều bản chạy cùng lúc, nên mỗi bản chỉ giữ một kết nối.
 
 Khi chạy migration, dùng **Session pooler** (cổng 5432). Không commit các chuỗi kết nối này lên GitHub.
+
+## Gửi email
+
+Việc gửi email chạy mỗi khi có yêu cầu này, khi chạy thật thì đặt lịch 15 phút một lần:
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" http://localhost:8080/api/jobs/emails
+```
+
+Kết quả là `{"sent": 3}`. Quy tắc nằm ở [docs/email-design.md](../docs/email-design.md).
 
 ## Kiểm tra
 

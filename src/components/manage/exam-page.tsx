@@ -10,12 +10,14 @@ import { newSettings, type OwnExam, type Package } from "@/lib/manage";
 import { Attempts } from "./attempts";
 import { ExamForm } from "./exam-form";
 import { textLink } from "./fields";
+import { Invitations } from "./invitations";
 import { Joinkeys } from "./joinkeys";
 
 const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
   ["ma-lam-bai", "Mã làm bài"],
+  ["nguoi-duoc-moi", "Người được mời"],
 ] as const;
 
 const Loading = () => <p className="text-muted-foreground">Đang tải bài kiểm tra…</p>;
@@ -44,7 +46,7 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
           aria-current={tab === value ? "page" : undefined}
           {...guard}
-          className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-3.5 font-medium outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"
+          className="flex min-h-11 flex-none items-center border-b-3 border-transparent px-2.5 sm:px-3.5 font-medium outline-ring focus-visible:-outline-offset-2 focus-visible:outline-2 aria-[current=page]:border-ring aria-[current=page]:font-semibold"
         >
           {label}
         </Link>
@@ -59,7 +61,13 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
       </Link>
       <h1 className="mt-1 mb-3 text-[28px]/tight font-extrabold wrap-anywhere">{exam.title}</h1>
       {tabs()}
-      {tab === "ma-lam-bai" ? <Joinkeys id={id} exam={exam} /> : <Attempts id={id} exam={exam} />}
+      {tab === "ma-lam-bai" ? (
+        <Joinkeys id={id} exam={exam} />
+      ) : tab === "nguoi-duoc-moi" ? (
+        <Invitations id={id} exam={exam} />
+      ) : (
+        <Attempts id={id} exam={exam} />
+      )}
     </>
   );
 }

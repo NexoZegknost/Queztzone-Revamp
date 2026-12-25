@@ -50,6 +50,7 @@ export type Settings = Pick<
   scoring: "fair" | "free";
   multiplyByLevel: boolean;
   points: { number: number; points: number }[];
+  emailScores: boolean;
 };
 export type OwnExam = Settings & { code: string; attemptCount: number };
 export type ListedExam = ExamSummary &
@@ -71,7 +72,15 @@ export type ListedAttempt = {
   deviceConflicts: number;
   resumeCode: string | null;
 };
-export type Joinkey = { code: string; usedAt: string | null; usedBy: string | null };
+export type Joinkey = { code: string; usedAt: string | null; usedBy: string | null; sentTo: string | null };
+
+export type Invitation = {
+  id: string;
+  email: string;
+  status: "waiting" | "invited" | "reminded" | "submitted" | "declined";
+  invitedAt: string | null;
+  remindedAt: string | null;
+};
 
 export const ACCESS = { private: "Riêng tư", restricted: "Hạn chế", public: "Công khai" };
 export const INFO_FIELDS = [
@@ -110,6 +119,7 @@ export const newSettings = (packageId: string): Settings => ({
   penalizeWrong: false,
   penaltyRate: null,
   points: [],
+  emailScores: true,
 });
 
 /** Không đếm được số lần làm của khách, trừ khi mỗi lượt tốn một joinkey. */
@@ -161,6 +171,13 @@ export const fromInputTime = (value: string) => (value ? new Date(`${value}:00+0
 export function status(exam: Pick<ListedExam, "access" | "state">) {
   if (exam.access === "private") return "Riêng tư";
   return { open: "Đang mở", not_open: "Sắp mở", closed: "Đã đóng" }[exam.state];
+}
+
+/** Tách danh sách email vừa dán, bỏ địa chỉ trùng. Server kiểm tra lại. */
+export function readEmails(text: string) {
+  const all = [...new Set(text.toLowerCase().split(/[\s,;]+/).filter(Boolean))];
+  const valid = (email: string) => /^[!-?A-~]+@[a-z0-9.-]+\.[a-z0-9-]+$/.test(email);
+  return { emails: all.filter(valid), invalid: all.filter((email) => !valid(email)) };
 }
 
 export const examUrl = (code: string) => `${location.origin}/bai/${code}`;

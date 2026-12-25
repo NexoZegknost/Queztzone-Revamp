@@ -49,7 +49,14 @@ func main() {
 	if ai == nil {
 		log.Print("AI_BASE_URL, AI_API_KEY or AI_MODEL is not set, AI is off")
 	}
-	handler, err := routes(db, appURL, newImageStore(), google, ai)
+	send := logMail
+	if host := os.Getenv("SMTP_HOST"); host != "" {
+		send = mailer{addr: host + ":465", user: os.Getenv("SMTP_USER"), password: os.Getenv("SMTP_PASSWORD"),
+			timeout: emailSendTimeout}.send
+	} else {
+		log.Print("SMTP_HOST is not set, emails are only written to the log")
+	}
+	handler, err := routes(db, appURL, newImageStore(), google, ai, send, os.Getenv("CRON_SECRET"))
 	if err != nil {
 		log.Fatal(err)
 	}

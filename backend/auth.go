@@ -197,6 +197,8 @@ type user struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Role  string `json:"role"`
+
+	EmailNotifications bool `json:"emailNotifications"`
 }
 
 // sessionHash is nil when the browser sent no session cookie.
@@ -216,9 +218,10 @@ func (s *server) currentUser(r *http.Request) (*user, error) {
 		return nil, errNotSignedIn
 	}
 	var u user
-	err := s.db.QueryRow(r.Context(), `select u.id::text, u.name, u.email, u.role
+	err := s.db.QueryRow(r.Context(), `select u.id::text, u.name, u.email, u.role, u.email_notifications
 		from public.sessions s join public.users u on u.id = s.user_id
-		where s.token_hash = $1 and s.expires_at > now()`, hash).Scan(&u.ID, &u.Name, &u.Email, &u.Role)
+		where s.token_hash = $1 and s.expires_at > now()`, hash).
+		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.EmailNotifications)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errNotSignedIn
 	}
@@ -250,5 +253,22 @@ func (s *server) becomeLecturer(_ http.ResponseWriter, r *http.Request) (any, er
 	}
 	u.Role = "lecturer"
 	_, err = s.db.Exec(r.Context(), `update public.users set role = $2 where id = $1::uuid`, u.ID, u.Role)
+	return u, err
+}
+
+// setNotifications starts a new summary period, so that turning emails on again does not report the time in between.
+func (s *server) setNotifications(_ http.ResponseWriter, r *http.Request) (any, error) {
+	u, err := s.currentUser(r)
+	if err != nil {
+		return nil, err
+	}
+	var body struct{ Enabled *bool }
+	if readBody(r, &body) != nil || body.Enabled == nil {
+		return nil, errInvalidRequest
+	}
+	u.EmailNotifications = *body.Enabled
+	_, err = s.db.Exec(r.Context(), `update public.users set email_notifications = $2,
+		digest_sent_at = case when email_notifications then digest_sent_at else now() end
+		where id = $1::uuid`, u.ID, u.EmailNotifications)
 	return u, err
 }
