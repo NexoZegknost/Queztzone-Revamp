@@ -1,6 +1,6 @@
 "use client";
 
-import { ChartLineIcon, ClipboardListIcon, DatabaseIcon, HistoryIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon } from "lucide-react";
+import { ChartLineIcon, ClipboardListIcon, DatabaseIcon, HistoryIcon, HouseIcon, LogInIcon, MenuIcon, PackageIcon, RepeatIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -12,6 +12,7 @@ import type { Me } from "@/lib/api";
 const home = { href: "/", label: "Trang chủ", icon: HouseIcon };
 const past = { href: "/bai-da-lam", label: "Bài đã làm", icon: HistoryIcon };
 const progress = { href: "/tien-bo", label: "Tiến bộ", icon: ChartLineIcon };
+const review = { href: "/on-tap", label: "Ôn tập", icon: RepeatIcon };
 const resume = { href: "/lam-tiep", label: "Làm tiếp bằng mã", icon: LogInIcon };
 const teaching = [
   { href: "/ngan-hang", label: "Ngân hàng câu hỏi", icon: DatabaseIcon },
@@ -39,6 +40,7 @@ export function SiteNav({ onNavigate }: { onNavigate?: () => void }) {
       {item(home)}
       {me && item(past)}
       {me && item(progress)}
+      {me && item(review)}
       {!!error && item(resume)}
       {me?.role === "lecturer" && (
         <>

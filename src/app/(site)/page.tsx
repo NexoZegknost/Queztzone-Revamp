@@ -2,6 +2,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
 import { CodeForm } from "@/components/code-form";
+import { StudyReminder } from "@/components/study/reminder";
 import { Unfinished } from "@/components/unfinished";
 import { buttonVariants } from "@/components/ui/button";
 import type { ExamSummary } from "@/lib/api";
@@ -12,6 +13,7 @@ export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <>
       <Unfinished />
+      <StudyReminder />
       <h1 className="mb-3 text-[17px] font-semibold">Vào bài kiểm tra</h1>
       <section className="mb-9 flex flex-wrap gap-6 rounded-[18px] border bg-card p-4.5 sm:p-5.5">
         <div className="flex-[1_1_17rem]">

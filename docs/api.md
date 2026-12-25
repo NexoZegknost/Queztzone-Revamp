@@ -37,6 +37,7 @@ Lỗi luôn có dạng sau. Giao diện dựa vào `error`, còn `message` hiệ
 | 409 | `other_device` | nơi khác đang giữ quyền ghi |
 | 409 | `submitted` | bài đã nộp, kể cả do hết giờ hoặc do vi phạm hai thiết bị |
 | 409 | `not_submitted` | xem kết quả khi chưa nộp |
+| 409 | `not_due` | câu chưa tới ngày ôn, vừa được ôn xong, hoặc không nằm trong lịch ôn |
 | 409 | `username_taken` | tên đăng nhập đã có người dùng |
 | 410 | `link_expired` | liên kết trong email đã dùng, hết hạn hoặc không còn đúng địa chỉ |
 | 429 | `slow_down` | thử đăng nhập, đăng ký hoặc xin gửi thư quá nhiều lần |
@@ -346,6 +347,35 @@ type Progress = {
   }[];
 };
 ```
+
+## Ôn tập
+
+Cần đăng nhập. Một câu vào lịch ôn khi lần trả lời gần nhất đã công bố đáp án chưa đúng hoàn toàn, không kể lượt luyện lại câu sai, vì lượt đó làm ngay sau khi xem đáp án. Câu của bài chưa công bố, không bao giờ công bố hay bị ẩn lại đáp án không nằm trong lịch và không được đếm.
+
+Câu sai quay lại sau 1 ngày. Mỗi lần ôn đúng thì sau 3, 7, 14 rồi 30 ngày, đúng năm lần liên tiếp là thuộc. Ôn sai, đúng một phần hoặc bỏ trống thì ngày mai ôn lại từ đầu. Câu hiện theo phiên bản học sinh đã làm.
+
+| Đường dẫn | Việc |
+|---|---|
+| `GET /api/me/study` | trả `Study` |
+| `GET /api/me/review` | trả `{ groups, questions }`, tối đa 20 câu tới hạn, cũ trước. Mỗi câu như khi làm bài, thêm `number` và `step` (số lần liên tiếp đã ôn đúng), `points` là 0, không có đáp án |
+| `POST /api/me/review/{number}` | gửi `{ answer }`, `null` là chưa nhớ. Trả `{ question, nextOn }`, câu có kèm đáp án như câu đã chốt, `nextOn` là `null` khi đã thuộc |
+
+```ts
+type Study = { // ngày có dạng 2026-12-31, giờ Việt Nam
+  due: number; // số câu cần ôn hôm nay
+  scheduled: number; // số câu chờ tới ngày khác
+  nextOn: string | null; // ngày gần nhất trong số đó
+  streak: number; // số ngày học liên tiếp tới hôm nay, hoặc tới hôm qua nếu hôm nay chưa học
+  bestStreak: number;
+  today: string;
+  days: string[]; // các ngày có học trong 7 ngày gần nhất
+  attempts: number; // ba tổng dùng cho huy hiệu, không giảm khi bài bị xóa
+  reviews: number;
+  mastered: number;
+};
+```
+
+Ngày có học là ngày nộp một bài có trả lời ít nhất một câu, hoặc ôn ít nhất một câu. Bài làm lúc là khách không tính.
 
 ## Luyện tập và đấu trường
 
