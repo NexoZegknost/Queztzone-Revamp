@@ -67,6 +67,7 @@ erDiagram
 |---|---|---|
 | `users`, `sessions` | tài khoản Google, phiên đăng nhập | mã tài khoản, email, tên, quyền, có nhận email hay không |
 | `images` | ảnh đã tải lên | chủ ảnh, dung lượng |
+| `audio` | file nghe đã tải lên | chủ file, dung lượng |
 | `banks` | ngân hàng câu hỏi, ví dụ "Toán 9" | chủ, tên |
 | `chapters` | chương của một ngân hàng | thứ tự, tên |
 | `questions` | câu hỏi | mã số, chương, mức độ, trạng thái, `type`, đề bài, `content` (JSON) |
@@ -336,6 +337,13 @@ Cho tam giác như hình, biết $AB = 3$ và $AC = 4$. Tính $BC$.
 - **Ai có đường dẫn đều xem được ảnh.** `id` là ngẫu nhiên nên không đoán được. Ảnh trong lời giải chỉ lộ đường dẫn khi lời giải được gửi đi.
 - **Dọn ảnh thừa.** Ảnh quá một ngày thì xóa được nếu không còn được nhắc tới ở đề bài, phương án, lời giải, phần chung của nhóm, hay thông tin và quy tắc của bài kiểm tra, tính cả các bản cũ đã cất. Làm thành một lệnh chạy tay khi cần.
 - **Giới hạn miễn phí** của Supabase Storage là [1 GB lưu trữ](https://supabase.com/docs/guides/platform/manage-your-usage/storage-size), khoảng 5.000 ảnh 200 KB. [Băng thông](https://supabase.com/docs/guides/platform/manage-your-usage/egress) là 5 GB mỗi tháng cộng 5 GB từ bộ nhớ đệm CDN, dùng chung cho cả dự án Supabase.
+
+### File nghe
+
+- Viết như ảnh: `![Bài nghe 1](/audio/<id>.mp3)`, nên đề, phần dùng chung và lời giải của dạng câu nào cũng dùng được, và một bài nghe dùng chung cho cả nhóm câu.
+- Nhận MP3 và M4A, tối đa 4 MB vì Vercel chỉ cho mỗi request 4,5 MB. Mỗi Lecturer có 100 MB. 4 MB chứa khoảng 8 phút MP3 ở 64 kbps.
+- Lưu cùng kho với ảnh, trong thư mục `audio/`. Cũng không bao giờ bị ghi đè, và ai có đường dẫn đều nghe được.
+- Kho và băng thông miễn phí dùng chung với ảnh: 1 GB chứa được mười Lecturer dùng hết phần của mình. Một lớp 40 học sinh nghe file 4 MB tốn khoảng 160 MB trong 5 GB mỗi tháng.
 
 ## Dạng câu hỏi
 

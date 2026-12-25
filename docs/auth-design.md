@@ -30,7 +30,7 @@ Khách không phải là một quyền trong database. Khách là người khôn
 
 ## Luồng đăng nhập
 
-Trình duyệt chỉ thấy một địa chỉ. Next.js chuyển tiếp `/api/*`, `/auth/*` và `/images/*` tới server Go bằng `rewrites`, nên cookie luôn cùng một tên miền và không cần CORS.
+Trình duyệt chỉ thấy một địa chỉ. Next.js chuyển tiếp `/api/*`, `/auth/*`, `/images/*` và `/audio/*` tới server Go bằng `rewrites`, nên cookie luôn cùng một tên miền và không cần CORS.
 
 ```mermaid
 sequenceDiagram

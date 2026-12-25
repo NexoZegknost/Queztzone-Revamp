@@ -329,6 +329,7 @@ func TestQuestionAccess(t *testing.T) {
 		{"PUT", questionPath, questionBody("?", "draft", ""), errQuestionNotFound},
 		{"DELETE", questionPath, "", errQuestionNotFound},
 		{"POST", "/api/images", "x", errInvalidImage},
+		{"POST", "/api/audio", "x", errInvalidAudio},
 	} {
 		guest.fail(request.method, request.path, request.body, errNotSignedIn)
 		learner.fail(request.method, request.path, request.body, errLecturerOnly)
@@ -382,17 +383,23 @@ func TestSupabaseStorage(t *testing.T) {
 	}))
 	defer storage.Close()
 	store := imageStore{supabaseURL: storage.URL, supabaseKey: "secret"}
-	if err := store.save(t.Context(), client1, []byte("data")); err != nil {
+	if err := store.save(t.Context(), client1+".jpg", "image/jpeg", []byte("data")); err != nil {
 		t.Error(err)
 	}
 	status = http.StatusForbidden
-	if err := store.save(t.Context(), client1, []byte("data")); err == nil {
+	if err := store.save(t.Context(), client1+".jpg", "image/jpeg", []byte("data")); err == nil {
 		t.Error("a refused upload must fail")
 	}
 	w, r := httptest.NewRecorder(), httptest.NewRequest("GET", "/images/"+client1, nil)
 	r.SetPathValue("id", client1)
 	store.serve(w, r)
 	if want := storage.URL + "/storage/v1/object/public/images/" + client1 + ".jpg"; w.Header().Get("Location") != want {
+		t.Errorf("redirect: %q", w.Header().Get("Location"))
+	}
+	w, r = httptest.NewRecorder(), httptest.NewRequest("GET", "/audio/"+client1+".mp3", nil)
+	r.SetPathValue("file", client1+".mp3")
+	store.serveAudio(w, r)
+	if want := storage.URL + "/storage/v1/object/public/images/audio/" + client1 + ".mp3"; w.Header().Get("Location") != want {
 		t.Errorf("redirect: %q", w.Header().Get("Location"))
 	}
 }
