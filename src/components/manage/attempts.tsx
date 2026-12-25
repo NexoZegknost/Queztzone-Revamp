@@ -109,7 +109,7 @@ export function Attempts({ id, exam }: { id: string; exam: OwnExam }) {
               {a.submittedAt ? (
                 <>
                   <p className="text-lg font-bold">
-                    {points(a.score!)} / {points(a.maxScore)}
+                    {a.score === null ? "Chờ chấm tự luận" : `${points(a.score)} / ${points(a.maxScore)}`}
                   </p>
                   <p className="text-sm text-muted-foreground">Làm trong {duration(a.durationSeconds!)}</p>
                 </>

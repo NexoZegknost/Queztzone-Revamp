@@ -32,7 +32,7 @@ export function Arena({
   const locked = !!question && isLocked(question);
   const [codeOpen, setCodeOpen] = useState(!!attempt.resumeCode && attempt.secondsElapsed < 30);
   const group = groups.find((g) => g.id === question?.groupId);
-  const score = questions.reduce((sum, q) => sum + (isLocked(q) ? q.score : 0), 0);
+  const score = questions.reduce((sum, q) => sum + (isLocked(q) ? (q.score ?? 0) : 0), 0);
   const disabled = state.phase !== "open" || state.locking;
   const onEntry = useCallback((at: number, change: Partial<Entry>) => session.setEntry(at, change), [session]);
 

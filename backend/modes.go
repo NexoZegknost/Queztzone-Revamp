@@ -112,7 +112,7 @@ func (s *server) lockAnswer(_ http.ResponseWriter, r *http.Request) (any, error)
 			return err
 		}
 		if tag.RowsAffected() == 1 {
-			if _, _, err := scoreAnswers(ctx, tx, a.id, body.Position); err != nil {
+			if _, _, _, err := scoreAnswers(ctx, tx, a.id, body.Position); err != nil {
 				return err
 			}
 		}

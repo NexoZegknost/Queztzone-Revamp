@@ -12,7 +12,7 @@ export function usePages<K extends string, T extends { id: string }>(path: strin
     let live = true;
     Promise.all(
       Array.from({ length: pages }, (_, i) =>
-        api<Record<K, T[]> & { total: number }>(`${path}?offset=${i * PAGE}`),
+        api<Record<K, T[]> & { total: number }>(`${path}${path.includes("?") ? "&" : "?"}offset=${i * PAGE}`),
       ),
     ).then(
       (parts) => {
@@ -29,6 +29,7 @@ export function usePages<K extends string, T extends { id: string }>(path: strin
   }, [path, key, pages, version]);
   return {
     items: state?.items,
+    total: state?.total,
     error: state?.error,
     reload: () => setVersion((n) => n + 1),
     more: state && pages * PAGE < state.total ? () => setPages(pages + 1) : undefined,

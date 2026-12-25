@@ -74,6 +74,11 @@ export function ExamsPage() {
               <Link href={`/bai-kiem-tra/${e.id}?muc=luot-lam`} className={cn(buttonVariants({ variant: "outline" }))}>
                 {e.attemptCount} lượt làm
               </Link>
+              {e.ungraded > 0 && (
+                <Link href={`/bai-kiem-tra/${e.id}?muc=cham-bai`} className={cn(buttonVariants({ variant: "outline" }))}>
+                  {e.ungraded} bài chờ chấm
+                </Link>
+              )}
               {e.newFeedback > 0 && (
                 <Link href={`/bai-kiem-tra/${e.id}?muc=gop-y`} className={cn(buttonVariants({ variant: "outline" }))}>
                   {e.newFeedback} góp ý mới

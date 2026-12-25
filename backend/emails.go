@@ -284,10 +284,10 @@ func (s *server) nextScore(ctx context.Context, tx pgx.Tx) (*outgoing, error) {
 	rows, _ := tx.Query(ctx, `
 		with released as (
 		  select a.id, a.learner_id, a.exam_id,
-		         case e.show_score when 'after_close' then greatest(a.submitted_at, e.closes_at)
-		                           else a.submitted_at end as released_at
+		         case e.show_score when 'after_close' then greatest(a.submitted_at, e.closes_at, a.graded_at)
+		                           else greatest(a.submitted_at, a.graded_at) end as released_at
 		  from public.attempts a join public.exams e on e.id = a.exam_id
-		  where a.submitted_at is not null and a.result_emailed_at is null and a.retry_of is null and e.email_scores
+		  where a.score is not null and a.result_emailed_at is null and a.retry_of is null and e.email_scores
 		    and (e.show_score = 'after_submit' or public.exam_finished(e.id))
 		), next as (
 		  select r.learner_id, r.exam_id

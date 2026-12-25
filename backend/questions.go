@@ -489,6 +489,8 @@ func (q *questionInput) check() error {
 		sortByID(content.Items)
 		q.Content, _ = json.Marshal(map[string]any{"items": content.Items})
 		q.Answer, _ = json.Marshal(map[string]any{"order": key.Order})
+	case "essay":
+		q.Content, q.Answer = json.RawMessage(`{}`), json.RawMessage(`{}`)
 	default:
 		return errInvalidRequest
 	}
@@ -543,6 +545,7 @@ func (q *questionInput) complete() error {
 		"numeric":         key.Value != "",
 		"matching":        len(key.Pairs) > 0 && len(key.Pairs) == len(content.Left),
 		"ordering":        len(key.Order) > 0,
+		"essay":           true, // the Lecturer scores it
 		"fill_blank": len(content.Blanks) > 0 && !slices.ContainsFunc(content.Blanks, func(id string) bool {
 			return len(key.Blanks[id]) == 0
 		}),
@@ -850,7 +853,7 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 		join public.attempts a on a.id = aq.attempt_id
 		join public.questions q on q.id = aq.question_id
 		join public.question_keys k on k.question_id = q.id
-		where aq.question_id = $1::uuid and a.submitted_at is not null`, questionID)
+		where aq.question_id = $1::uuid and a.submitted_at is not null and q.type <> 'essay'`, questionID)
 	scores, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (result scored, err error) {
 		var q answeredQuestion
 		var speed float64
@@ -880,7 +883,7 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 		from public.attempts a join public.attempt_questions aq on aq.attempt_id = a.id
 		where a.id in (select attempt_id from public.attempt_questions where question_id = $1::uuid)
 		  and a.submitted_at is not null
-		group by a.id`, questionID)
+		group by a.id having count(*) = count(aq.score) -- others wait for an essay to be scored`, questionID)
 	totals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (total scored, err error) {
 		var earned, possible, maxScore float64
 		err = row.Scan(&total.AttemptID, &earned, &possible, &maxScore)
@@ -897,7 +900,7 @@ func regrade(ctx context.Context, tx pgx.Tx, questionID string) (int, error) {
 	_, err = tx.Exec(ctx, `update public.attempts a set score = s.score
 		from jsonb_to_recordset($1::jsonb) as s (attempt_id uuid, score numeric)
 		where a.id = s.attempt_id`, string(totalsJSON))
-	return len(totals), err
+	return len(scores), err
 }
 
 // deleteQuestion deletes a question nobody has seen, and archives any other.

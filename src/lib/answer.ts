@@ -7,6 +7,7 @@ export const TYPE: Record<QuestionType, string> = {
   fill_blank: "Điền chỗ trống",
   matching: "Nối cặp",
   ordering: "Sắp xếp thứ tự",
+  essay: "Tự luận",
 };
 
 /** Cùng quy tắc với parseNumber trong backend/scoring.go. */
@@ -22,6 +23,7 @@ export function missing({ type, content }: Pick<Question, "type" | "content">, a
     return part(Object.keys(answer?.pairs ?? {}).length, content.left.length, "cặp");
   if (type === "ordering" && "items" in content)
     return part(answer?.order?.length ?? 0, content.items.length, "mục");
+  if (type === "essay") return answer?.essay?.trim() ? "" : "Chưa trả lời";
   if (type === "true_false" && "statements" in content) {
     const total = content.statements.length;
     const chosen = Object.keys(answer?.statements ?? {}).length;

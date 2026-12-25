@@ -32,7 +32,9 @@ export function PastAttempts() {
             <p className="flex-[1_1_140px]">
               {a.score === null ? (
                 <span className="text-muted-foreground">
-                  Điểm công bố sau {a.closesAt ? `${dateTime(a.closesAt)}, khi đề đóng` : "khi đề đóng"}
+                  {a.ungraded > 0
+                    ? "Chờ giáo viên chấm tự luận"
+                    : `Điểm công bố sau ${a.closesAt ? `${dateTime(a.closesAt)}, khi đề đóng` : "khi đề đóng"}`}
                 </span>
               ) : (
                 <b className="text-lg">

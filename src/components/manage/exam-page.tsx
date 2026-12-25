@@ -9,6 +9,7 @@ import { useApi } from "@/hooks/use-api";
 import type { Me } from "@/lib/api";
 import { newSettings, type OwnExam, type Package } from "@/lib/manage";
 import { Attempts } from "./attempts";
+import { Essays } from "./essays";
 import { ExamForm } from "./exam-form";
 import { Feedback } from "./feedback";
 import { textLink } from "./fields";
@@ -18,6 +19,7 @@ import { Joinkeys } from "./joinkeys";
 const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
+  ["cham-bai", "Chấm tự luận"],
   ["ma-lam-bai", "Mã làm bài"],
   ["xep-hang", "Bảng xếp hạng"],
   ["nguoi-duoc-moi", "Người được mời"],
@@ -44,7 +46,7 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
   if (!exam) return <Loading />;
   const tabs: TabLinks = (guard) => (
     <nav aria-label="Các mục của bài" className="mb-5 flex overflow-x-auto border-b sm:gap-1">
-      {TABS.filter(([value]) => value !== "xep-hang" || exam.mode === "arena").map(([value, label]) => (
+      {TABS.filter(([value]) => (value !== "xep-hang" || exam.mode === "arena") && (value !== "cham-bai" || exam.mode !== "arena")).map(([value, label]) => (
         <Link
           key={value}
           href={`/bai-kiem-tra/${id}${value && `?muc=${value}`}`}
@@ -65,7 +67,9 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
       </Link>
       <h1 className="mt-1 mb-3 text-[28px]/tight font-extrabold wrap-anywhere">{exam.title}</h1>
       {tabs()}
-      {tab === "ma-lam-bai" ? (
+      {tab === "cham-bai" ? (
+        <Essays id={id} />
+      ) : tab === "ma-lam-bai" ? (
         <Joinkeys id={id} exam={exam} />
       ) : tab === "xep-hang" ? (
         <Leaderboard code={exam.code} />

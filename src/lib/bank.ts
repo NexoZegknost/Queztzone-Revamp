@@ -52,8 +52,9 @@ export type Matching = {
   answer: { pairs: Record<string, string> };
 };
 export type Ordering = { type: "ordering"; content: { items: Option[] }; answer: { order: string[] } };
+export type Essay = { type: "essay"; content: object; answer: object };
 // Loại câu mới: thêm vào union này, blankBody, copyBody, missingParts và một phần soạn trong editor.tsx.
-export type Body = MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering;
+export type Body = MultipleChoice | TrueFalse | Numeric | FillBlank | Matching | Ordering | Essay;
 export type BankQuestion = Body & {
   prompt: string;
   explanation: string;
@@ -97,6 +98,7 @@ export function blankBody(type: QuestionType = "multiple_choice"): Body {
     const [left, right] = [newOptions(), newOptions()];
     return { type, content: { left, right }, answer: { pairs: Object.fromEntries(left.map((l, i) => [l.id, right[i].id])) } };
   }
+  if (type === "essay") return { type, content: {}, answer: {} };
   if (type === "ordering") {
     const items = newOptions();
     return { type, content: { items }, answer: { order: items.map((item) => item.id) } };
@@ -173,7 +175,7 @@ function missingAnswer(q: BankQuestion) {
   }
   if (q.type === "matching")
     return q.content.left.some(({ id }) => !(id in q.answer.pairs)) && "chưa nối đủ các cặp";
-  if (q.type === "ordering") return false;
+  if (q.type === "ordering" || q.type === "essay") return false;
   const unset = q.content.statements.flatMap(({ id }, i) => (id in q.answer.statements ? [] : [statementLetter(i)]));
   return unset.length > 0 && `chưa chọn Đúng hay Sai cho ý ${unset.join(", ")}`;
 }

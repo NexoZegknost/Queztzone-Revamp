@@ -96,6 +96,8 @@ func routes(db *pgxpool.Pool, appURL string, images imageStore, google *googleAu
 	mux.HandleFunc("DELETE /api/manage/exams/{exam}", api(s.deleteExam))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/attempts", api(s.listAttempts))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/feedback", api(s.listFeedback))
+	mux.HandleFunc("GET /api/manage/exams/{exam}/essays", api(s.listEssays))
+	mux.HandleFunc("PUT /api/manage/attempts/{attempt}/essays/{position}", api(s.gradeEssay))
 	mux.HandleFunc("PUT /api/manage/feedback/{feedback}", api(s.markFeedback))
 	mux.HandleFunc("GET /api/manage/exams/{exam}/joinkeys", api(s.listJoinkeys))
 	mux.HandleFunc("POST /api/manage/exams/{exam}/joinkeys", api(s.createJoinkeys))
@@ -156,6 +158,8 @@ func api(handle func(http.ResponseWriter, *http.Request) (any, error)) http.Hand
 		switch r.Pattern {
 		case "POST /api/images":
 			limit = maxImageBytes
+		case "PUT /api/exams/{code}/attempt", "POST /api/exams/{code}/attempt/submit":
+			limit = 1 << 20 // essays
 		case "POST /api/audio":
 			limit = maxAudioBytes
 		case "POST /api/banks/{bank}/import":
