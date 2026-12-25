@@ -7,6 +7,7 @@ Dùng cho trang ngân hàng và trang soạn câu hỏi. Quy ước chung và d�
 | 400 | `invalid_title` | tên trống hoặc dài quá 200 ký tự |
 | 400 | `incomplete_question` | đưa vào sử dụng một câu chưa đủ đề bài, phương án hoặc đáp án, hoặc nhóm chưa có phần dùng chung |
 | 400 | `invalid_image` | ảnh không phải JPEG, quá 2 MB hoặc quá 1600 px mỗi chiều |
+| 400 | `too_many_questions` | nhập quá 500 câu hoặc quá 4 MB một lượt |
 | 404 | `bank_not_found`, `question_not_found` | không có, hoặc của Lecturer khác |
 | 409 | `chapter_used` | xóa chương đang được dùng trong gói câu hỏi |
 
@@ -127,6 +128,34 @@ type Saved = {
 - `id` của phương án và của ý do giao diện tạo, phải ngẫu nhiên và không trùng nhau trong câu.
 
 Thêm loại câu mới trên server: thêm trường vào `questionContent`, `answerKey`, `answer` và một nhánh vào hàm chấm trong `backend/scoring.go`, rồi một nhánh vào `check` và `complete` trong `backend/questions.go`.
+
+## Nhập nhiều câu
+
+`POST /api/banks/{bank}/import`, tối đa 500 câu và 4 MB. File được đọc trong trình duyệt, server chỉ nhận câu hỏi. Thiết kế: [question-import.md](question-import.md).
+
+```ts
+type Request = {
+  dryRun: boolean;
+  status: "draft" | "active";
+  blocks: {
+    chapter: string; // tên chương, "" là chưa xếp chương. Chưa có thì được tạo
+    level: number | null; // mức độ của nhóm, bỏ qua nếu là câu đơn
+    group: string | null; // phần dùng chung, null là câu đơn và khi đó questions có đúng một câu
+    questions: (Pick<Question, "type" | "prompt" | "content" | "answer" | "explanation" | "level"> & {
+      allowDuplicate: boolean;
+    })[];
+  }[];
+};
+type Response = {
+  questions: { error: string | null; duplicate: number | null }[]; // theo thứ tự gửi lên
+  newChapters: string[];
+  imported: boolean;
+};
+```
+
+- `duplicate` là mã câu trong ngân hàng có cùng phần dùng chung, đề bài và phương án (không so ảnh và đáp án), hoặc `0` nếu trùng một câu phía trên trong cùng lần gửi.
+- Ghi hết trong một transaction hoặc không ghi gì. `imported` là `false` khi `dryRun`, khi có câu lỗi, hoặc khi có câu trùng mà không có `allowDuplicate`. Nhờ vậy gửi lại vì mất mạng không tạo câu hai lần.
+- Khi ghi thật, ảnh trong nội dung phải là `/images/<id>` do chính người gửi tải lên. `dryRun` bỏ qua phần này vì ảnh chưa tải.
 
 ## Ảnh
 

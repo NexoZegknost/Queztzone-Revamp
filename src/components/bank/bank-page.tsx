@@ -64,6 +64,9 @@ export function BankPage() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[28px]/tight font-extrabold">Ngân hàng câu hỏi</h1>
         <div className="flex flex-wrap gap-2.5">
+          <Link href={`/ngan-hang/nhap?bank=${bank.id}`} className={buttonVariants({ variant: "secondary" })}>
+            Nhập nhiều câu
+          </Link>
           <Link href={`/ngan-hang/cau-moi?bank=${bank.id}&as=new-group`} className={buttonVariants({ variant: "secondary" })}>
             Thêm nhóm câu
           </Link>
