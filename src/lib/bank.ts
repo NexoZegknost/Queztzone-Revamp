@@ -1,5 +1,6 @@
 import { letter } from "./layout";
 import { textMathError } from "./math";
+import { newId } from "./storage";
 
 // Kiểu dữ liệu theo docs/question-api.md.
 export type Status = "draft" | "active" | "archived";
@@ -57,7 +58,7 @@ export const LEVELS = [
   ["5", "5 (khó nhất)"],
 ] as const;
 
-export const newOption = () => ({ id: crypto.randomUUID(), text: "" });
+export const newOption = () => ({ id: newId(), text: "" });
 
 export const blankQuestion = (
   like: Pick<BankQuestion, "chapterId" | "level" | "group"> = { chapterId: null, level: null, group: null },
