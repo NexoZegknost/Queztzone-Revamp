@@ -60,7 +60,7 @@ func (a app) withAI(status *int, reply *string) (app, *[]string) {
 		}})
 	}))
 	a.Cleanup(provider.Close)
-	handler, err := routes(a.db, "http://localhost:3000", imageStore{}, nil, &aiClient{provider.URL + "/v1", "secret", "test-model"})
+	handler, err := routes(a.db, "http://localhost:3000", imageStore{}, nil, &aiClient{provider.URL + "/v1", "secret", "test-model"}, logMail, "")
 	if err != nil {
 		a.Fatal(err)
 	}

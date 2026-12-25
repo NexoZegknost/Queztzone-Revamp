@@ -158,7 +158,7 @@ func TestSignIn(t *testing.T) {
 	if to := b.get(b.google("/x")); to != "/x" {
 		t.Errorf("second sign-in goes to %q", to)
 	}
-	if b.call("GET", "/api/me", "", 200, &me); me != (user{Name: "moi@example.com", Email: "moi@example.com", Role: "lecturer"}) {
+	if b.call("GET", "/api/me", "", 200, &me); me != (user{Name: "moi@example.com", Email: "moi@example.com", Role: "lecturer", EmailNotifications: true}) {
 		t.Errorf("me: %+v", me)
 	}
 	a.exec(`update public.sessions set expires_at = now()`)

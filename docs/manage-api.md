@@ -11,6 +11,10 @@ Dùng cho các trang quản lý của Lecturer. Quy ước chung và dạng lỗ
 | 409 | `not_drawable` | mở một bài mà gói chưa đủ câu |
 | 409 | `submitted`, `attempt_running` | thêm giờ cho lượt đã nộp, xóa lượt đang làm |
 | 409 | `too_many_joinkeys` | quá 2.000 mã làm bài cho một bài |
+| 400 | `invalid_email` | địa chỉ mời sai, `message` nói rõ địa chỉ nào |
+| 404 | `invitation_not_found` | lời mời không có, hoặc của Lecturer khác |
+| 409 | `too_many_invitations` | quá 200 người được mời vào một bài |
+| 409 | `declined` | gửi lại hoặc xóa lời mời của người đã từ chối nhận thư |
 
 ## Gói câu hỏi
 
@@ -89,6 +93,7 @@ type Settings = {
   totalPoints: number | null; // null: cộng điểm các câu
   penalizeWrong: boolean;
   penaltyRate: number | null; // phần điểm của câu, null: 1 / số phương án
+  emailScores: boolean; // gửi email khi điểm được công bố; bỏ trống hoặc null thì giữ nguyên, bài mới là true
 };
 type ExamInput = Settings & {
   points: { number: number; points: number }[]; // với "free": những câu có điểm khác điểm của gói
@@ -104,7 +109,7 @@ type ListedExam = ExamSummary & { // như api.md
 };
 ```
 
-`PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`. Chưa có `mode` và `emailScores`, vì luyện tập, đấu trường và email chưa chạy được.
+`PUT` thay toàn bộ thiết lập. Sai quy tắc nào ghi ở trên thì trả `400 invalid_request`. Chưa có `mode`, vì luyện tập và đấu trường chưa chạy được.
 
 ## Lượt làm
 
@@ -139,10 +144,31 @@ type ListedAttempt = {
 
 | Đường dẫn | Gửi | Trả về |
 |---|---|---|
-| `GET /api/manage/exams/{id}/joinkeys` | | `{ joinkeys: { code, usedAt, usedBy }[] }`, mã chưa dùng trước |
+| `GET /api/manage/exams/{id}/joinkeys` | | `{ joinkeys: { code, usedAt, usedBy, sentTo }[] }`, mã chưa dùng trước |
 | `POST /api/manage/exams/{id}/joinkeys` | `{ count }`, 1 đến 500 | `{}` |
 
-`usedBy` là tên người làm, `null` khi mã chưa dùng hoặc lượt làm đã bị xóa.
+`sentTo` là email người được mời đã giữ mã đó, `null` nếu mã do Lecturer tạo. `usedBy` là tên người làm, `null` khi mã chưa dùng hoặc lượt làm đã bị xóa.
+
+## Người được mời
+
+| Đường dẫn | Gửi | Trả về |
+|---|---|---|
+| `GET /api/manage/exams/{id}/invitations` | | `{ invitations: Invitation[], leftToday }`, `leftToday` là số thư mời Lecturer còn gửi được trong 24 giờ |
+| `POST /api/manage/exams/{id}/invitations` | `{ emails: string[] }` | `{ added }`, bỏ qua địa chỉ đã có |
+| `POST /api/manage/invitations/{id}/resend` | | `{}`, thư đi lại trong lượt gửi tới, giữ mã làm bài cũ |
+| `DELETE /api/manage/invitations/{id}` | | `{}`, xóa cả mã làm bài chưa dùng |
+
+```ts
+type Invitation = {
+  id: string;
+  email: string;
+  status: "waiting" | "invited" | "reminded" | "submitted" | "declined";
+  invitedAt: string | null;
+  remindedAt: string | null;
+};
+```
+
+Khi nào thư được gửi và các hạn mức nằm ở [email-design.md](email-design.md).
 
 ## Góp ý
 

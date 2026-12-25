@@ -50,6 +50,7 @@ type examSettings struct {
 	TotalPoints      *float64   `json:"totalPoints"`
 	PenalizeWrong    bool       `json:"penalizeWrong"`
 	PenaltyRate      *float64   `json:"penaltyRate"`
+	EmailScores      *bool      `json:"emailScores"` // null: unchanged, on for a new test
 }
 
 type examPoints struct {
@@ -110,14 +111,15 @@ func saveExam(ctx context.Context, tx pgx.Tx, ownerID, examID string, body examI
 		  closes_at = $11::timestamptz, time_limit_minutes = $12::int, max_attempts = $13::int, allow_guests = $14,
 		  safekey = $15, require_joinkey = $16, show_score = $17, show_answers = $18, display = $19,
 		  questions_per_page = $20::int, scoring = $21, multiply_by_level = $22, true_false_scale = $23,
-		  total_points = $24::float8::numeric, penalize_wrong = $25, penalty_rate = $26::float8::numeric
+		  total_points = $24::float8::numeric, penalize_wrong = $25, penalty_rate = $26::float8::numeric,
+		  email_scores = coalesce($27::boolean, email_scores)
 		where id = $1::uuid`, examID,
 		body.Title, body.PackageID, body.Description, body.Rules, body.InfoFields,
 		body.Access, body.ShuffleQuestions, body.ShuffleOptions, body.OpensAt,
 		body.ClosesAt, body.TimeLimitMinutes, body.MaxAttempts, body.AllowGuests,
 		body.Safekey, body.RequireJoinkey, body.ShowScore, body.ShowAnswers, body.Display,
 		body.QuestionsPerPage, body.Scoring, body.MultiplyByLevel, body.TrueFalseScale,
-		body.TotalPoints, body.PenalizeWrong, body.PenaltyRate)
+		body.TotalPoints, body.PenalizeWrong, body.PenaltyRate, body.EmailScores)
 	if err != nil {
 		return err
 	}
@@ -278,7 +280,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		select title, package_id::text, description, rules, info_fields, access, shuffle_questions, shuffle_options,
 		       opens_at, closes_at, time_limit_minutes, max_attempts, allow_guests, safekey, require_joinkey,
 		       show_score, show_answers, display, questions_per_page, scoring, multiply_by_level, true_false_scale,
-		       total_points::float8, penalize_wrong, penalty_rate::float8,
+		       total_points::float8, penalize_wrong, penalty_rate::float8, email_scores,
 		       (select coalesce(jsonb_agg(jsonb_build_object('number', question_number, 'points', points)), '[]')
 		        from public.exam_points where exam_id = e.id),
 		       code, (select count(*) from public.attempts where exam_id = e.id)
@@ -286,7 +288,7 @@ func (s *server) getOwnExam(_ http.ResponseWriter, r *http.Request) (any, error)
 		&e.Title, &e.PackageID, &e.Description, &e.Rules, &e.InfoFields, &e.Access, &e.ShuffleQuestions, &e.ShuffleOptions,
 		&e.OpensAt, &e.ClosesAt, &e.TimeLimitMinutes, &e.MaxAttempts, &e.AllowGuests, &e.Safekey, &e.RequireJoinkey,
 		&e.ShowScore, &e.ShowAnswers, &e.Display, &e.QuestionsPerPage, &e.Scoring, &e.MultiplyByLevel, &e.TrueFalseScale,
-		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.Points, &e.Code, &e.AttemptCount)
+		&e.TotalPoints, &e.PenalizeWrong, &e.PenaltyRate, &e.EmailScores, &e.Points, &e.Code, &e.AttemptCount)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errExamNotFound
 	}
@@ -313,11 +315,11 @@ type listedAttempt struct {
 }
 
 // submitExpired submits the attempts whose learners left before their time ran out.
-// shortcut: one transaction each, 200 per request, move it to a scheduled job when there is one.
-// column is the one of public.attempts that holds id.
-func (s *server) submitExpired(ctx context.Context, column, id string) error {
+// shortcut: one transaction each, 200 per call, the email job continues 15 minutes later.
+// where picks the attempts and may use public.attempts as a.
+func (s *server) submitExpired(ctx context.Context, where string, args ...any) error {
 	rows, _ := s.db.Query(ctx, `select a.id::text from public.attempts a join public.exams e on e.id = a.exam_id
-		where a.`+column+` = $1::uuid and a.submitted_at is null and `+expiredSQL+` limit 200`, id)
+		where `+where+` and a.submitted_at is null and `+expiredSQL+` limit 200`, args...)
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return err
@@ -374,7 +376,7 @@ func (s *server) listAttempts(_ http.ResponseWriter, r *http.Request) (any, erro
 	if !owned {
 		return nil, errExamNotFound
 	}
-	if err := s.submitExpired(ctx, "exam_id", id); err != nil {
+	if err := s.submitExpired(ctx, "a.exam_id = $1::uuid", id); err != nil {
 		return nil, err
 	}
 	rows, _ := s.db.Query(ctx, `
@@ -466,6 +468,7 @@ type joinkey struct {
 	Code   string     `json:"code"`
 	UsedAt *time.Time `json:"usedAt"`
 	UsedBy *string    `json:"usedBy"` // null if unused, or if the attempt was deleted
+	SentTo *string    `json:"sentTo"` // the invited person who has it
 }
 
 func (s *server) listJoinkeys(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -479,8 +482,9 @@ func (s *server) listJoinkeys(_ http.ResponseWriter, r *http.Request) (any, erro
 		if err != nil {
 			return err
 		}
-		rows, _ := tx.Query(r.Context(), `select j.code, j.used_at, a.learner_name
+		rows, _ := tx.Query(r.Context(), `select j.code, j.used_at, a.learner_name, i.email
 			from public.joinkeys j left join public.attempts a on a.id = j.attempt_id
+			left join public.invitations i on i.joinkey = j.code
 			where j.exam_id = $1::uuid order by j.used_at desc nulls first, j.created_at desc, j.code`, id)
 		joinkeys, err = pgx.CollectRows(rows, pgx.RowToStructByPos[joinkey])
 		return err

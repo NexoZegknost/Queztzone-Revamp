@@ -11,12 +11,14 @@ import { Attempts } from "./attempts";
 import { ExamForm } from "./exam-form";
 import { Feedback } from "./feedback";
 import { textLink } from "./fields";
+import { Invitations } from "./invitations";
 import { Joinkeys } from "./joinkeys";
 
 const TABS = [
   ["", "Thiết lập"],
   ["luot-lam", "Lượt làm"],
   ["ma-lam-bai", "Mã làm bài"],
+  ["nguoi-duoc-moi", "Người được mời"],
   ["gop-y", "Góp ý"],
 ] as const;
 
@@ -63,6 +65,8 @@ function LoadExam({ id, tab }: { id: string; tab: string }) {
       {tabs()}
       {tab === "ma-lam-bai" ? (
         <Joinkeys id={id} exam={exam} />
+      ) : tab === "nguoi-duoc-moi" ? (
+        <Invitations id={id} exam={exam} />
       ) : tab === "gop-y" ? (
         <Feedback id={id} />
       ) : (

@@ -47,7 +47,7 @@ func (s *server) listPastAttempts(_ http.ResponseWriter, r *http.Request) (any, 
 	if err != nil {
 		return nil, err
 	}
-	if err := s.submitExpired(r.Context(), "learner_id", user.ID); err != nil {
+	if err := s.submitExpired(r.Context(), "a.learner_id = $1::uuid", user.ID); err != nil {
 		return nil, err
 	}
 	rows, _ := s.db.Query(r.Context(), `

@@ -17,7 +17,8 @@ export function Joinkeys({ id, exam }: { id: string; exam: OwnExam }) {
   const [busy, setBusy] = useState(false);
   if (error) return <LoadError error={error} reload={reload} />;
   if (!data) return <p className="text-muted-foreground">Đang tải mã làm bài…</p>;
-  const unused = data.joinkeys.filter((k) => !k.usedAt);
+  const unused = data.joinkeys.filter((k) => !k.usedAt && !k.sentTo);
+  const sent = data.joinkeys.filter((k) => !k.usedAt && k.sentTo);
   const used = data.joinkeys.filter((k) => k.usedAt);
 
   async function create(event: FormEvent) {
@@ -67,6 +68,19 @@ export function Joinkeys({ id, exam }: { id: string; exam: OwnExam }) {
         </ul>
         {!unused.length && <p className="text-muted-foreground">Không còn mã nào.</p>}
       </section>
+      {sent.length > 0 && (
+        <section className={card}>
+          <h2 className="mb-3 text-xl font-bold">Đã gửi trong thư mời, chưa dùng ({sent.length})</h2>
+          <ul className="divide-y">
+            {sent.map((k) => (
+              <li key={k.code} className="flex flex-wrap gap-x-4 py-2">
+                <b className="tracking-wide">{k.code}</b>
+                <span className="min-w-0 wrap-anywhere">{k.sentTo}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {used.length > 0 && (
         <section className={card}>
           <h2 className="mb-3 text-xl font-bold">Đã dùng ({used.length})</h2>
