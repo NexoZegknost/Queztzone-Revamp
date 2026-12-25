@@ -8,26 +8,31 @@ import { Notice } from "@/components/notice";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
-import { api, errorText } from "@/lib/api";
-import { missingParts, STATUS, type Bank, type BankQuestion, type Saved, type SavedQuestion } from "@/lib/bank";
+import { api, errorText, type QuestionType } from "@/lib/api";
+import { isNumber } from "@/lib/answer";
+import {
+  blankBody,
+  missingParts,
+  optionsOf,
+  STATUS,
+  TYPE,
+  type Bank,
+  type BankQuestion,
+  type Body,
+  type Saved,
+  type SavedQuestion,
+} from "@/lib/bank";
 import { cn } from "@/lib/utils";
 import { SimilarQuestions, SuggestExplanation } from "./ai-help";
 import { ChapterSelect, LevelSelect } from "./chapter-select";
 import { EXPLANATION, Field, panelForFormula, PROMPT, SHARED, type OpenPanel } from "./field";
 import { MentionWarning, MultipleChoiceFields } from "./multiple-choice";
+import { NumericFields } from "./numeric";
 import { Preview } from "./preview";
+import { TrueFalseFields } from "./true-false";
 
-const inputOf = ({ type, prompt, content, answer, explanation, status, level, chapterId, group }: BankQuestion) => ({
-  type,
-  prompt,
-  content,
-  answer,
-  explanation,
-  status,
-  level,
-  chapterId,
-  group,
-});
+const inputOf = ({ type, prompt, content, answer, explanation, status, level, chapterId, group }: BankQuestion) =>
+  ({ type, prompt, content, answer, explanation, status, level, chapterId, group }) as BankQuestion;
 
 const card = "min-w-0 rounded-[18px] border bg-card p-4.5 sm:px-7 sm:py-5";
 const textLink = "min-h-11 px-1.5 font-medium underline underline-offset-4";
@@ -52,8 +57,9 @@ export function Editor({
   const [message, setMessage] = useState<{ text: string; bad?: boolean }>();
   const [busy, setBusy] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const [bodies, setBodies] = useState<Partial<Record<QuestionType, Body>>>({});
 
-  const ai = useApi<{ enabled: boolean }>("/ai").data?.enabled && initial.type === "multiple_choice";
+  const ai = useApi<{ enabled: boolean }>("/ai").data?.enabled && value.type === "multiple_choice";
 
   const number = saved?.number;
   const missing = missingParts(value);
@@ -68,10 +74,22 @@ export function Editor({
     return () => removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const change = (part: Partial<BankQuestion>) => {
+  const change = (part: Partial<Omit<BankQuestion, keyof Body>>) => {
     setValue((old) => ({ ...old, ...part }));
     setMessage(undefined);
   };
+  /** Phần trả lời của đúng loại câu đang soạn. */
+  const changeBody = (part: Partial<Body>) => {
+    setValue((old) => ({ ...old, ...part }) as BankQuestion);
+    setMessage(undefined);
+  };
+  /** Phần trả lời của loại cũ được giữ lại, để đổi nhầm thì đổi về được. */
+  function changeType(type: QuestionType) {
+    if (type === value.type) return;
+    setPanel(null);
+    setBodies({ ...bodies, [value.type]: { type: value.type, content: value.content, answer: value.answer } as Body });
+    changeBody(bodies[type] ?? blankBody(type));
+  }
   const changeGroup = (part: Partial<NonNullable<BankQuestion["group"]>>) =>
     change({ group: { ...value.group!, ...part } });
 
@@ -88,6 +106,8 @@ export function Editor({
 
   function save(status: "draft" | "active") {
     if (panel) return setMessage({ text: "Bấm Chèn hoặc Hủy ở khung đang mở rồi lưu lại.", bad: true });
+    if (value.type === "numeric" && value.answer.value.trim() && !isNumber(value.answer.value))
+      return setMessage({ text: "Đáp án chưa phải là số.", bad: true });
     if (status === "active" && missing.length)
       return setMessage({ text: `Chưa dùng được câu này: ${missing.join(", ")}.`, bad: true });
     run(async () => {
@@ -334,7 +354,7 @@ export function Editor({
               </div>
               {saved?.used && (
                 <p className="mt-2.5 rounded-[14px] bg-accent px-3.5 py-2.5">
-                  Câu này đã có người làm. Sửa đề bài hoặc phương án sẽ tạo phiên bản mới với cùng ID, bài cũ vẫn giữ bản
+                  Câu này đã có người làm. Sửa đề bài, phương án hoặc cách chấm sẽ tạo phiên bản mới với cùng ID, bài cũ vẫn giữ bản
                   cũ và điểm cũ. Chỉ sửa đáp án đúng thì bài đã nộp được chấm lại.
                 </p>
               )}
@@ -345,6 +365,22 @@ export function Editor({
               )}
               {missing.length > 0 && <p className="mt-1.5 text-muted-foreground">Chưa soạn xong: {missing.join(", ")}.</p>}
 
+              <fieldset className="mt-4">
+                <legend className="mb-1.5 text-[17px] font-bold">Loại câu</legend>
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(TYPE) as QuestionType[]).map((type) => (
+                    <Button
+                      key={type}
+                      variant="outline"
+                      aria-pressed={value.type === type}
+                      onClick={() => changeType(type)}
+                      className="font-medium aria-pressed:border-ring aria-pressed:bg-accent"
+                    >
+                      {TYPE[type]}
+                    </Button>
+                  ))}
+                </div>
+              </fieldset>
               <div className="mt-4 flex flex-wrap gap-3.5">
                 {!value.group && (
                   <ChapterSelect
@@ -371,7 +407,13 @@ export function Editor({
                   onChange={(prompt) => change({ prompt })}
                   {...field}
                 />
-                <MultipleChoiceFields value={value} onChange={change} {...field} />
+                {value.type === "multiple_choice" ? (
+                  <MultipleChoiceFields value={value} onChange={changeBody} {...field} />
+                ) : value.type === "true_false" ? (
+                  <TrueFalseFields value={value} onChange={changeBody} {...field} />
+                ) : (
+                  <NumericFields value={value} onChange={changeBody} />
+                )}
                 <Field
                   id={EXPLANATION}
                   label="Giải thích (không bắt buộc)"
@@ -381,11 +423,13 @@ export function Editor({
                   onChange={(explanation) => change({ explanation })}
                   {...field}
                   warning={
-                    <MentionWarning
-                      text={value.explanation}
-                      fixedOrder={value.content.fixedOrder}
-                      onFix={() => change({ content: { ...value.content, fixedOrder: true } })}
-                    />
+                    value.type !== "numeric" && (
+                      <MentionWarning
+                        text={value.explanation}
+                        fixedOrder={value.content.fixedOrder}
+                        onFix={() => changeBody({ content: { ...value.content, fixedOrder: true } } as Partial<Body>)}
+                      />
+                    )
                   }
                 />
                 {ai && (
@@ -421,7 +465,7 @@ export function Editor({
                       ? value.prompt
                       : id === EXPLANATION
                         ? value.explanation
-                        : value.content.options.find((o) => o.id === id)!.text;
+                        : optionsOf(value).find((o) => o.id === id)!.text;
                 const next = panelForFormula(id, text, n);
                 if (!next) return;
                 setPanel(next);

@@ -1,26 +1,53 @@
 "use client";
 
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { Content } from "@/components/content";
 import { Choices } from "@/components/exam/choices";
-import type { BankQuestion } from "@/lib/bank";
+import { NumberField } from "@/components/exam/number-field";
+import { Statements } from "@/components/exam/statements";
+import { isNumber, isRightNumber } from "@/lib/answer";
+import type { BankQuestion, Numeric } from "@/lib/bank";
+import { cn } from "@/lib/utils";
 import { EXPLANATION, PROMPT, SHARED } from "./field";
 
 const NONE: string[] = [];
+const shown = { disabled: true, paper: false, labelledBy: "xem-de" };
+
+/** Ô gõ thử, cho biết ngay câu trả lời được tính đúng hay sai. */
+function TryNumber({ content, answer: { value } }: Numeric) {
+  const [text, setText] = useState("");
+  const right = isRightNumber(content, value, text);
+  return (
+    <div>
+      <NumberField
+        content={{ exact: content.exact, decimals: content.decimals ?? undefined }}
+        text={text}
+        onChange={setText}
+        disabled={false}
+        labelledBy="xem-de"
+      />
+      <p role="status" className={cn("mt-2 font-medium", right ? "text-success" : "text-muted-foreground")}>
+        {!isNumber(value)
+          ? "Nhập đáp án rồi gõ thử ở đây."
+          : !isNumber(text)
+            ? "Gõ thử một câu trả lời để xem có được tính đúng không."
+            : right
+              ? "Được tính đúng"
+              : "Bị tính sai"}
+      </p>
+    </div>
+  );
+}
 
 /** Câu hỏi như học sinh sẽ thấy. Bấm vào công thức thì gọi onFormula với ô chứa nó và thứ tự trong ô. */
 export function Preview({ value, onFormula }: { value: BankQuestion; onFormula: (field: string, n: number) => void }) {
-  const { group, prompt, content, explanation } = value;
+  const { group, prompt, explanation } = value;
 
   function pick(event: MouseEvent) {
     const formula = (event.target as Element).closest(".katex, .katex-error");
-    const label = formula?.closest("label");
-    const box = label ?? formula?.closest("[data-source]");
+    const box = formula?.closest("[data-source]");
     if (!formula || !box) return;
-    const field = label
-      ? content.options[[...label.parentElement!.children].indexOf(label)].id
-      : box.getAttribute("data-source")!;
-    onFormula(field, [...box.querySelectorAll(".katex, .katex-error")].indexOf(formula));
+    onFormula(box.getAttribute("data-source")!, [...box.querySelectorAll(".katex, .katex-error")].indexOf(formula));
   }
 
   return (
@@ -41,15 +68,16 @@ export function Preview({ value, onFormula }: { value: BankQuestion; onFormula: 
       <div id="xem-de" data-source={PROMPT}>
         <Content text={prompt || "Đề bài hiện ở đây."} className="text-xl font-semibold sm:text-[22px]/8" />
       </div>
-      {content.multiple && <p className="text-muted-foreground">Chọn tất cả đáp án đúng.</p>}
-      <Choices
-        content={content}
-        selected={NONE}
-        onChange={() => {}}
-        disabled
-        paper={false}
-        labelledBy="xem-de"
-      />
+      {value.type === "multiple_choice" ? (
+        <>
+          {value.content.multiple && <p className="text-muted-foreground">Chọn tất cả đáp án đúng.</p>}
+          <Choices content={value.content} selected={NONE} onChange={() => {}} {...shown} />
+        </>
+      ) : value.type === "true_false" ? (
+        <Statements statements={value.content.statements} chosen={{}} onChange={() => {}} {...shown} />
+      ) : (
+        <TryNumber {...value} />
+      )}
       {explanation.trim() && (
         <div data-source={EXPLANATION} className="rounded-[14px] bg-accent p-4">
           <h3 className="mb-1 font-semibold">Giải thích</h3>

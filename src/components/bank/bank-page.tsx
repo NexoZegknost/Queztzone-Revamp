@@ -361,8 +361,11 @@ function Questions({ bank }: { bank: Bank }) {
                         >
                           <Excerpt text={q.prompt} empty="Chưa có đề bài" />
                         </Link>
-                        <p className="text-sm text-muted-foreground md:hidden">
-                          {[chapter, q.level ? `Mức độ ${q.level}` : "Chưa có mức độ", STATUS[q.status]].join(" · ")}
+                        <p className="text-sm text-muted-foreground">
+                          {TYPE[q.type]}
+                          <span className="md:hidden">
+                            {["", chapter, q.level ? `Mức độ ${q.level}` : "Chưa có mức độ", STATUS[q.status]].join(" · ")}
+                          </span>
                         </p>
                       </td>
                       <td className="pt-4! wrap-anywhere max-md:hidden">{chapter}</td>
